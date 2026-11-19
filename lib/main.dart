@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screens/admin/dashboard_screen.dart';
-
+import 'screens/admin/admin_main_page.dart';
 void main() {
   runApp(const MyApp());
 }
@@ -16,7 +15,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: .fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: const DashboardScreen(),
+      home: const AdminMainPage(),
     );
   }
 }

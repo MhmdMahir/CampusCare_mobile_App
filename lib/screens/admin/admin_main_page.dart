@@ -7,14 +7,14 @@ import 'profile_screen.dart';
 import 'review_screen.dart';
 
 /// Admin home: bottom nav with 5 tabs (order matches Figma).
-class AdminBottomNav extends StatefulWidget {
-  const AdminBottomNav({super.key});
+class AdminMainPage extends StatefulWidget {
+  const AdminMainPage({super.key});
 
   @override
-  State<AdminBottomNav> createState() => _AdminBottomNavState();
+  State<AdminMainPage> createState() => _AdminMainPageState();
 }
 
-class _AdminBottomNavState extends State<AdminBottomNav> {
+class _AdminMainPageState extends State<AdminMainPage> {
   int _index = 2; // Dashboard is the middle tab and opens first
 
   static const _pages = [
