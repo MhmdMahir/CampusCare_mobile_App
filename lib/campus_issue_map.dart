@@ -112,7 +112,7 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
     if (_query.isEmpty) return;
     final landmark = _matchingLandmark;
     final target = landmark == null
-        ? _visibleReports.keys.firstOrNull?.pin.translate(19, 25.5)
+        ? _visibleReports.keys.firstOrNull?.pin
         : landmark.position.translate(45, 6);
     if (target != null) _map.move(_mapPoint(target), _map.camera.zoom);
   }
@@ -227,26 +227,54 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        FlutterMap(
-          mapController: _map,
-          options: MapOptions(
-            crs: const CrsSimple(),
-            initialCenter: _campusBounds.center,
-            initialCameraFit: CameraFit.bounds(
-              minZoom: -2,
-              bounds: _campusBounds,
-            ),
-            minZoom: -2,
-            maxZoom: 3,
-            cameraConstraint: CameraConstraint.containCenter(
-              bounds: _campusBounds,
-            ),
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-            ),
-            backgroundColor: const Color(0xffedf1ef),
-          ),
-          children: [_CampusArt(reports: reports, onPinTap: _showBlock)],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Keep the upper pins clear of the filters on shorter displays.
+            final topPadding = ((560 - constraints.maxHeight) / 2).clamp(
+              0.0,
+              constraints.maxHeight * 0.4,
+            );
+            return FlutterMap(
+              mapController: _map,
+              options: MapOptions(
+                crs: const CrsSimple(),
+                initialCenter: _campusBounds.center,
+                initialCameraFit: CameraFit.bounds(
+                  minZoom: -2,
+                  bounds: _campusBounds,
+                  padding: EdgeInsets.only(top: topPadding),
+                ),
+                minZoom: -2,
+                maxZoom: 3,
+                cameraConstraint: CameraConstraint.containCenter(
+                  bounds: _campusBounds,
+                ),
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                ),
+                backgroundColor: const Color(0xffedf1ef),
+              ),
+              children: [
+                const _CampusArt(),
+                MarkerLayer(
+                  markers: [
+                    for (final MapEntry(key: block, value: items)
+                        in reports.entries)
+                      Marker(
+                        point: _mapPoint(block.pin),
+                        width: 48,
+                        height: 51,
+                        child: _ReportPin(
+                          blockName: block.name,
+                          count: items.length,
+                          onTap: () => _showBlock(block, items),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
         Positioned(
           top: 9,
@@ -379,10 +407,7 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
 }
 
 class _CampusArt extends StatelessWidget {
-  const _CampusArt({required this.reports, required this.onPinTap});
-
-  final Map<CampusBlock, List<CampusReport>> reports;
-  final void Function(CampusBlock, List<CampusReport>) onPinTap;
+  const _CampusArt();
 
   @override
   Widget build(BuildContext context) {
@@ -433,58 +458,64 @@ class _CampusArt extends StatelessWidget {
                         ),
                       ),
                     ),
-                  for (final MapEntry(key: block, value: items)
-                      in reports.entries)
-                    Positioned(
-                      left: block.pin.dx - 5,
-                      top: block.pin.dy,
-                      width: 48,
-                      height: 51,
-                      child: Semantics(
-                        label: '${block.name}, ${_reportCount(items.length)}',
-                        button: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => onPinTap(block, items),
-                          child: ExcludeSemantics(
-                            child: Stack(
-                              alignment: Alignment.topCenter,
-                              children: [
-                                SvgPicture.asset('$_assets/pin.svg'),
-                                Positioned(
-                                  top: 7.5,
-                                  child: SvgPicture.asset(
-                                    '$_assets/pin_center.svg',
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 7.5,
-                                  child: SizedBox(
-                                    height: 23,
-                                    child: Center(
-                                      child: Text(
-                                        '${items.length}',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          color: Color(0xff0875be),
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ReportPin extends StatelessWidget {
+  const _ReportPin({
+    required this.blockName,
+    required this.count,
+    required this.onTap,
+  });
+
+  final String blockName;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$blockName, ${_reportCount(count)}',
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              SvgPicture.asset('$_assets/pin.svg'),
+              Positioned(
+                top: 7.5,
+                child: SvgPicture.asset('$_assets/pin_center.svg'),
+              ),
+              Positioned(
+                top: 7.5,
+                child: SizedBox(
+                  height: 23,
+                  child: Center(
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xff0875be),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

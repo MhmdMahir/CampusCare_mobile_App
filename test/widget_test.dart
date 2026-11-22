@@ -13,7 +13,7 @@ void main() {
   });
 
   testWidgets('Finds a block and opens its filtered reports', (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 31, bottom: 10);
     addTearDown(tester.view.reset);
