@@ -23,7 +23,7 @@ samples, guidance on mobile development, and a full API reference.
 
 | Tool | Version | Check |
 |------|---------|-------|
-| Flutter SDK | stable, Dart `^3.13.7` (we use Flutter 3.47.x) | `flutter --version` |
+| Flutter SDK | stable, Dart `^3.12.0` (we use Flutter 3.47.x) | `flutter --version` |
 | Android Studio (Android SDK + emulator) | latest | `flutter doctor` |
 | Xcode + CocoaPods (macOS only, for iOS) | latest | `flutter doctor` |
 
