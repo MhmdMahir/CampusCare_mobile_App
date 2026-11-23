@@ -28,11 +28,14 @@ flutter pub get
 
 The default build opens in demo mode. Choose **Continue as demo student** or **Continue as demo staff**. Each role has its own reports and feedback saved on the device. Demo reports include pending, in-progress, rejected and resolved examples. New demo submissions stay pending.
 
-- On **Map**, pan or zoom around campus, search for a named venue, or tap an unlabelled campus location. **Fit entire campus** shows the full boundary. **New report** opens the form, and **Report here** carries the selected position into it.
-- Choose a category and a named venue, or drop a pin and enter a location name. Add a title and details, then submit. The report starts **Pending** and appears in **My reports**, **Updates** and as a blue pin on the map. Pins at the same coordinates show their report count.
-- Tap a report from its pin, **My reports** or **Updates** to view its details and status history. **Show on campus map** reopens the map at its location.
-- An approved report moves to **In progress**. A rejected report shows the reason. A resolved report shows the completion update and offers a one-time, optional satisfaction rating and comment.
-- **Updates** is the in-app inbox. In shared mode the dashboard checks for updates every 30 seconds while active. Use **Refresh reports** or pull to refresh for an immediate check. Use **Refresh report** inside a report’s details.
+1. On **Home**, choose **Create a report** or use the **New report** navigation action. Open **Campus Issue Map** from the toolbar to search for a campus venue, pan or zoom, use **Fit entire campus**, or tap a location and choose **Report here**.
+2. Enter a category and short title. Select a campus venue or use the map picker, then add a floor or room if you know it. Enter a description and optionally select up to three JPG or PNG photos of up to 1 MiB each.
+3. **Review report** lets you check and edit the details. **Submit report** creates a pending report and opens the confirmation screen with its reference. Choose **View report** to track it or **Back to home**.
+4. **My reports** supports text search and status filters. Map pins show a venue summary, a searchable list of reports at that location, and report details. **Show on campus map** in a report’s progress screen returns to the report’s location.
+5. Pending and in-progress reports have a progress timeline. Rejected reports show the administrator’s reason. Resolved reports show the outcome and offer one optional star rating and comment.
+6. Open **Notifications** from the Home or Reports toolbar, or from **Profile**, to see the in-app inbox. In shared mode the dashboard checks for updates every 30 seconds while active. Pull down to refresh for an immediate check.
+
+The [Material 3 Reporter Figma canvas](https://www.figma.com/design/TRfyhBgQhBf2XbBYvwZSKz/MAD-app?node-id=1-417) provides the visual reference. Map screenshots in Figma show illustrative geography. The app uses the real campus boundary, venues, and report data.
 
 ## Campus map
 
@@ -46,7 +49,7 @@ To refresh the snapshot, fetch [the campus bounding box](https://www.openstreetm
 
 Use this mode when the campus wants issued student and staff accounts and a shared report queue.
 
-1. Create a Supabase project and apply [the schema](../backend/schema.sql) once in its SQL Editor.
+1. Create a Supabase project and apply [the schema](../backend/schema.sql) once in its SQL Editor. For photo attachments, also apply [the photo migration](../backend/migrations/001_report_photos.sql). Existing deployments can apply just the photo migration. Text-only reports still work with the original schema.
 2. Create or invite users through **Authentication → Users**. Add a row in `public.reporter_profiles` for each issued user. The role comes from that table.
 
    ```sql
@@ -66,6 +69,12 @@ Use this mode when the campus wants issued student and staff accounts and a shar
 4. Sign in with an issued account. Sign-in lasts for the active app session. If the token expires, sign out and sign in again.
 
 Reports and updates are scoped to the signed-in reporter by database row-level security. Submission creates the pending record and its first history entry in one transaction. A repeated submission with the same ID keeps the existing report. The database restricts feedback to the owning reporter after resolution.
+
+### Password recovery and photos
+
+For **Forgot password?**, configure the Supabase **Reset Password** email template to show the recovery code using `{{ .Token }}`. The reporter enters that emailed code and a new password in the app. Email delivery and password rules are managed by the Supabase project.
+
+Photo attachments are private to the report owner and authorized operators. The photo migration stores up to three compressed images per report. The submission transaction saves the report and its photos together, and existing reports can still be read without attachments.
 
 ### Connect a campus operator workflow
 
@@ -91,4 +100,4 @@ flutter analyze
 flutter test
 ```
 
-The tests exercise camera bounds, venue-to-form submission, the issue pin opening the submitted report, persistence across repo instances, demo account separation and feedback eligibility.
+The tests exercise campus camera bounds, the report wizard and review step, map-to-report navigation, photo persistence in demo mode, account separation, report outcomes, feedback and shared password-recovery requests.

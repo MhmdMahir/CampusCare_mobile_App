@@ -87,6 +87,47 @@ void main() {
       '/rest/v1/campus_reports',
     ]);
   });
+
+  test(
+    'Shared recovery exchanges the emailed code for a password update',
+    () async {
+      final methods = <String>[];
+      final client = MockClient((request) async {
+        methods.add(request.method);
+        final body = jsonDecode(request.body) as Map;
+        switch (request.url.path) {
+          case '/auth/v1/recover':
+            expect(body, {'email': 'student@example.invalid'});
+            return http.Response('{}', 200);
+          case '/auth/v1/verify':
+            expect(body, {
+              'email': 'student@example.invalid',
+              'token': '123456',
+              'type': 'recovery',
+            });
+            return http.Response('{"access_token":"reset-token"}', 200);
+          case '/auth/v1/user':
+            expect(request.headers['authorization'], 'Bearer reset-token');
+            expect(body, {'password': 'new-password'});
+            return http.Response('{}', 200);
+        }
+        throw StateError('Unexpected endpoint: ${request.url.path}');
+      });
+      addTearDown(client.close);
+      final repository = SharedReporterRepository(
+        'https://campus.example.invalid',
+        'publishable-key',
+        client: client,
+      );
+      await repository.requestPasswordReset('student@example.invalid');
+      await repository.resetPassword(
+        'student@example.invalid',
+        '123456',
+        'new-password',
+      );
+      expect(methods, ['POST', 'POST', 'PUT']);
+    },
+  );
 }
 
 http.Response _submit(http.Request request, ReportDraft draft) {

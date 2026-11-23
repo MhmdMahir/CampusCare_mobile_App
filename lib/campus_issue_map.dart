@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'campus_reports.dart';
+import 'reporter_design.dart';
 import 'tarumt_campus.dart';
 
 class CampusIssueMap extends StatefulWidget {
@@ -32,6 +34,7 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
   final _search = TextEditingController();
   CampusVenue? _venue;
   LatLng? _point;
+  LatLng? _selectedIssue;
   ReportStatus? _filter;
   bool _ready = false;
 
@@ -55,6 +58,7 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
     FocusScope.of(context).unfocus();
     setState(() {
       _point = point;
+      _selectedIssue = null;
       _venue = venue;
       _search.clear();
     });
@@ -65,32 +69,62 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
     if (_ready) _map.move(venue.point, 18.5);
   }
 
-  void _showReports(List<CampusReport> reports) {
-    if (reports.length == 1) {
-      widget.onOpenReport?.call(reports.single);
-      return;
-    }
-    showModalBottomSheet<CampusReport>(
+  String _groupName(LatLng point, List<CampusReport> reports) =>
+      _campus.venues.where((venue) => venue.point == point).firstOrNull?.name ??
+      reports.first.draft.venue;
+
+  Future<void> _showReports(String venue, List<CampusReport> reports) async {
+    final selected = await Navigator.push<CampusReport>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _VenueReports(venue: venue, reports: reports),
+      ),
+    );
+    if (mounted && selected != null) widget.onOpenReport?.call(selected);
+  }
+
+  Future<void> _showFilters() async {
+    var status = _filter;
+    final result = await showModalBottomSheet<({ReportStatus? status})>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final report in reports)
-              ListTile(
-                title: Text(report.draft.title),
-                subtitle: Text(
-                  '${report.draft.venue} · ${report.status.label}',
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 10,
+              children: [
+                const Text('Filter visible issues', style: reporterTitle),
+                const Text('Report status', style: reporterCaption),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final option in [null, ...ReportStatus.values])
+                      ChoiceChip(
+                        label: Text(option?.label ?? 'All'),
+                        selected: status == option,
+                        onSelected: (_) => update(() => status = option),
+                      ),
+                  ],
                 ),
-                onTap: () => Navigator.pop(context, report),
-              ),
-          ],
+                const Text(
+                  'Each pin groups reports at the same campus location.',
+                  style: reporterCaption,
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, (status: status)),
+                  child: const Text('Apply filters'),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-    ).then((selected) {
-      if (mounted && selected != null) widget.onOpenReport?.call(selected);
-    });
+    );
+    if (mounted && result != null) setState(() => _filter = result.status);
   }
 
   @override
@@ -107,49 +141,12 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
       }
     }
 
+    final selectedReports = groups[_selectedIssue];
+    final issueVenue = selectedReports == null
+        ? null
+        : _groupName(_selectedIssue!, selectedReports);
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-          child: TextField(
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) {
-              if (venues.firstOrNull case final venue? when query.isNotEmpty) {
-                _showVenue(venue);
-              }
-            },
-            decoration: InputDecoration(
-              hintText: 'Search campus venues',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () => setState(_search.clear),
-                      icon: const Icon(Icons.clear),
-                    ),
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
-          ),
-        ),
-        if (!widget.pickOnly)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            child: Row(
-              spacing: 8,
-              children: [
-                for (final status in [null, ...ReportStatus.values])
-                  ChoiceChip(
-                    label: Text(status?.label ?? 'All'),
-                    selected: _filter == status,
-                    onSelected: (_) => setState(() => _filter = status),
-                  ),
-              ],
-            ),
-          ),
         Expanded(
           child: Stack(
             children: [
@@ -177,14 +174,17 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
                         Marker(
                           point: entry.key,
                           width: 48,
-                          height: 48,
+                          height: 51,
+                          alignment: Alignment.topCenter,
                           child: _IssuePin(
                             count: entry.value.length,
-                            label: entry.value.first.draft.venue,
-                            onTap: () => _showReports(entry.value),
+                            label: _groupName(entry.key, entry.value),
+                            onTap: () =>
+                                setState(() => _selectedIssue = entry.key),
                           ),
                         ),
-                      if (_point case final point?)
+                      if (_point case final point?
+                          when !groups.containsKey(point))
                         Marker(
                           point: point,
                           width: 38,
@@ -203,7 +203,95 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
                 ],
               ),
               Positioned(
-                top: 10,
+                top: 4,
+                left: 0,
+                right: 0,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                      child: TextField(
+                        controller: _search,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) {
+                          if (venues.firstOrNull case final venue?
+                              when query.isNotEmpty) {
+                            _showVenue(venue);
+                          }
+                        },
+                        decoration: InputDecoration(
+                          hintText: 'Search blocks or campus locations',
+                          hintStyle: const TextStyle(fontSize: 13),
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () => setState(_search.clear),
+                                  icon: const Icon(Icons.clear),
+                                ),
+                          border: const OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(28)),
+                            borderSide: BorderSide.none,
+                          ),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    if (!widget.pickOnly)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+                              child: Row(
+                                spacing: 8,
+                                children: [
+                                  for (final status in [
+                                    null,
+                                    ReportStatus.pending,
+                                    ReportStatus.inProgress,
+                                    if (_filter == ReportStatus.resolved ||
+                                        _filter == ReportStatus.invalid)
+                                      _filter,
+                                  ])
+                                    ChoiceChip(
+                                      label: Text(status?.label ?? 'All'),
+                                      selected: _filter == status,
+                                      selectedColor: campusBlue,
+                                      backgroundColor: Colors.white,
+                                      side: BorderSide.none,
+                                      showCheckmark: false,
+                                      labelStyle: TextStyle(
+                                        fontSize: 12,
+                                        color: _filter == status
+                                            ? Colors.white
+                                            : reporterInk,
+                                      ),
+                                      onSelected: (_) =>
+                                          setState(() => _filter = status),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: IconButton.filledTonal(
+                              tooltip: 'Filter issue markers',
+                              onPressed: _showFilters,
+                              icon: const Icon(Icons.tune, size: 20),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+              Positioned(
+                top: widget.pickOnly ? 62 : 107,
                 right: 10,
                 child: Card(
                   child: Column(
@@ -262,9 +350,66 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
                   ),
                 ),
               ),
+              if (selectedReports != null &&
+                  issueVenue != null &&
+                  query.isEmpty)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 26,
+                  child: ReporterCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 10,
+                      children: [
+                        Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              child: Text(issueVenue, style: reporterTitle),
+                            ),
+                            Text(
+                              '${selectedReports.length} ${selectedReports.length == 1 ? 'report' : 'reports'}',
+                              style: const TextStyle(color: campusBlue),
+                            ),
+                            IconButton(
+                              tooltip: 'Close selected venue',
+                              onPressed: () =>
+                                  setState(() => _selectedIssue = null),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                        const Text(
+                          'Issues reported at this campus location',
+                          style: reporterCaption,
+                        ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            for (final status
+                                in selectedReports
+                                    .map((report) => report.status)
+                                    .toSet())
+                              StatusPill(status, uppercase: false),
+                          ],
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: campusBlue,
+                          ),
+                          onPressed: () =>
+                              _showReports(issueVenue, selectedReports),
+                          child: Text('View $issueVenue reports'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (query.isNotEmpty)
                 Positioned(
-                  top: 0,
+                  top: 57,
                   left: 12,
                   right: 12,
                   child: Card(
@@ -466,17 +611,127 @@ class _IssuePin extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: '$label, $count ${count == 1 ? 'report' : 'reports'}',
-    child: InkResponse(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Align(
-        alignment: Alignment.center,
-        child: CircleAvatar(
-          radius: 16,
-          backgroundColor: campusBlue,
-          foregroundColor: Colors.white,
-          child: ExcludeSemantics(child: Text('$count')),
+      child: ExcludeSemantics(
+        child: Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            SvgPicture.asset('assets/map/pin.svg'),
+            Positioned(
+              top: 7.5,
+              child: SvgPicture.asset('assets/map/pin_center.svg'),
+            ),
+            Positioned(
+              top: 7.5,
+              child: SizedBox(
+                height: 23,
+                child: Center(
+                  child: Text(
+                    '$count',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xff0875be),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     ),
   );
+}
+
+class _VenueReports extends StatefulWidget {
+  const _VenueReports({required this.venue, required this.reports});
+  final String venue;
+  final List<CampusReport> reports;
+  @override
+  State<_VenueReports> createState() => _VenueReportsState();
+}
+
+class _VenueReportsState extends State<_VenueReports> {
+  String _query = '';
+  ReportStatus? _filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = widget.reports
+        .where(
+          (report) =>
+              (_filter == null || report.status == _filter) &&
+              [
+                report.draft.title,
+                report.draft.category,
+                reportReference(report.draft.id),
+              ].any((value) => value.toLowerCase().contains(_query)),
+        )
+        .toList();
+    return Scaffold(
+      appBar: reporterHeader(
+        '${widget.venue} reports',
+        '${widget.reports.length} ${widget.reports.length == 1 ? 'report' : 'reports'} · Campus location',
+        onBack: () => Navigator.maybePop(context),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+              decoration: const InputDecoration(
+                hintText: 'Search reports at this location',
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final status in [
+                  null,
+                  ...widget.reports.map((report) => report.status).toSet(),
+                ])
+                  ChoiceChip(
+                    label: Text(status?.label ?? 'All'),
+                    selected: _filter == status,
+                    onSelected: (_) => setState(() => _filter = status),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (visible.isEmpty)
+              const ReporterCard(child: Text('No matching reports')),
+            for (final report in visible)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ReporterCard(
+                  onTap: () => Navigator.pop(context, report),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 9,
+                    children: [
+                      Text(
+                        report.draft.title,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '${reportReference(report.draft.id)} · ${report.draft.category}',
+                        style: reporterCaption,
+                      ),
+                      StatusPill(report.status, uppercase: false),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

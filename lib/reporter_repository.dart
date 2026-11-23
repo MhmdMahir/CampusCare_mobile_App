@@ -21,6 +21,7 @@ abstract interface class ReporterRepository {
   });
   Future<List<CampusReport>> reports();
   Future<void> submit(ReportDraft draft);
+  Future<List<String>> photosFor(CampusReport report);
   Future<void> giveFeedback(String reportId, ResolutionFeedback feedback);
   void signOut();
 }
@@ -106,6 +107,10 @@ class DemoReporterRepository implements ReporterRepository {
       ]),
     );
   });
+
+  @override
+  Future<List<String>> photosFor(CampusReport report) async =>
+      report.draft.photos;
 
   @override
   Future<void> giveFeedback(String reportId, ResolutionFeedback feedback) =>
@@ -279,8 +284,52 @@ class SharedReporterRepository implements ReporterRepository {
   @override
   Future<void> submit(ReportDraft draft) async {
     await _request(
-      '/rest/v1/rpc/submit_campus_report',
+      draft.photos.isEmpty
+          ? '/rest/v1/rpc/submit_campus_report'
+          : '/rest/v1/rpc/submit_campus_report_with_photos',
       body: {'report': draft.toJson()},
+      fallback: draft.photos.isEmpty
+          ? 'Could not submit the report. Try again.'
+          : 'Could not submit photos. Check your connection and that the shared server has the photo migration.',
+    );
+  }
+
+  @override
+  Future<List<String>> photosFor(CampusReport report) async {
+    if (report.draft.photos.isNotEmpty) return report.draft.photos;
+    final rows =
+        await _request(
+              '/rest/v1/report_photos',
+              query: {
+                'select': 'data',
+                'report_id': 'eq.${report.draft.id}',
+                'order': 'position',
+              },
+              missingIsEmpty: true,
+            )
+            as List?;
+    return rows?.map((row) => row['data'] as String).toList() ?? const [];
+  }
+
+  Future<void> requestPasswordReset(String email) async {
+    await _request('/auth/v1/recover', body: {'email': email});
+  }
+
+  Future<void> resetPassword(String email, String code, String password) async {
+    final result =
+        await _request(
+              '/auth/v1/verify',
+              body: {'email': email, 'token': code, 'type': 'recovery'},
+              fallback:
+                  'That code was invalid or has expired. Request a new code.',
+            )
+            as Map<String, dynamic>;
+    await _request(
+      '/auth/v1/user',
+      body: {'password': password},
+      recoveryToken: result['access_token'] as String,
+      fallback:
+          'Could not change the password. Check the password requirements and request a new code.',
     );
   }
 
@@ -307,20 +356,26 @@ class SharedReporterRepository implements ReporterRepository {
     Map<String, String>? query,
     Map<String, Object?>? body,
     String? prefer,
+    String? recoveryToken,
+    bool missingIsEmpty = false,
     String fallback = 'Could not complete the request. Try again.',
   }) async {
     final url = projectUrl.replace(path: path, queryParameters: query);
     final headers = {
       'apikey': publishableKey,
       'Content-Type': 'application/json',
-      if (_accessToken case final token?) 'Authorization': 'Bearer $token',
+      if ((recoveryToken ?? _accessToken) case final token?)
+        'Authorization': 'Bearer $token',
       'Prefer': ?prefer,
     };
     final response =
         await (body == null
                 ? _client.get(url, headers: headers)
+                : recoveryToken != null
+                ? _client.put(url, headers: headers, body: jsonEncode(body))
                 : _client.post(url, headers: headers, body: jsonEncode(body)))
             .timeout(const Duration(seconds: 20));
+    if (missingIsEmpty && response.statusCode == 404) return null;
     if (response.statusCode == 401 && _accessToken != null) {
       throw const ReporterException(
         'Your session expired. Sign out and sign in again.',
