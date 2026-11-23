@@ -34,9 +34,10 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  google_maps_flutter: ^2.18.1
   flutter_map: ^8.3.2
-  flutter_svg: ^2.2.4
+  http: ^1.6.0
+  path_provider: ^2.1.6
+  uuid: ^4.5.1
   latlong2: ^0.10.1
 
 dev_dependencies:
@@ -62,7 +63,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/campus_map/
+    - assets/tarumt/campus.geojson
     - assets/fonts/OFL.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see

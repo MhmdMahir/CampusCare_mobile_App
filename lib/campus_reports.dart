@@ -1,59 +1,120 @@
-import 'package:flutter/widgets.dart';
+import 'package:latlong2/latlong.dart';
+
+enum ReporterRole { student, staff }
 
 enum ReportStatus {
   pending('Pending'),
-  inProgress('In progress');
+  inProgress('In progress'),
+  invalid('Rejected'),
+  resolved('Resolved');
 
   const ReportStatus(this.label);
   final String label;
 }
 
-typedef CampusReport = ({String title, ReportStatus status});
+const reportCategories = [
+  'Electrical and lighting',
+  'Plumbing and water',
+  'Air conditioning',
+  'Furniture and fixtures',
+  'Cleanliness and waste',
+  'Safety and accessibility',
+  'Other facilities issue',
+];
 
-class CampusBlock {
-  const CampusBlock(this.name, this.label, this.pin, this.reports);
+typedef Reporter = ({String id, String email, ReporterRole role});
+typedef ResolutionFeedback = ({int rating, String comment});
+typedef ReportUpdate = ({ReportStatus status, DateTime date, String? note});
 
-  final String name;
-  final Offset label;
-  final Offset pin;
-  final List<CampusReport> reports;
+class ReportDraft {
+  const ReportDraft({
+    required this.id,
+    required this.category,
+    required this.venue,
+    required this.point,
+    required this.title,
+    required this.details,
+  });
+
+  final String id;
+  final String category;
+  final String venue;
+  final LatLng point;
+  final String title;
+  final String details;
+
+  factory ReportDraft.fromJson(Map<String, dynamic> json) => ReportDraft(
+    id: json['id'] as String,
+    category: json['category'] as String,
+    venue: json['venue'] as String,
+    point: LatLng(
+      (json['latitude'] as num).toDouble(),
+      (json['longitude'] as num).toDouble(),
+    ),
+    title: json['title'] as String,
+    details: json['details'] as String,
+  );
+
+  Map<String, Object> toJson() => {
+    'id': id,
+    'category': category,
+    'venue': venue,
+    'latitude': point.latitude,
+    'longitude': point.longitude,
+    'title': title,
+    'details': details,
+  };
 }
 
-const _pending = ReportStatus.pending;
-const _inProgress = ReportStatus.inProgress;
+class CampusReport {
+  const CampusReport(this.draft, this.updates, {this.feedback});
 
-// Sample data for the illustrative map. Offsets use the Figma map's canvas.
-const campusBlocks = [
-  CampusBlock('Block A', Offset(31, 89), Offset(75, 124.5), [
-    (title: 'Corridor light is out', status: _pending),
-    (title: 'Leaking water fountain', status: _inProgress),
-    (title: 'Loose stair handrail', status: _pending),
-  ]),
-  CampusBlock('Block B', Offset(203, 88), Offset(235, 124.5), [
-    (title: 'Classroom air conditioning issue', status: _pending),
-    (title: 'Damaged door closer', status: _inProgress),
-  ]),
-  CampusBlock('Block C', Offset(105, 161), Offset(169, 143.5), [
-    (title: 'Projector does not turn on', status: _pending),
-  ]),
-  CampusBlock('Block D', Offset(258, 238), Offset(291, 219.5), [
-    (title: 'Broken walkway light', status: _pending),
-    (title: 'Blocked drain', status: _inProgress),
-    (title: 'Damaged bench', status: _pending),
-    (title: 'Loose floor tile', status: _inProgress),
-  ]),
-  CampusBlock('Block E', Offset(40, 286), Offset(78, 278.5), [
-    (title: 'Restroom tap is leaking', status: _inProgress),
-    (title: 'Missing room sign', status: _pending),
-  ]),
-  CampusBlock('Block F', Offset(168, 284), Offset(201, 303.5), [
-    (title: 'Door lock needs repair', status: _inProgress),
-  ]),
-  CampusBlock('Block G', Offset(54, 432), Offset(90, 427.5), [
-    (title: 'Damaged bicycle rack', status: _pending),
-    (title: 'Overflowing recycling bin', status: _pending),
-  ]),
-  CampusBlock('Block H', Offset(265, 466), Offset(301, 449.5), [
-    (title: 'Uneven pavement at entrance', status: _pending),
-  ]),
-];
+  final ReportDraft draft;
+  final List<ReportUpdate> updates;
+  final ResolutionFeedback? feedback;
+
+  ReportStatus get status => updates.last.status;
+
+  factory CampusReport.fromJson(Map<String, dynamic> json) {
+    final entries = (json['report_updates'] as List)
+        .map<ReportUpdate>(
+          (entry) => (
+            status: ReportStatus.values.byName(entry['status'] as String),
+            date: DateTime.parse(entry['created_at'] as String),
+            note: entry['note'] as String?,
+          ),
+        )
+        .toList();
+    entries.sort((a, b) => a.date.compareTo(b.date));
+    final feedbackRow = json['report_feedback'];
+    final feedback = feedbackRow is List
+        ? feedbackRow.firstOrNull
+        : feedbackRow;
+    return CampusReport(
+      ReportDraft.fromJson(json),
+      entries,
+      feedback: feedback == null
+          ? null
+          : (
+              rating: feedback['rating'] as int,
+              comment: feedback['comment'] as String,
+            ),
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    ...draft.toJson(),
+    'report_updates': [
+      for (final update in updates)
+        {
+          'status': update.status.name,
+          'created_at': update.date.toIso8601String(),
+          'note': update.note,
+        },
+    ],
+    'report_feedback': [
+      if (feedback case final feedback?)
+        {'rating': feedback.rating, 'comment': feedback.comment},
+    ],
+  };
+}
