@@ -84,7 +84,10 @@ class DashboardScreen extends StatelessWidget {
                   subtitle: Text(subtitle),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [Text(status, style: text.labelLarge), const Icon(Icons.chevron_right)],
+                    children: [
+                      Text(status, style: text.labelLarge),
+                      const Icon(Icons.chevron_right),
+                    ],
                   ),
                   onTap: () => _open(context, const ReportDetailScreen()),
                 ),
@@ -103,7 +106,10 @@ class DashboardScreen extends StatelessWidget {
                   subtitle: Text(subtitle),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [Text(status, style: text.labelLarge), const Icon(Icons.chevron_right)],
+                    children: [
+                      Text(status, style: text.labelLarge),
+                      const Icon(Icons.chevron_right),
+                    ],
                   ),
                   onTap: () => _open(context, const TaskDetailScreen()),
                 ),

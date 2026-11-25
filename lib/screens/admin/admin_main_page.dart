@@ -33,11 +33,25 @@ class _AdminMainPageState extends State<AdminMainPage> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.assignment_turned_in_outlined), label: 'Review'),
-          NavigationDestination(icon: Icon(Icons.groups_outlined), label: 'Account'),
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Dashboard'),
+          NavigationDestination(
+            icon: Icon(Icons.assignment_turned_in_outlined),
+            label: 'Review',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.groups_outlined),
+            label: 'Account',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Dashboard',
+          ),
           NavigationDestination(icon: Icon(Icons.grid_view), label: 'Manage'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
         ],
       ),
     );
