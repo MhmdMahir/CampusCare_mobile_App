@@ -78,7 +78,7 @@ export function workload(rows: { assignee: string | null; status: string; due_da
 
 const pick = (v: unknown, allowed: string[]) => (typeof v === 'string' && allowed.includes(v) ? v : undefined);
 
-async function count(sb: SupabaseClient, table: string, status: string | undefined) {
+async function count(sb: SupabaseClient<any, any, any>, table: string, status: string | undefined) {
   let q = sb.from(table).select('*', { count: 'exact', head: true });
   if (status) q = q.eq('status', status);
   const { count, error } = await q;
@@ -90,7 +90,7 @@ async function rows(q: PromiseLike<{ data: unknown; error: { message: string } |
   return error ? { error: error.message } : data ?? [];
 }
 
-export async function runTool(sb: SupabaseClient, name: string, args: Record<string, unknown>, now: Date): Promise<unknown> {
+export async function runTool(sb: SupabaseClient<any, any, any>, name: string, args: Record<string, unknown>, now: Date): Promise<unknown> {
   try {
     const limit = clampLimit(args.limit);
     switch (name) {
