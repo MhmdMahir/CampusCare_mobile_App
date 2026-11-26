@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
-import 'screens/login_screen.dart';
+import 'shared/screens/login_screen.dart';
+import 'shared/services/database_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await DatabaseService.init();
   runApp(const MyApp());
 }
 

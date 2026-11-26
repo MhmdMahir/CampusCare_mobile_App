@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../stub/sample_data.dart';
-
+import '../../shared/services/database_service.dart';
+import '../models/task.dart';
 import 'reject_reason_form_screen.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
 
 class PendingTaskDetailScreen extends StatelessWidget {
-  const PendingTaskDetailScreen({super.key});
+  const PendingTaskDetailScreen({super.key, required this.task});
+  final Task task;
 
   Future<void> _confirmComplete(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -15,7 +16,7 @@ class PendingTaskDetailScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Mark task as completed?'),
         content: Text(
-          'This closes task ${sampleTask.id} and report ${sampleTask.reportId}. The reporter will be notified.',
+          'This closes task ${task.id} and report ${task.reportId}. The reporter will be notified.',
         ),
         actions: [
           TextButton(
@@ -29,16 +30,18 @@ class PendingTaskDetailScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true && context.mounted) Navigator.pop(context);
+    if (ok != true) return;
+    await DatabaseService.instance.setTaskStatus(task.id, TaskStatus.completed);
+    if (context.mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) => TaskDetailScreen(
+    task: task,
     title: 'Review task',
-    status: 'Pending review',
     bottomBar: BottomActions(
       secondary: 'Reject',
-      onSecondary: () => push(context, RejectReasonFormScreen.task()),
+      onSecondary: () => push(context, RejectReasonFormScreen.task(task)),
       primary: 'Approve',
       onPrimary: () => _confirmComplete(context),
     ),

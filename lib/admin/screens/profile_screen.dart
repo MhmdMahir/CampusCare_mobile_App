@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../stub/sample_data.dart';
+import 'user_detail_screen.dart';
 
-import '../login_screen.dart';
+import '../../shared/screens/login_screen.dart';
 import 'widgets.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -42,13 +43,20 @@ class ProfileScreen extends StatelessWidget {
           tabAppBar(context, 'Profile'),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList.list(
-              children: [
-                AvatarHeader(adminProfile.name, adminProfile.email),
-                const SizedBox(height: 16),
-                for (final (label, value) in adminProfile.fields)
-                  DetailRow(label, value),
-              ],
+            sliver: SliverToBoxAdapter(
+              child: DbBuilder(
+                // ponytail: logged-in admin is fixed until real auth exists
+                load: (db) async => (await db.userByEmail(adminEmail))!,
+                builder: (context, me) => Column(
+                  children: [
+                    AvatarHeader(me.name, me.email),
+                    const SizedBox(height: 16),
+                    DetailRow('Name', me.name),
+                    DetailRow('Email', me.email),
+                    ...userDetailRows(me),
+                  ],
+                ),
+              ),
             ),
           ),
           SliverFillRemaining(

@@ -1,9 +1,84 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/services/database_service.dart';
+
 /// Shared bits reused across admin screens.
 
 void push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+/// "20 Nov"
+String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+
+/// "19 Nov 2026"
+String longDate(DateTime d) => '${shortDate(d)} ${d.year}';
+
+/// "12 Nov 2026, 10:24"
+String dateTime(DateTime d) =>
+    '${longDate(d)}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// Loads data from the local database and rebuilds whenever the database changes.
+class DbBuilder<T> extends StatefulWidget {
+  const DbBuilder({super.key, required this.load, required this.builder});
+  final Future<T> Function(DatabaseService db) load;
+  final Widget Function(BuildContext context, T data) builder;
+
+  @override
+  State<DbBuilder<T>> createState() => _DbBuilderState<T>();
+}
+
+class _DbBuilderState<T> extends State<DbBuilder<T>> {
+  final _db = DatabaseService.instance;
+  late Future<T> _future = widget.load(_db);
+
+  void _reload() {
+    final next = widget.load(_db);
+    setState(() {
+      _future = next;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _db.changes.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    _db.changes.removeListener(_reload);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<T>(
+    future: _future,
+    builder: (context, snap) {
+      if (snap.hasError) {
+        return Center(child: Text('Could not load data: ${snap.error}'));
+      }
+      if (!snap.hasData) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return widget.builder(context, snap.data as T);
+    },
+  );
+}
 
 /// Grey rounded box with an image icon, used where the design shows a photo/logo slot.
 class PhotoPlaceholder extends StatelessWidget {
@@ -385,3 +460,28 @@ SliverAppBar tabAppBar(
   title: Text(title, style: Theme.of(context).textTheme.headlineMedium),
   actions: actions,
 );
+
+// ---- Mock map <-> coordinates ----
+// ponytail: linear mapping over a ~200 m box around campus; replace with flutter_map later
+
+const mapMockHeight = 250.0;
+const mapCentre = (lat: 3.2155, lng: 101.7265);
+const _mapSpan = 0.002; // degrees across the mock map
+const _mapWidth = 328.0;
+
+/// Top-left offset for a 28px pin whose tip sits on (lat, lng).
+Offset venuePinOffset(double lat, double lng) => Offset(
+  _mapWidth / 2 + (lng - mapCentre.lng) / _mapSpan * _mapWidth - 14,
+  mapMockHeight / 2 - (lat - mapCentre.lat) / _mapSpan * mapMockHeight - 28,
+);
+
+/// Coordinates for a tap on the mock map, rounded to 4 decimals.
+({double lat, double lng}) venueLatLngAt(Offset tap) {
+  double r(double v) => (v * 10000).round() / 10000;
+  return (
+    lat: r(
+      mapCentre.lat + (mapMockHeight / 2 - tap.dy) / mapMockHeight * _mapSpan,
+    ),
+    lng: r(mapCentre.lng + (tap.dx - _mapWidth / 2) / _mapWidth * _mapSpan),
+  );
+}

@@ -1,158 +1,284 @@
-// Sample data copied from the Figma design.
-// Replace with real data (API / database) later.
+// Seed data, based on the Figma design.
+// DatabaseService inserts it the first time the local database is created.
 
-const dashboardStats = [
-  ('12', 'Pending reports'),
-  ('5', 'Tasks to review'),
-  ('48', 'Total reports'),
-  ('31', 'Completed tasks'),
+import '../admin/models/app_user.dart';
+import '../admin/models/category.dart';
+import '../admin/models/report.dart';
+import '../admin/models/task.dart';
+import '../admin/models/venue.dart';
+
+final seedReports = [
+  Report(
+    id: 'R-0142',
+    title: 'Broken ceiling fan',
+    venue: 'Block D',
+    room: 'D201',
+    category: 'Electrical',
+    reportedBy: 'Lim Wei Jie',
+    submittedAt: DateTime(2026, 11, 12, 10, 24),
+    description:
+        'The ceiling fan at the back of the room wobbles and makes a grinding noise when switched on.',
+  ),
+  Report(
+    id: 'R-0141',
+    title: 'Wi-Fi keeps dropping',
+    venue: 'Cafeteria',
+    category: 'Network',
+    reportedBy: 'Tan Mei Ling',
+    submittedAt: DateTime(2026, 11, 11, 14, 30),
+    description: 'Wi-Fi disconnects every few minutes near the back tables.',
+  ),
+  Report(
+    id: 'R-0140',
+    title: 'Aircon dripping water',
+    venue: 'Block B',
+    room: 'B210',
+    category: 'Air-cond',
+    reportedBy: 'Dr. Nurul Aina',
+    submittedAt: DateTime(2026, 11, 11, 8, 15),
+    description: 'Water drips from the aircon unit onto the front desks.',
+  ),
+  Report(
+    id: 'R-0139',
+    title: 'Leaking pipe in washroom',
+    venue: 'Library',
+    room: 'Level 2',
+    category: 'Plumbing',
+    reportedBy: 'Tan Mei Ling',
+    submittedAt: DateTime(2026, 11, 10, 9, 5),
+    status: ReportStatus.approved,
+    description:
+        'The pipe under the sink in the washroom is leaking onto the floor.',
+  ),
+  Report(
+    id: 'R-0138',
+    title: 'Noisy ceiling fan',
+    venue: 'Block D',
+    room: 'D105',
+    category: 'Electrical',
+    reportedBy: 'Dr. Nurul Aina',
+    submittedAt: DateTime(2026, 11, 9, 16, 40),
+    status: ReportStatus.approved,
+    description: 'The fan motor hums loudly during lectures.',
+  ),
+  Report(
+    id: 'R-0137',
+    title: 'Projector not working',
+    venue: 'Block K',
+    room: 'K305',
+    category: 'Electrical',
+    reportedBy: 'Dr. Nurul Aina',
+    submittedAt: DateTime(2026, 11, 9, 11, 0),
+    status: ReportStatus.rejected,
+    description: 'The projector does not turn on.',
+    rejectReason: 'Duplicate report',
+  ),
+  Report(
+    id: 'R-0135',
+    title: 'Wobbly chair',
+    venue: 'Block A',
+    room: 'A102',
+    category: 'Furniture',
+    reportedBy: 'Lim Wei Jie',
+    submittedAt: DateTime(2026, 11, 8, 13, 20),
+    status: ReportStatus.approved,
+    description: 'One of the chairs in the second row has a loose leg.',
+  ),
+  Report(
+    id: 'R-0134',
+    title: 'Aircon not cold',
+    venue: 'Block B',
+    room: 'B105',
+    category: 'Air-cond',
+    reportedBy: 'Lim Wei Jie',
+    submittedAt: DateTime(2026, 11, 7, 10, 10),
+    status: ReportStatus.approved,
+    description: 'The aircon is running but the room stays warm.',
+  ),
+  Report(
+    id: 'R-0133',
+    title: 'No internet in lab',
+    venue: 'Block K',
+    room: 'K201',
+    category: 'Network',
+    reportedBy: 'Tan Mei Ling',
+    submittedAt: DateTime(2026, 11, 6, 15, 45),
+    status: ReportStatus.approved,
+    description: 'None of the lab PCs can connect to the internet.',
+  ),
+  Report(
+    id: 'R-0132',
+    title: 'Flickering light',
+    venue: 'Block A',
+    room: 'A204',
+    category: 'Electrical',
+    reportedBy: 'Lim Wei Jie',
+    submittedAt: DateTime(2026, 11, 5, 9, 30),
+    status: ReportStatus.approved,
+    description: 'The light tube above the whiteboard keeps flickering.',
+  ),
 ];
 
-const recentReports = [
-  ('Broken ceiling fan', 'Block D · D201 · Electrical', 'Pending'),
-  ('Leaking pipe in washroom', 'Library · Level 2 · Plumbing', 'Approved'),
+final seedTasks = [
+  Task(
+    id: 'T-0087',
+    title: 'Replace fan motor',
+    reportId: 'R-0138',
+    assignee: 'Ahmad Faiz',
+    dueDate: DateTime(2026, 11, 20),
+    status: TaskStatus.inProgress,
+  ),
+  Task(
+    id: 'T-0086',
+    title: 'Fix pipe leak',
+    reportId: 'R-0139',
+    assignee: 'Kumar Raj',
+    dueDate: DateTime(2026, 11, 19),
+    priority: TaskPriority.high,
+    status: TaskStatus.pendingReview,
+    proofNote:
+        'Replaced the washer and resealed the joint. No more leaking after 30 min test.',
+  ),
+  Task(
+    id: 'T-0085',
+    title: 'Repair chair',
+    reportId: 'R-0135',
+    assignee: 'Siti Hajar',
+    dueDate: DateTime(2026, 11, 18),
+    priority: TaskPriority.low,
+    status: TaskStatus.completed,
+    proofNote: 'Tightened the leg bolts and replaced one missing screw.',
+  ),
+  Task(
+    id: 'T-0084',
+    title: 'Reset router',
+    reportId: 'R-0133',
+    assignee: 'Ahmad Faiz',
+    dueDate: DateTime(2026, 11, 18),
+  ),
+  Task(
+    id: 'T-0083',
+    title: 'Clean aircon filter',
+    reportId: 'R-0134',
+    assignee: 'Kumar Raj',
+    dueDate: DateTime(2026, 11, 17),
+    status: TaskStatus.pendingReview,
+    proofNote: 'Cleaned both filters. The unit is cooling normally again.',
+  ),
+  Task(
+    id: 'T-0082',
+    title: 'Replace light tube',
+    reportId: 'R-0132',
+    assignee: 'Siti Hajar',
+    dueDate: DateTime(2026, 11, 16),
+    priority: TaskPriority.low,
+    status: TaskStatus.completed,
+    proofNote: 'Replaced the tube and starter.',
+  ),
 ];
 
-const recentTasks = [
-  ('T-0087 · Replace fan motor', 'Ahmad · due 20 Nov', 'In progress'),
-  ('T-0086 · Fix pipe leak', 'Kumar · due 19 Nov', 'Pending review'),
+final seedUsers = [
+  AppUser(
+    name: 'Lim Wei Jie',
+    email: 'limwj-wm24@student.tarc.edu.my',
+    role: UserRole.student,
+    campusId: '24WMR09876',
+    faculty: 'FOCS',
+    joinedAt: DateTime(2026, 6, 3),
+  ),
+  AppUser(
+    name: 'Dr. Nurul Aina',
+    email: 'nurulaina@tarc.edu.my',
+    role: UserRole.staff,
+    campusId: 'S-01023',
+    department: 'FOCS',
+    joinedAt: DateTime(2024, 1, 15),
+  ),
+  AppUser(
+    name: 'Kumar Raj',
+    email: 'kumar.raj@tarc.edu.my',
+    role: UserRole.maintenance,
+    campusId: 'M-0031',
+    department: 'Facilities Management',
+    joinedAt: DateTime(2023, 8, 1),
+  ),
+  AppUser(
+    name: 'Siti Hajar',
+    email: 'siti.hajar@tarc.edu.my',
+    role: UserRole.maintenance,
+    campusId: 'M-0027',
+    department: 'Facilities Management',
+    joinedAt: DateTime(2023, 3, 1),
+  ),
+  AppUser(
+    name: 'Tan Mei Ling',
+    email: 'tanml-wp23@student.tarc.edu.my',
+    role: UserRole.student,
+    campusId: '23WMR04512',
+    faculty: 'FAFB',
+    joinedAt: DateTime(2025, 6, 2),
+  ),
+  AppUser(
+    name: 'Ahmad Faiz',
+    email: 'ahmad.faiz@tarc.edu.my',
+    role: UserRole.maintenance,
+    campusId: 'M-0019',
+    department: 'Facilities Management',
+    joinedAt: DateTime(2022, 9, 1),
+  ),
+  AppUser(
+    name: 'Admin Office',
+    email: adminEmail,
+    role: UserRole.admin,
+    campusId: 'A-00012',
+    department: 'Facilities Management',
+    joinedAt: DateTime(2022, 1, 3),
+  ),
 ];
 
-const users = [
-  ('Lim Wei Jie', 'limwj-wm24@student.tarc.edu.my', 'Student'),
-  ('Dr. Nurul Aina', 'nurulaina@tarc.edu.my', 'Staff'),
-  ('Kumar Raj', 'kumar.raj@tarc.edu.my', 'Maintenance'),
-  ('Siti Hajar', 'siti.hajar@tarc.edu.my', 'Maintenance'),
-  ('Tan Mei Ling', 'tanml-wp23@student.tarc.edu.my', 'Student'),
-  ('Ahmad Faiz', 'ahmad.faiz@tarc.edu.my', 'Maintenance'),
-  ('Admin Office', 'admin@tarc.edu.my', 'Admin'),
+/// Logged-in admin until real auth exists.
+const adminEmail = 'admin@tarc.edu.my';
+
+const seedCategories = [
+  ReportCategory(
+    name: 'Electrical',
+    description: 'Lights, fans, sockets, projectors',
+  ),
+  ReportCategory(name: 'Plumbing', description: 'Pipes, taps, toilets'),
+  ReportCategory(name: 'Furniture', description: 'Chairs, tables, whiteboards'),
+  ReportCategory(name: 'Air-cond', description: 'Aircon units and ventilation'),
+  ReportCategory(name: 'Network', description: 'Wi-Fi and LAN ports'),
+  ReportCategory(name: 'Cleanliness', description: 'Spills, rubbish, pests'),
 ];
 
-const venues = [
-  ('Block A', 'Floors 1–4 · 32 rooms'),
-  ('Block D', 'Floors 1–3 · 24 rooms'),
-  ('Library', 'Levels 1–4'),
-  ('Cafeteria', 'Ground floor'),
+const seedVenues = [
+  Venue(
+    name: 'Block A',
+    description: 'Floors 1–4 · 32 rooms',
+    latitude: 3.2161,
+    longitude: 101.7262,
+  ),
+  Venue(
+    name: 'Block D',
+    description: 'Floors 1–3 · 24 rooms',
+    latitude: 3.2155,
+    longitude: 101.7265,
+  ),
+  Venue(
+    name: 'Library',
+    description: 'Levels 1–4',
+    latitude: 3.2149,
+    longitude: 101.7271,
+  ),
+  Venue(
+    name: 'Cafeteria',
+    description: 'Ground floor',
+    latitude: 3.2152,
+    longitude: 101.7278,
+  ),
 ];
 
-const categories = [
-  ('Electrical', 'Lights, fans, sockets, projectors'),
-  ('Plumbing', 'Pipes, taps, toilets'),
-  ('Furniture', 'Chairs, tables, whiteboards'),
-  ('Air-cond', 'Aircon units and ventilation'),
-  ('Network', 'Wi-Fi and LAN ports'),
-  ('Cleanliness', 'Spills, rubbish, pests'),
-];
-
-const csvRows = [
-  ('Tan Mei Ling', 'tanml-wp23@student.tarc.edu.my', 'Student'),
-  ('Ong Jia Hui', 'ongjh-wm24@student.tarc.edu.my', 'Student'),
-  ('Ravi Kumar', 'ravi.k@tarc.edu.my', 'Maintenance'),
-  ('(missing name)', 'row 9 · name is required', 'Error'),
-  ('Chong Wai Kit', 'chongwk@tarc.edu.my', 'Staff'),
-  ('Lee Xin Yi', 'leexy@tarc', 'Error'),
-];
-
-const allReports = [
-  ('Broken ceiling fan', 'Block D · D201 · Electrical', 'Pending'),
-  ('Leaking pipe in washroom', 'Library · Level 2 · Plumbing', 'Approved'),
-  ('Projector not working', 'Block K · K305 · Electrical', 'Rejected'),
-  ('Wobbly chair', 'Block A · A102 · Furniture', 'Approved'),
-  ('Wi-Fi keeps dropping', 'Cafeteria · Network', 'Pending'),
-  ('Aircon dripping water', 'Block B · B210 · Air-cond', 'Pending'),
-];
-
-const allTasks = [
-  ('T-0087 · Replace fan motor', 'Ahmad · due 20 Nov', 'In progress'),
-  ('T-0086 · Fix pipe leak', 'Kumar · due 19 Nov', 'Pending review'),
-  ('T-0085 · Repair chair', 'Siti · due 18 Nov', 'Completed'),
-  ('T-0084 · Reset router', 'Ahmad · due 18 Nov', 'Assigned'),
-  ('T-0083 · Clean aircon filter', 'Kumar · due 17 Nov', 'Pending review'),
-  ('T-0082 · Replace light tube', 'Siti · due 16 Nov', 'Completed'),
-];
-
-const pendingReports = [
-  ('Broken ceiling fan', 'Block D · D201 · Electrical'),
-  ('Wi-Fi keeps dropping', 'Cafeteria · Network'),
-  ('Aircon dripping water', 'Block B · B210 · Air-cond'),
-];
-
-const pendingTasks = [
-  ('T-0086 · Fix pipe leak', 'Kumar · due 19 Nov'),
-  ('T-0083 · Clean aircon filter', 'Kumar · due 17 Nov'),
-];
-
-// ---- Detail pages ----
-
-const sampleReport = (
-  title: 'Broken ceiling fan',
-  fields: [
-    ('Report ID', 'R-0142'),
-    ('Category', 'Electrical'),
-    ('Venue', 'Block D · D201'),
-    ('Reported by', 'Lim Wei Jie'),
-    ('Submitted', '12 Nov 2026, 10:24'),
-  ],
-  description:
-      'The ceiling fan at the back of the room wobbles and makes a grinding noise when switched on.',
-);
-
-const sampleTask = (
-  id: 'T-0086',
-  reportId: 'R-0139',
-  title: 'T-0086 · Fix pipe leak',
-  fields: [
-    ('Report', 'R-0139 · Leaking pipe'),
-    ('Venue', 'Library · Level 2'),
-    ('Assigned to', 'Kumar'),
-    ('Priority', 'High'),
-    ('Due date', '19 Nov 2026'),
-  ],
-  proof:
-      'Replaced the washer and resealed the joint. No more leaking after 30 min test.',
-);
-
-const sampleUser = (
-  name: 'Lim Wei Jie',
-  email: 'limwj-wm24@student.tarc.edu.my',
-  fields: [
-    ('Role', 'Student'),
-    ('Student ID', '24WMR09876'),
-    ('Faculty', 'FOCS'),
-    ('Joined', '3 Jun 2026'),
-    ('Reports submitted', '4'),
-  ],
-);
-
-const adminProfile = (
-  name: 'Admin Office',
-  email: 'admin@tarc.edu.my',
-  fields: [
-    ('Name', 'Admin Office'),
-    ('Email', 'admin@tarc.edu.my'),
-    ('Role', 'Admin'),
-    ('Staff ID', 'A-00012'),
-    ('Department', 'Facilities Management'),
-  ],
-);
-
-// ---- Forms ----
-
-const maintenanceStaff = ['Ahmad', 'Kumar', 'Siti'];
-
-// Summary cards at the top of the review forms: (title, subtitle).
-const rejectReportSummary = (
-  'R-0142 · Broken ceiling fan',
-  'Block D · D201 · Lim Wei Jie',
-);
-const createTaskSummary = (
-  'R-0142 · Broken ceiling fan',
-  'Block D · D201 · Electrical',
-);
-const rejectTaskSummary = (
-  'T-0086 · Fix pipe leak',
-  'Kumar · Library · Level 2',
-);
+// ---- Not stored in the database ----
 
 // Placeholders: the design only shows "Select a reason".
 const reportRejectReasons = [
@@ -168,13 +294,15 @@ const taskRejectReasons = [
   'Other',
 ];
 
-// ---- Account CSV upload ----
-
+// CSV upload preview. Stays fake until a file picker + CSV parser are added.
+const csvRows = [
+  ('Tan Mei Ling', 'tanml-wp23@student.tarc.edu.my', 'Student'),
+  ('Ong Jia Hui', 'ongjh-wm24@student.tarc.edu.my', 'Student'),
+  ('Ravi Kumar', 'ravi.k@tarc.edu.my', 'Maintenance'),
+  ('(missing name)', 'row 9 · name is required', 'Error'),
+  ('Chong Wai Kit', 'chongwk@tarc.edu.my', 'Staff'),
+  ('Lee Xin Yi', 'leexy@tarc', 'Error'),
+];
 const selectedCsvFile = (name: 'new_users_nov.csv', info: '24 rows · 3.2 KB');
-
 // Totals for the whole CSV (csvRows above only shows the first few rows).
 const csvCounts = (total: 24, valid: 22, errors: 2);
-
-// ---- Venue form ----
-
-const sampleVenueCoordinates = '3.2155° N, 101.7265° E';

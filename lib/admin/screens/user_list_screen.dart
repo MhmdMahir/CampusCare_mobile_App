@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../stub/sample_data.dart';
-
+import '../models/app_user.dart';
 import 'create_account_screen.dart';
 import 'user_detail_screen.dart';
 import 'widgets.dart';
@@ -26,18 +25,21 @@ class UserListScreen extends StatelessWidget {
             ],
           ),
         ],
-        body: FilteredList(
-          hint: 'Search name or email',
-          filters: const ['All', 'Student', 'Staff', 'Maintenance', 'Admin'],
-          items: users,
-          matches: (u, filter, q) =>
-              (filter == 'All' || u.$3 == filter) &&
-              '${u.$1} ${u.$2}'.toLowerCase().contains(q),
-          itemBuilder: (context, u) => StatusTile(
-            title: u.$1,
-            subtitle: u.$2,
-            status: u.$3,
-            onTap: () => push(context, const UserDetailScreen()),
+        body: DbBuilder(
+          load: (db) => db.users(),
+          builder: (context, users) => FilteredList<AppUser>(
+            hint: 'Search name or email',
+            filters: ['All', for (final r in UserRole.values) r.label],
+            items: users,
+            matches: (u, filter, q) =>
+                (filter == 'All' || u.role.label == filter) &&
+                '${u.name} ${u.email}'.toLowerCase().contains(q),
+            itemBuilder: (context, u) => StatusTile(
+              title: u.name,
+              subtitle: u.email,
+              status: u.role.label,
+              onTap: () => push(context, UserDetailScreen(user: u)),
+            ),
           ),
         ),
       ),

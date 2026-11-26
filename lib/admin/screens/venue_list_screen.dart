@@ -1,0 +1,45 @@
+import 'package:flutter/material.dart';
+
+import '../../shared/services/database_service.dart';
+import 'venue_form_screen.dart';
+import 'widgets.dart';
+
+/// Venue map + list shown inside the Manage tab. Tap edits, long-press deletes.
+class VenueListScreen extends StatelessWidget {
+  const VenueListScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => DbBuilder(
+    load: (db) => db.venues(),
+    builder: (context, venues) => ListView(
+      padding: const EdgeInsets.only(bottom: 88), // clear the FAB
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: MapMock(
+            label: 'Map view',
+            pins: [
+              for (final v in venues) venuePinOffset(v.latitude, v.longitude),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final v in venues)
+          ListTile(
+            title: Text(v.name),
+            subtitle: Text(v.description),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => push(context, VenueFormScreen(venue: v)),
+            onLongPress: () async {
+              final ok = await confirmDelete(
+                context,
+                v.name,
+                'Existing reports keep this venue, but new reports can’t select it. This can’t be undone.',
+              );
+              if (ok) await DatabaseService.instance.deleteVenue(v.id!);
+            },
+          ),
+      ],
+    ),
+  );
+}
