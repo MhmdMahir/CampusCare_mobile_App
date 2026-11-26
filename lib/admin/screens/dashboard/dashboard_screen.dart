@@ -43,7 +43,27 @@ class DashboardScreen extends StatelessWidget {
         builder: (context, data) => CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            tabAppBar(context, 'Dashboard'),
+            SliverAppBar(
+              pinned: true,
+              toolbarHeight: 128,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card.outlined(
+                    margin: EdgeInsets.zero,
+                    shape: const StadiumBorder(),
+                    child: ListTile(
+                      shape: const StadiumBorder(),
+                      leading: const Icon(Icons.auto_awesome),
+                      title: const Text('Ask Campus Care AI'),
+                      onTap: () => _openChat(context),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Dashboard', style: text.headlineMedium),
+                ],
+              ),
+            ),
             SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -51,19 +71,6 @@ class DashboardScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                     child: Text('Good morning, Admin', style: text.bodyMedium),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Card.outlined(
-                      margin: EdgeInsets.zero,
-                      shape: const StadiumBorder(),
-                      child: ListTile(
-                        shape: const StadiumBorder(),
-                        leading: const Icon(Icons.auto_awesome),
-                        title: const Text('Ask Campus Care AI'),
-                        onTap: () => _openChat(context),
-                      ),
-                    ),
                   ),
 
                   // Stat tiles: 2 x 2 grid of M3 filled cards
