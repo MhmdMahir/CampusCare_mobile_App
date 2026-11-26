@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../models/app_user.dart';
 import '../services/sqlite_service.dart';
 
 /// Shared bits reused across admin screens.
@@ -502,16 +501,3 @@ SliverAppBar tabAppBar(
 
 /// Default map centre (TAR UMT KL campus) for a new venue.
 const campusCentre = LatLng(3.2155, 101.7265);
-
-/// Role-specific rows shared by User detail and Profile.
-List<Widget> userDetailRows(AppUser u) => [
-  DetailRow('Role', u.role.label),
-  if (u.campusId != null)
-    DetailRow(
-      u.role == UserRole.student ? 'Student ID' : 'Staff ID',
-      u.campusId!,
-    ),
-  if (u.faculty != null) DetailRow('Faculty', u.faculty!),
-  if (u.department != null) DetailRow('Department', u.department!),
-  if (u.joinedAt != null) DetailRow('Joined', longDate(u.joinedAt!)),
-];
