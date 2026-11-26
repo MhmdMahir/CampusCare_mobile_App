@@ -14,6 +14,7 @@ class AllReportsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('All reports')),
       body: DbBuilder(
+        pullToRefresh: true,
         load: () => Repos.reports.getAll(),
         builder: (context, reports) => FilteredList<Report>(
           hint: 'Search reports',

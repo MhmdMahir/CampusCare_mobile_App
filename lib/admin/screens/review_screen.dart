@@ -25,6 +25,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       body: NestedScrollView(
         headerSliverBuilder: (_, _) => [tabAppBar(context, 'Review')],
         body: DbBuilder(
+          pullToRefresh: true,
           load: () async => (
             reports: await Repos.reports.getAll(status: ReportStatus.pending),
             tasks: await Repos.tasks.getAll(status: TaskStatus.pendingReview),

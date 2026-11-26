@@ -11,8 +11,10 @@ class VenueListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DbBuilder(
+    pullToRefresh: true,
     load: () => Repos.venues.getAll(),
     builder: (context, venues) => ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 88), // clear the FAB
       children: [
         Padding(

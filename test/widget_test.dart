@@ -170,4 +170,20 @@ void main() {
     expect(find.text('Tap the map to drop a pin'), findsOneWidget);
     expect(find.text('3.2155° N, 101.7265° E'), findsOneWidget);
   });
+
+  testWidgets('pull down on a list reloads it with a spinner', (tester) async {
+    await tester.pumpWidget(_app(const AllReportsScreen()));
+    await tester.pumpAndSettle();
+    await DatabaseService.instance.rejectReport('R-0141', 'Duplicate report');
+    await tester.fling(
+      find.text('Broken ceiling fan'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid'), findsWidgets);
+  });
 }

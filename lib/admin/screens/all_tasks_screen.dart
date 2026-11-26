@@ -14,6 +14,7 @@ class AllTasksScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('All tasks')),
       body: DbBuilder(
+        pullToRefresh: true,
         load: () => Repos.tasks.getAll(),
         builder: (context, tasks) => FilteredList<Task>(
           hint: 'Search tasks',

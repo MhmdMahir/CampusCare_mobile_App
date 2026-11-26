@@ -11,8 +11,10 @@ class CategoryListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DbBuilder(
+    pullToRefresh: true,
     load: () => Repos.categories.getAll(),
     builder: (context, categories) => ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 88), // clear the FAB
       children: [
         for (final c in categories)

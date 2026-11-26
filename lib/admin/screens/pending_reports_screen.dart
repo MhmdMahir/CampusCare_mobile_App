@@ -11,12 +11,15 @@ class PendingReportsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (reports.isEmpty) {
-      return const Center(child: Text('No reports waiting for review.'));
-    }
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
+        if (reports.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: Text('No reports waiting for review.')),
+          ),
         for (final r in reports)
           StatusTile(
             title: r.title,

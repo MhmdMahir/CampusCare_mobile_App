@@ -34,8 +34,18 @@ const _months = [
 
 /// Runs [load] (a repository call) and runs it again whenever data changes.
 class DbBuilder<T> extends StatefulWidget {
-  const DbBuilder({super.key, required this.load, required this.builder});
+  const DbBuilder({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.pullToRefresh = false,
+  });
   final Future<T> Function() load;
+
+  /// Wraps the result in a [RefreshIndicator]: pulling down at the top of the
+  /// list reloads it with a spinner at the top centre. The built child must
+  /// be scrollable with AlwaysScrollableScrollPhysics so short lists can pull.
+  final bool pullToRefresh;
   final Widget Function(BuildContext context, T data) builder;
 
   @override
@@ -46,11 +56,14 @@ class _DbBuilderState<T> extends State<DbBuilder<T>> {
   final _changes = DatabaseService.instance.changes;
   late Future<T> _future = widget.load();
 
-  void _reload() {
+  void _reload() => _refresh();
+
+  Future<void> _refresh() {
     final next = widget.load();
     setState(() {
       _future = next;
     });
+    return next;
   }
 
   @override
@@ -75,7 +88,10 @@ class _DbBuilderState<T> extends State<DbBuilder<T>> {
       if (!snap.hasData) {
         return const Center(child: CircularProgressIndicator());
       }
-      return widget.builder(context, snap.data as T);
+      final child = widget.builder(context, snap.data as T);
+      return widget.pullToRefresh
+          ? RefreshIndicator(onRefresh: _refresh, child: child)
+          : child;
     },
   );
 }
@@ -321,6 +337,7 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
         .where((i) => widget.matches(i, _filter, _query.toLowerCase()))
         .toList();
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [
         if (widget.hint != null)
           Padding(

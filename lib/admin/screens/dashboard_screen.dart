@@ -18,31 +18,33 @@ class DashboardScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          tabAppBar(context, 'Dashboard'),
-          SliverToBoxAdapter(
-            child: DbBuilder(
-              load: () async => (
-                stats: [
-                  (
-                    await Repos.reports.count(status: ReportStatus.pending),
-                    'Pending reports',
-                  ),
-                  (
-                    await Repos.tasks.count(status: TaskStatus.pendingReview),
-                    'Tasks to review',
-                  ),
-                  (await Repos.reports.count(), 'Total reports'),
-                  (
-                    await Repos.tasks.count(status: TaskStatus.completed),
-                    'Completed tasks',
-                  ),
-                ],
-                reports: await Repos.reports.getAll(limit: 2),
-                tasks: await Repos.tasks.getAll(limit: 2),
-              ),
-              builder: (context, data) => Column(
+      body: DbBuilder(
+        pullToRefresh: true,
+        load: () async => (
+          stats: [
+            (
+              await Repos.reports.count(status: ReportStatus.pending),
+              'Pending reports',
+            ),
+            (
+              await Repos.tasks.count(status: TaskStatus.pendingReview),
+              'Tasks to review',
+            ),
+            (await Repos.reports.count(), 'Total reports'),
+            (
+              await Repos.tasks.count(status: TaskStatus.completed),
+              'Completed tasks',
+            ),
+          ],
+          reports: await Repos.reports.getAll(limit: 2),
+          tasks: await Repos.tasks.getAll(limit: 2),
+        ),
+        builder: (context, data) => CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            tabAppBar(context, 'Dashboard'),
+            SliverToBoxAdapter(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
@@ -111,8 +113,8 @@ class DashboardScreen extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

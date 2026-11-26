@@ -28,6 +28,7 @@ class UserListScreen extends StatelessWidget {
           ),
         ],
         body: DbBuilder(
+          pullToRefresh: true,
           load: () => Repos.users.getAll(),
           builder: (context, users) => FilteredList<AppUser>(
             hint: 'Search name or email',
