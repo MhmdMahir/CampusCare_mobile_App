@@ -186,25 +186,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Invalid'), findsWidgets);
   });
-
-  testWidgets('swipe left/right changes tab and nav bar follows', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const MyApp());
-    await tester.tap(find.text('Log in'));
-    await tester.pumpAndSettle();
-    await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
-    await tester.pumpAndSettle();
-    expect(find.text('Categories'), findsOneWidget); // Manage tab
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
-    );
-    await tester.fling(find.byType(PageView), const Offset(400, 0), 1000);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      2,
-    );
-  });
 }

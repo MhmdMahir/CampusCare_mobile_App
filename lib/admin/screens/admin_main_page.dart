@@ -16,13 +16,6 @@ class AdminMainPage extends StatefulWidget {
 
 class _AdminMainPageState extends State<AdminMainPage> {
   int _index = 2; // Dashboard is the middle tab and opens first
-  late final _pager = PageController(initialPage: _index);
-
-  @override
-  void dispose() {
-    _pager.dispose();
-    super.dispose();
-  }
 
   static const _pages = [
     ReviewScreen(),
@@ -35,15 +28,10 @@ class _AdminMainPageState extends State<AdminMainPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Swipe left/right to change tab; tapping the nav bar jumps straight there.
-      body: PageView(
-        controller: _pager,
-        onPageChanged: (i) => setState(() => _index = i),
-        children: [for (final p in _pages) _KeepAlive(child: p)],
-      ),
+      body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: _pager.jumpToPage,
+        onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.assignment_turned_in_outlined),
@@ -67,27 +55,5 @@ class _AdminMainPageState extends State<AdminMainPage> {
         ],
       ),
     );
-  }
-}
-
-/// Keeps a tab's state (scroll position, selected segment) when swiped away,
-/// like the IndexedStack did before.
-class _KeepAlive extends StatefulWidget {
-  const _KeepAlive({required this.child});
-  final Widget child;
-
-  @override
-  State<_KeepAlive> createState() => _KeepAliveState();
-}
-
-class _KeepAliveState extends State<_KeepAlive>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
   }
 }
