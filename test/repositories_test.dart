@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:campus_care_app/shared/repositories/repositories.dart';
+import 'package:campus_care_app/shared/repositories/sqlite_repositories.dart';
 import 'package:campus_care_app/admin/screens/dashboard/all_reports_screen.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
