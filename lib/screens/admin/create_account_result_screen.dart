@@ -99,7 +99,7 @@ class _CreateAccountResultScreenState extends State<CreateAccountResultScreen> {
           slivers: [
             SliverAppBar(
               pinned: true,
-              title: Text(title),
+              title: Text(title, style: theme.textTheme.headlineMedium),
               automaticallyImplyLeading: false,
             ),
             SliverFillRemaining(

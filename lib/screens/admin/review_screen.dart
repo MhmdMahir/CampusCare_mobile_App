@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'pending_reports_screen.dart';
 import 'pending_tasks_screen.dart';
+import 'widgets.dart';
 
 /// Review tab: segmented switch between pending reports and tasks awaiting review.
 class ReviewScreen extends StatefulWidget {
@@ -18,9 +19,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: NestedScrollView(
-        headerSliverBuilder: (_, _) => [
-          const SliverAppBar(pinned: true, title: Text('Review')),
-        ],
+        headerSliverBuilder: (_, _) => [tabAppBar(context, 'Review')],
         body: Column(
           children: [
             Padding(

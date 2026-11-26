@@ -4,6 +4,7 @@ import 'all_reports_screen.dart';
 import 'all_tasks_screen.dart';
 import 'report_detail_screen.dart';
 import 'task_detail_screen.dart';
+import 'widgets.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -34,7 +35,7 @@ class DashboardScreen extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          const SliverAppBar(pinned: true, title: Text('Dashboard')),
+          tabAppBar(context, 'Dashboard'),
           SliverList.list(
             children: [
               Padding(
