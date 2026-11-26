@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../repositories/repositories.dart';
+
 import '../../shared/models/venue.dart';
 import 'widgets.dart';
 
@@ -32,8 +33,9 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) return setState(() => _showErrors = true);
-    final db = DatabaseService.instance;
-    final save = widget.venue == null ? db.insertVenue : db.updateVenue;
+    final save = widget.venue == null
+        ? Repos.venues.insert
+        : Repos.venues.update;
     await save(
       Venue(
         id: widget.venue?.id,

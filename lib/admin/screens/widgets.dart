@@ -32,10 +32,10 @@ const _months = [
   'Dec',
 ];
 
-/// Loads data from the local database and rebuilds whenever the database changes.
+/// Runs [load] (a repository call) and runs it again whenever data changes.
 class DbBuilder<T> extends StatefulWidget {
   const DbBuilder({super.key, required this.load, required this.builder});
-  final Future<T> Function(DatabaseService db) load;
+  final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
 
   @override
@@ -43,11 +43,11 @@ class DbBuilder<T> extends StatefulWidget {
 }
 
 class _DbBuilderState<T> extends State<DbBuilder<T>> {
-  final _db = DatabaseService.instance;
-  late Future<T> _future = widget.load(_db);
+  final _changes = DatabaseService.instance.changes;
+  late Future<T> _future = widget.load();
 
   void _reload() {
-    final next = widget.load(_db);
+    final next = widget.load();
     setState(() {
       _future = next;
     });
@@ -56,12 +56,12 @@ class _DbBuilderState<T> extends State<DbBuilder<T>> {
   @override
   void initState() {
     super.initState();
-    _db.changes.addListener(_reload);
+    _changes.addListener(_reload);
   }
 
   @override
   void dispose() {
-    _db.changes.removeListener(_reload);
+    _changes.removeListener(_reload);
     super.dispose();
   }
 

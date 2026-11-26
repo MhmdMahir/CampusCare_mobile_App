@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../repositories/repositories.dart';
+
 import '../../stub/sample_data.dart';
 import '../../shared/models/report.dart';
 import '../../shared/models/task.dart';
@@ -26,8 +27,7 @@ class RejectReasonFormScreen extends StatefulWidget {
       detailsHint = 'Explain why this report is rejected',
       helper = 'The reporter will see this reason.',
       submitLabel = 'Submit rejection',
-      onSubmit = ((reason) =>
-          DatabaseService.instance.rejectReport(r.id, reason));
+      onSubmit = ((reason) => Repos.reports.reject(r.id, reason));
 
   /// Sends the task back to maintenance staff for rework.
   RejectReasonFormScreen.task(Task t, {super.key})
@@ -37,8 +37,7 @@ class RejectReasonFormScreen extends StatefulWidget {
       detailsHint = 'What still needs to be fixed?',
       helper = 'The task goes back to the maintenance staff.',
       submitLabel = 'Send back',
-      onSubmit = ((reason) =>
-          DatabaseService.instance.rejectTaskCompletion(t.id, reason));
+      onSubmit = ((reason) => Repos.tasks.rejectCompletion(t.id, reason));
 
   final String title, detailsHint, helper, submitLabel;
   final (String, String) summary; // (title, subtitle)

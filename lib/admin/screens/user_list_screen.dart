@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/repositories.dart';
+
 import '../../shared/models/app_user.dart';
 import 'create_account_screen.dart';
 import 'user_detail_screen.dart';
@@ -26,7 +28,7 @@ class UserListScreen extends StatelessWidget {
           ),
         ],
         body: DbBuilder(
-          load: (db) => db.users(),
+          load: () => Repos.users.getAll(),
           builder: (context, users) => FilteredList<AppUser>(
             hint: 'Search name or email',
             scrollChips: true,

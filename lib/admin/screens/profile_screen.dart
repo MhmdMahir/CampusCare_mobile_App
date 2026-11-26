@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/repositories.dart';
+
 import '../../stub/sample_data.dart';
 import 'user_detail_screen.dart';
 
@@ -46,7 +48,7 @@ class ProfileScreen extends StatelessWidget {
             sliver: SliverToBoxAdapter(
               child: DbBuilder(
                 // ponytail: logged-in admin is fixed until real auth exists
-                load: (db) async => (await db.userByEmail(adminEmail))!,
+                load: () async => (await Repos.users.getByEmail(adminEmail))!,
                 builder: (context, me) => Column(
                   children: [
                     AvatarHeader(me.name, me.email),

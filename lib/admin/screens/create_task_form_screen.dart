@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../repositories/repositories.dart';
+
 import '../../shared/models/app_user.dart';
 import '../../shared/models/report.dart';
 import '../../shared/models/task.dart';
@@ -48,11 +49,10 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
     if (_dueDate == null) {
       return setState(() => _showErrors = true);
     }
-    final db = DatabaseService.instance;
     final instructions = _instructions.text.trim();
-    await db.approveReportWithTask(
+    await Repos.tasks.createFromReport(
       Task(
-        id: await db.nextTaskId(),
+        id: await Repos.tasks.nextId(),
         title: widget.report.title,
         reportId: widget.report.id,
         assignee: _assignee,
@@ -79,7 +79,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
           SummaryCard('${r.id} · ${r.title}', r.subtitle),
           const SizedBox(height: 18),
           DbBuilder(
-            load: (db) => db.users(role: UserRole.maintenance),
+            load: () => Repos.users.getAll(role: UserRole.maintenance),
             builder: (context, staff) => DropdownMenu<String>(
               expandedInsets: EdgeInsets.zero,
               label: const Text('Assign to'),

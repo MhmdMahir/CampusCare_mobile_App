@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/repositories.dart';
+
 import '../../shared/models/report.dart';
 import '../../shared/models/task.dart';
 import 'pending_reports_screen.dart';
@@ -23,9 +25,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       body: NestedScrollView(
         headerSliverBuilder: (_, _) => [tabAppBar(context, 'Review')],
         body: DbBuilder(
-          load: (db) async => (
-            reports: await db.reports(status: ReportStatus.pending),
-            tasks: await db.tasks(status: TaskStatus.pendingReview),
+          load: () async => (
+            reports: await Repos.reports.getAll(status: ReportStatus.pending),
+            tasks: await Repos.tasks.getAll(status: TaskStatus.pendingReview),
           ),
           builder: (context, data) => Column(
             children: [

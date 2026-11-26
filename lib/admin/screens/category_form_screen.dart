@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../repositories/repositories.dart';
+
 import '../../shared/models/category.dart';
 import 'widgets.dart';
 
@@ -30,10 +31,9 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) return setState(() => _showErrors = true);
-    final db = DatabaseService.instance;
     final save = widget.category == null
-        ? db.insertCategory
-        : db.updateCategory;
+        ? Repos.categories.insert
+        : Repos.categories.update;
     await save(
       ReportCategory(
         id: widget.category?.id,

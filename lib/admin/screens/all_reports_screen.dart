@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/repositories.dart';
+
 import '../../shared/models/report.dart';
 import 'report_detail_screen.dart';
 import 'widgets.dart';
@@ -12,7 +14,7 @@ class AllReportsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('All reports')),
       body: DbBuilder(
-        load: (db) => db.reports(),
+        load: () => Repos.reports.getAll(),
         builder: (context, reports) => FilteredList<Report>(
           hint: 'Search reports',
           filters: ['All', for (final s in ReportStatus.values) s.label],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../repositories/repositories.dart';
+
 import 'venue_form_screen.dart';
 import 'widgets.dart';
 
@@ -10,7 +11,7 @@ class VenueListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DbBuilder(
-    load: (db) => db.venues(),
+    load: () => Repos.venues.getAll(),
     builder: (context, venues) => ListView(
       padding: const EdgeInsets.only(bottom: 88), // clear the FAB
       children: [
@@ -36,7 +37,7 @@ class VenueListScreen extends StatelessWidget {
                 v.name,
                 'Existing reports keep this venue, but new reports can’t select it. This can’t be undone.',
               );
-              if (ok) await DatabaseService.instance.deleteVenue(v.id!);
+              if (ok) await Repos.venues.delete(v.id!);
             },
           ),
       ],

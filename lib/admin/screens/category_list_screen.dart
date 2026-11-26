@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../repositories/repositories.dart';
+
 import 'category_form_screen.dart';
 import 'widgets.dart';
 
@@ -10,7 +11,7 @@ class CategoryListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DbBuilder(
-    load: (db) => db.categories(),
+    load: () => Repos.categories.getAll(),
     builder: (context, categories) => ListView(
       padding: const EdgeInsets.only(bottom: 88), // clear the FAB
       children: [
@@ -26,7 +27,7 @@ class CategoryListScreen extends StatelessWidget {
                 c.name,
                 'Existing reports keep this category, but new reports can’t use it. This can’t be undone.',
               );
-              if (ok) await DatabaseService.instance.deleteCategory(c.id!);
+              if (ok) await Repos.categories.delete(c.id!);
             },
           ),
       ],

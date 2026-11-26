@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/repositories.dart';
+
 import '../../shared/models/task.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
@@ -12,7 +14,7 @@ class AllTasksScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('All tasks')),
       body: DbBuilder(
-        load: (db) => db.tasks(),
+        load: () => Repos.tasks.getAll(),
         builder: (context, tasks) => FilteredList<Task>(
           hint: 'Search tasks',
           filters: ['All', for (final s in TaskStatus.values) s.label],

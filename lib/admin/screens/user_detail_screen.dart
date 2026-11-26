@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/repositories.dart';
+
 import '../../shared/models/app_user.dart';
 import 'widgets.dart';
 
@@ -19,7 +21,7 @@ class UserDetailScreen extends StatelessWidget {
           ...userDetailRows(user),
           if (user.role == UserRole.student || user.role == UserRole.staff)
             DbBuilder(
-              load: (db) => db.countReportsBy(user.name),
+              load: () => Repos.reports.countByReporter(user.name),
               builder: (context, n) => DetailRow('Reports submitted', '$n'),
             ),
         ],

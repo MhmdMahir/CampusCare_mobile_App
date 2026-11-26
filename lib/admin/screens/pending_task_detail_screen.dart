@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../repositories/repositories.dart';
+
 import '../../shared/models/task.dart';
 import 'reject_reason_form_screen.dart';
 import 'task_detail_screen.dart';
@@ -31,7 +32,7 @@ class PendingTaskDetailScreen extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    await DatabaseService.instance.approveTaskCompletion(task.id);
+    await Repos.tasks.approveCompletion(task.id);
     if (context.mounted) Navigator.pop(context);
   }
 

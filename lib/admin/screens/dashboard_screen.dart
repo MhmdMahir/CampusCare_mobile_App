@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/repositories.dart';
+
 import '../../shared/models/report.dart';
 import '../../shared/models/task.dart';
 import 'all_reports_screen.dart';
@@ -21,24 +23,24 @@ class DashboardScreen extends StatelessWidget {
           tabAppBar(context, 'Dashboard'),
           SliverToBoxAdapter(
             child: DbBuilder(
-              load: (db) async => (
+              load: () async => (
                 stats: [
                   (
-                    await db.countReports(status: ReportStatus.pending),
+                    await Repos.reports.count(status: ReportStatus.pending),
                     'Pending reports',
                   ),
                   (
-                    await db.countTasks(status: TaskStatus.pendingReview),
+                    await Repos.tasks.count(status: TaskStatus.pendingReview),
                     'Tasks to review',
                   ),
-                  (await db.countReports(), 'Total reports'),
+                  (await Repos.reports.count(), 'Total reports'),
                   (
-                    await db.countTasks(status: TaskStatus.completed),
+                    await Repos.tasks.count(status: TaskStatus.completed),
                     'Completed tasks',
                   ),
                 ],
-                reports: await db.reports(limit: 2),
-                tasks: await db.tasks(limit: 2),
+                reports: await Repos.reports.getAll(limit: 2),
+                tasks: await Repos.tasks.getAll(limit: 2),
               ),
               builder: (context, data) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
