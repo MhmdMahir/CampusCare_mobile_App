@@ -223,4 +223,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("What's overdue?"), findsNothing);
   });
+
+  testWidgets('user detail shows student id', (tester) async {
+    await _openTab(tester, 'Account');
+    await tester.tap(find.text('Lim Wei Jie').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Student ID'), findsOneWidget);
+    expect(find.text('24WMR09876'), findsOneWidget);
+  });
 }
