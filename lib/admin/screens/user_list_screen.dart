@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/app_user.dart';
+import '../../shared/models/app_user.dart';
 import 'create_account_screen.dart';
 import 'user_detail_screen.dart';
 import 'widgets.dart';

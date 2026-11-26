@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/app_user.dart';
+import '../../shared/models/app_user.dart';
 import 'widgets.dart';
 
 class UserDetailScreen extends StatelessWidget {

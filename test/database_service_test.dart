@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:campus_care_app/admin/models/app_notification.dart';
-import 'package:campus_care_app/admin/models/app_user.dart';
-import 'package:campus_care_app/admin/models/category.dart';
-import 'package:campus_care_app/admin/models/report.dart';
-import 'package:campus_care_app/admin/models/report_feedback.dart';
-import 'package:campus_care_app/admin/models/task.dart';
+import 'package:campus_care_app/shared/models/app_notification.dart';
+import 'package:campus_care_app/shared/models/app_user.dart';
+import 'package:campus_care_app/shared/models/category.dart';
+import 'package:campus_care_app/shared/models/report.dart';
+import 'package:campus_care_app/shared/models/report_feedback.dart';
+import 'package:campus_care_app/shared/models/task.dart';
 import 'package:campus_care_app/shared/services/database_service.dart';
 
 void main() {

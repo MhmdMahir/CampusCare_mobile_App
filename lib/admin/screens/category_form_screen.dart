@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/services/database_service.dart';
-import '../models/category.dart';
+import '../../shared/models/category.dart';
 import 'widgets.dart';
 
 /// Add a category, or edit [category] when given.

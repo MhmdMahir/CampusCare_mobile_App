@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../../admin/models/app_notification.dart';
-import '../../admin/models/app_user.dart';
-import '../../admin/models/category.dart';
-import '../../admin/models/report.dart';
-import '../../admin/models/report_feedback.dart';
-import '../../admin/models/task.dart';
-import '../../admin/models/venue.dart';
+import '../models/app_notification.dart';
+import '../models/app_user.dart';
+import '../models/category.dart';
+import '../models/report.dart';
+import '../models/report_feedback.dart';
+import '../models/task.dart';
+import '../models/venue.dart';
 import '../../stub/sample_data.dart';
 
 /// Local sqflite database. Call [init] once in main() before runApp,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/report.dart';
+import '../../shared/models/report.dart';
 import 'report_detail_screen.dart';
 import 'widgets.dart';
 

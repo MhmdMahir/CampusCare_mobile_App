@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/task.dart';
+import '../../shared/models/task.dart';
 import 'widgets.dart';
 
 /// Task detail. View-only from Dashboard; the Review flow passes a title

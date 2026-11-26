@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/task.dart';
+import '../../shared/models/task.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
 

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/services/database_service.dart';
-import '../models/app_user.dart';
-import '../models/report.dart';
-import '../models/task.dart';
+import '../../shared/models/app_user.dart';
+import '../../shared/models/report.dart';
+import '../../shared/models/task.dart';
 import 'widgets.dart';
 
 /// Approve a report by creating a maintenance task for it.

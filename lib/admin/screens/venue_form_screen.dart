@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/services/database_service.dart';
-import '../models/venue.dart';
+import '../../shared/models/venue.dart';
 import 'widgets.dart';
 
 /// Add a venue, or edit [venue] when given.

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/services/database_service.dart';
-import '../models/task.dart';
+import '../../shared/models/task.dart';
 import 'reject_reason_form_screen.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';

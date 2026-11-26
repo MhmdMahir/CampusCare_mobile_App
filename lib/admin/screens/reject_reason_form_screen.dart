@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../shared/services/database_service.dart';
 import '../../stub/sample_data.dart';
-import '../models/report.dart';
-import '../models/task.dart';
+import '../../shared/models/report.dart';
+import '../../shared/models/task.dart';
 import 'widgets.dart';
 
 /// Reject form shared by reports and tasks. Use the named constructors.

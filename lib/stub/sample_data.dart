@@ -1,11 +1,11 @@
 // Seed data, based on the Figma design.
 // DatabaseService inserts it the first time the local database is created.
 
-import '../admin/models/app_user.dart';
-import '../admin/models/category.dart';
-import '../admin/models/report.dart';
-import '../admin/models/task.dart';
-import '../admin/models/venue.dart';
+import '../shared/models/app_user.dart';
+import '../shared/models/category.dart';
+import '../shared/models/report.dart';
+import '../shared/models/task.dart';
+import '../shared/models/venue.dart';
 
 final seedReports = [
   Report(
