@@ -47,8 +47,11 @@ class CsvPreviewScreen extends StatelessWidget {
                 _ when filter.startsWith('Errors') => r.$3 == 'Error',
                 _ => true,
               },
-              itemBuilder: (context, r) =>
-                  StatusTile(title: r.$1, subtitle: r.$2, status: r.$3),
+              itemBuilder: (context, r) => StatusTile(
+                title: r.$1,
+                subtitle: r.$4.isEmpty ? r.$2 : '${r.$2} · ${r.$4}',
+                status: r.$3,
+              ),
             ),
           ),
         ],

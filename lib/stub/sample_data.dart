@@ -295,12 +295,12 @@ const taskRejectReasons = [
 
 // CSV upload preview. Stays fake until a file picker + CSV parser are added.
 const csvRows = [
-  ('Tan Mei Ling', 'tanml-wp23@student.tarc.edu.my', 'Student'),
-  ('Ong Jia Hui', 'ongjh-wm24@student.tarc.edu.my', 'Student'),
-  ('Ravi Kumar', 'ravi.k@tarc.edu.my', 'Maintenance'),
-  ('(missing name)', 'row 9 · name is required', 'Error'),
-  ('Chong Wai Kit', 'chongwk@tarc.edu.my', 'Staff'),
-  ('Lee Xin Yi', 'leexy@tarc', 'Error'),
+  ('Tan Mei Ling', 'tanml-wp23@student.tarc.edu.my', 'Student', '23WMR04512'),
+  ('Ong Jia Hui', 'ongjh-wm24@student.tarc.edu.my', 'Student', '24WMR01234'),
+  ('Ravi Kumar', 'ravi.k@tarc.edu.my', 'Maintenance', 'M-0042'),
+  ('(missing name)', 'row 9 · name is required', 'Error', ''),
+  ('Chong Wai Kit', 'chongwk@tarc.edu.my', 'Staff', 'S-01088'),
+  ('Lee Xin Yi', 'leexy@tarc', 'Error', '24WMR05521'),
 ];
 const selectedCsvFile = (name: 'new_users_nov.csv', info: '24 rows · 3.2 KB');
 // Totals for the whole CSV (csvRows above only shows the first few rows).

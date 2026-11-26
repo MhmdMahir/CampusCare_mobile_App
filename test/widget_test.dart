@@ -144,6 +144,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_app(const CsvPreviewScreen()));
+    expect(find.text('ravi.k@tarc.edu.my · M-0042'), findsOneWidget);
     await tester.tap(find.text('Errors (2)'));
     await tester.pump();
     expect(find.text('Ravi Kumar'), findsNothing);
