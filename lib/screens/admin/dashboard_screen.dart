@@ -34,7 +34,7 @@ class DashboardScreen extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          const SliverAppBar.large(title: Text('Dashboard')),
+          const SliverAppBar(pinned: true, title: Text('Dashboard')),
           SliverList.list(
             children: [
               Padding(

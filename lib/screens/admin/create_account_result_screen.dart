@@ -97,7 +97,8 @@ class _CreateAccountResultScreenState extends State<CreateAccountResultScreen> {
         bottomNavigationBar: bar,
         body: CustomScrollView(
           slivers: [
-            SliverAppBar.large(
+            SliverAppBar(
+              pinned: true,
               title: Text(title),
               automaticallyImplyLeading: false,
             ),

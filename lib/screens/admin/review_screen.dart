@@ -19,7 +19,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     return Scaffold(
       body: NestedScrollView(
         headerSliverBuilder: (_, _) => [
-          const SliverAppBar.large(title: Text('Review')),
+          const SliverAppBar(pinned: true, title: Text('Review')),
         ],
         body: Column(
           children: [

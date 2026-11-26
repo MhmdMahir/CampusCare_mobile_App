@@ -30,7 +30,7 @@ class _ManageScreenState extends State<ManageScreen> {
       ),
       body: NestedScrollView(
         headerSliverBuilder: (_, _) => [
-          const SliverAppBar.large(title: Text('Manage')),
+          const SliverAppBar(pinned: true, title: Text('Manage')),
         ],
         body: Column(
           children: [
