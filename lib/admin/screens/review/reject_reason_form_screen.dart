@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/repositories/repositories.dart';
+import '../../../shared/repositories/repositories.dart';
 
-import '../../stub/sample_data.dart';
-import '../../shared/models/report.dart';
-import '../../shared/models/task.dart';
-import '../../shared/widgets/widgets.dart';
+import '../../../stub/sample_data.dart';
+import '../../../shared/models/report.dart';
+import '../../../shared/models/task.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// Reject form shared by reports and tasks. Use the named constructors.
 class RejectReasonFormScreen extends StatefulWidget {

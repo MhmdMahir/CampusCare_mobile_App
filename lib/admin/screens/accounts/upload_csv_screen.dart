@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../stub/sample_data.dart';
+import '../../../stub/sample_data.dart';
 
-import 'confirmation_list_screen.dart';
-import '../../shared/widgets/widgets.dart';
+import 'csv_preview_screen.dart';
+import '../../../shared/widgets/widgets.dart';
 
 class UploadCsvScreen extends StatelessWidget {
   const UploadCsvScreen({super.key});
@@ -16,7 +16,7 @@ class UploadCsvScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Upload CSV')),
       bottomNavigationBar: BottomActions(
         primary: 'Next',
-        onPrimary: () => push(context, const ConfirmationListScreen()),
+        onPrimary: () => push(context, const CsvPreviewScreen()),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),

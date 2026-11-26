@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/models/task.dart';
+import '../../../shared/models/task.dart';
 import 'pending_task_detail_screen.dart';
-import '../../shared/widgets/widgets.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// List of tasks waiting for review. Shown inside the Review tab.
 class PendingTasksScreen extends StatelessWidget {

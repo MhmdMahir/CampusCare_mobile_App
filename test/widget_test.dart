@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:campus_care_app/main.dart';
-import 'package:campus_care_app/admin/screens/all_reports_screen.dart';
-import 'package:campus_care_app/admin/screens/confirmation_list_screen.dart';
-import 'package:campus_care_app/admin/screens/create_account_result_screen.dart';
-import 'package:campus_care_app/admin/screens/venue_form_screen.dart';
+import 'package:campus_care_app/admin/screens/dashboard/all_reports_screen.dart';
+import 'package:campus_care_app/admin/screens/accounts/csv_preview_screen.dart';
+import 'package:campus_care_app/admin/screens/accounts/csv_import_result_screen.dart';
+import 'package:campus_care_app/admin/screens/manage/venue_form_screen.dart';
 import 'package:campus_care_app/shared/services/sqlite_service.dart';
 
 Widget _app(Widget home) => MaterialApp(home: home);
@@ -142,23 +142,20 @@ void main() {
   testWidgets('confirmation errors filter + result success/failure', (
     tester,
   ) async {
-    await tester.pumpWidget(_app(const ConfirmationListScreen()));
+    await tester.pumpWidget(_app(const CsvPreviewScreen()));
     await tester.tap(find.text('Errors (2)'));
     await tester.pump();
     expect(find.text('Ravi Kumar'), findsNothing);
     expect(find.text('Lee Xin Yi'), findsOneWidget);
 
-    await tester.pumpWidget(_app(const CreateAccountResultScreen()));
+    await tester.pumpWidget(_app(const CsvImportResultScreen()));
     expect(find.text('Creating accounts…'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('22 accounts created'), findsOneWidget);
 
     await tester.pumpWidget(
       _app(
-        const CreateAccountResultScreen(
-          key: ValueKey('f'),
-          simulateFailure: true,
-        ),
+        const CsvImportResultScreen(key: ValueKey('f'), simulateFailure: true),
       ),
     );
     await tester.pump(const Duration(seconds: 3));

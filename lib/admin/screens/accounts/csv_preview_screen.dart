@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../stub/sample_data.dart';
+import '../../../stub/sample_data.dart';
 
-import 'create_account_result_screen.dart';
-import '../../shared/widgets/widgets.dart';
+import 'csv_import_result_screen.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// Preview of parsed CSV rows before accounts are created.
-class ConfirmationListScreen extends StatelessWidget {
-  const ConfirmationListScreen({super.key});
+class CsvPreviewScreen extends StatelessWidget {
+  const CsvPreviewScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +18,7 @@ class ConfirmationListScreen extends StatelessWidget {
         primary: 'Confirm & create ${csvCounts.valid} accounts',
         onPrimary: () => Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const CreateAccountResultScreen()),
+          MaterialPageRoute(builder: (_) => const CsvImportResultScreen()),
         ),
       ),
       body: Column(

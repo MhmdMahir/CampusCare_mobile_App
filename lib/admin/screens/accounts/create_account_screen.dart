@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'upload_csv_screen.dart';
-import '../../shared/widgets/widgets.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// Bulk account creation: explains the CSV format.
 class CreateAccountScreen extends StatelessWidget {

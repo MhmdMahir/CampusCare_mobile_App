@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'account_screen.dart';
-import 'dashboard_screen.dart';
-import 'manage_screen.dart';
+import 'accounts/user_list_screen.dart';
+import 'dashboard/dashboard_screen.dart';
+import 'manage/manage_screen.dart';
 import '../../shared/screens/profile_screen.dart';
-import 'review_screen.dart';
+import 'review/review_screen.dart';
 
 /// Admin home: bottom nav with 5 tabs (order matches Figma).
 class AdminMainPage extends StatefulWidget {
@@ -19,7 +19,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
 
   static const _pages = [
     ReviewScreen(),
-    AccountScreen(),
+    UserListScreen(),
     DashboardScreen(),
     ManageScreen(),
     ProfileScreen(),

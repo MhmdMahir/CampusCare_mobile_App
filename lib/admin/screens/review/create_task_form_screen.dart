@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/repositories/repositories.dart';
+import '../../../shared/repositories/repositories.dart';
 
-import '../../shared/models/app_user.dart';
-import '../../shared/models/report.dart';
-import '../../shared/models/task.dart';
-import '../../shared/widgets/widgets.dart';
+import '../../../shared/models/app_user.dart';
+import '../../../shared/models/report.dart';
+import '../../../shared/models/task.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// Approve a report by creating a maintenance task for it.
 class CreateTaskFormScreen extends StatefulWidget {

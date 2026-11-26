@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/models/report.dart';
+import '../../../shared/models/report.dart';
 import 'pending_report_detail_screen.dart';
-import '../../shared/widgets/widgets.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// List of reports waiting for review. Shown inside the Review tab.
 class PendingReportsScreen extends StatelessWidget {

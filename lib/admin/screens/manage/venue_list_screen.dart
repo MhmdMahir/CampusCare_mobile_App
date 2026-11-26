@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/repositories/repositories.dart';
+import '../../../shared/repositories/repositories.dart';
 
 import 'venue_form_screen.dart';
-import '../../shared/widgets/widgets.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// Venue map + list shown inside the Manage tab. Tap edits, long-press deletes.
 class VenueListScreen extends StatelessWidget {

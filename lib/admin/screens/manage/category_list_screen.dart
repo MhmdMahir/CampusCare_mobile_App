@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/repositories/repositories.dart';
+import '../../../shared/repositories/repositories.dart';
 
 import 'category_form_screen.dart';
-import '../../shared/widgets/widgets.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// Category list shown inside the Manage tab. Tap edits, long-press deletes.
 class CategoryListScreen extends StatelessWidget {

@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../shared/widgets/widgets.dart';
+import '../../../shared/widgets/widgets.dart';
 
 enum _Phase { loading, success, failed }
 
 /// Loading → success / failed result of bulk account creation.
-class CreateAccountResultScreen extends StatefulWidget {
-  const CreateAccountResultScreen({
+class CsvImportResultScreen extends StatefulWidget {
+  const CsvImportResultScreen({
     super.key,
     this.total = 22,
     this.simulateFailure = false,
@@ -17,11 +17,10 @@ class CreateAccountResultScreen extends StatefulWidget {
   final bool simulateFailure; // demo switch until there is a real backend call
 
   @override
-  State<CreateAccountResultScreen> createState() =>
-      _CreateAccountResultScreenState();
+  State<CsvImportResultScreen> createState() => _CsvImportResultScreenState();
 }
 
-class _CreateAccountResultScreenState extends State<CreateAccountResultScreen> {
+class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
   var _phase = _Phase.loading;
   var _done = 0;
   Timer? _timer;
