@@ -45,7 +45,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (_assignee == null || _dueDate == null) {
+    if (_dueDate == null) {
       return setState(() => _showErrors = true);
     }
     final db = DatabaseService.instance;
@@ -55,7 +55,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
         id: await db.nextTaskId(),
         title: widget.report.title,
         reportId: widget.report.id,
-        assignee: _assignee!,
+        assignee: _assignee,
         dueDate: _dueDate!,
         priority: _priority,
         instructions: instructions.isEmpty ? null : instructions,
@@ -84,9 +84,8 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
               expandedInsets: EdgeInsets.zero,
               label: const Text('Assign to'),
               hintText: 'Select maintenance staff',
-              errorText: _showErrors && _assignee == null
-                  ? 'Choose a staff member'
-                  : null,
+              helperText:
+                  'Optional. Leave empty to let maintenance staff self-assign.',
               onSelected: (s) => setState(() => _assignee = s),
               dropdownMenuEntries: [
                 for (final s in staff)

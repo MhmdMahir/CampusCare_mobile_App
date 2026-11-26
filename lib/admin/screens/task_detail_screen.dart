@@ -30,9 +30,11 @@ class TaskDetailScreen extends StatelessWidget {
           DetailRow('Status', task.status.label),
           DetailRow('Report', '${task.reportId} · ${task.reportTitle ?? ''}'),
           DetailRow('Venue', task.location ?? '-'),
-          DetailRow('Assigned to', task.assignee),
+          DetailRow('Assigned to', task.assigneeLabel),
           DetailRow('Priority', task.priority.label),
           DetailRow('Due date', longDate(task.dueDate)),
+          if (task.submittedAt != null)
+            DetailRow('Completion submitted', dateTime(task.submittedAt!)),
           if (task.rejectReason != null)
             DetailRow('Sent back because', task.rejectReason!),
           if (task.instructions != null) ...[
@@ -44,12 +46,12 @@ class TaskDetailScreen extends StatelessWidget {
           const SizedBox(height: 12),
           const SectionTitle('Completion proof'),
           const SizedBox(height: 12),
-          if (task.proofNote == null)
+          if (task.completionNote == null)
             Text('Not submitted yet.', style: text.bodyMedium)
           else ...[
             const PhotoPlaceholder(label: 'Completion photo', height: 150),
             const SizedBox(height: 12),
-            Text(task.proofNote!, style: text.bodyMedium),
+            Text(task.completionNote!, style: text.bodyMedium),
           ],
         ],
       ),

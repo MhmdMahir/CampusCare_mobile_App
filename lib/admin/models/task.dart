@@ -1,7 +1,13 @@
+/// Task lifecycle (swimlane "Maintenance Team" + "System" lanes):
+///   open ──maintenance self-assigns──> inProgress
+///   inProgress ──submits completion──> pendingReview
+///   pendingReview ──admin approves──> completed
+///   pendingReview ──admin rejects──> rework ──redo + resubmit──> pendingReview
 enum TaskStatus {
-  assigned('Assigned'),
+  open('Open'),
   inProgress('In progress'),
   pendingReview('Pending review'),
+  rework('Rework'),
   completed('Completed');
 
   const TaskStatus(this.label);
@@ -23,12 +29,14 @@ class Task {
     required this.id,
     required this.title,
     required this.reportId,
-    required this.assignee,
+    this.assignee,
     required this.dueDate,
     this.priority = TaskPriority.medium,
-    this.status = TaskStatus.assigned,
+    this.status = TaskStatus.open,
     this.instructions,
-    this.proofNote,
+    this.completionNote,
+    this.completionPhotoPath,
+    this.submittedAt,
     this.rejectReason,
     this.reportTitle,
     this.location,
@@ -37,13 +45,18 @@ class Task {
   final String id; // e.g. T-0086
   final String title;
   final String reportId;
-  final String assignee;
+  final String? assignee; // null while open; maintenance staff self-assign
   final DateTime dueDate;
   final TaskPriority priority;
   final TaskStatus status;
-  final String? instructions;
-  final String? proofNote; // filled in by maintenance staff when done
-  final String? rejectReason;
+  final String? instructions; // from the admin when creating the task
+
+  // Completion details submitted by maintenance staff.
+  final String? completionNote;
+  final String? completionPhotoPath;
+  final DateTime? submittedAt;
+
+  final String? rejectReason; // why the admin sent it back for rework
 
   // Read-only, joined from the linked report when loaded from the database.
   final String? reportTitle;
@@ -51,6 +64,9 @@ class Task {
 
   /// "T-0086 · Fix pipe leak"
   String get heading => '$id · $title';
+
+  /// "Kumar Raj" or "Unassigned"
+  String get assigneeLabel => assignee ?? 'Unassigned';
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -61,7 +77,9 @@ class Task {
     'priority': priority.name,
     'status': status.name,
     'instructions': instructions,
-    'proof_note': proofNote,
+    'completion_note': completionNote,
+    'completion_photo_path': completionPhotoPath,
+    'submitted_at': submittedAt?.toIso8601String(),
     'reject_reason': rejectReason,
   };
 
@@ -69,12 +87,16 @@ class Task {
     id: m['id'] as String,
     title: m['title'] as String,
     reportId: m['report_id'] as String,
-    assignee: m['assignee'] as String,
+    assignee: m['assignee'] as String?,
     dueDate: DateTime.parse(m['due_date'] as String),
     priority: TaskPriority.values.byName(m['priority'] as String),
     status: TaskStatus.values.byName(m['status'] as String),
     instructions: m['instructions'] as String?,
-    proofNote: m['proof_note'] as String?,
+    completionNote: m['completion_note'] as String?,
+    completionPhotoPath: m['completion_photo_path'] as String?,
+    submittedAt: m['submitted_at'] == null
+        ? null
+        : DateTime.parse(m['submitted_at'] as String),
     rejectReason: m['reject_reason'] as String?,
     reportTitle: m['report_title'] as String?,
     location: m['location'] as String?,

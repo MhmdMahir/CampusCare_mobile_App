@@ -19,10 +19,10 @@ class AllTasksScreen extends StatelessWidget {
           items: tasks,
           matches: (t, filter, q) =>
               (filter == 'All' || t.status.label == filter) &&
-              '${t.heading} ${t.assignee}'.toLowerCase().contains(q),
+              '${t.heading} ${t.assigneeLabel}'.toLowerCase().contains(q),
           itemBuilder: (context, t) => StatusTile(
             title: t.heading,
-            subtitle: '${t.assignee} · due ${shortDate(t.dueDate)}',
+            subtitle: '${t.assigneeLabel} · due ${shortDate(t.dueDate)}',
             status: t.status.label,
             onTap: () => push(context, TaskDetailScreen(task: t)),
           ),

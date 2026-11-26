@@ -31,7 +31,7 @@ class PendingTaskDetailScreen extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    await DatabaseService.instance.setTaskStatus(task.id, TaskStatus.completed);
+    await DatabaseService.instance.approveTaskCompletion(task.id);
     if (context.mounted) Navigator.pop(context);
   }
 

@@ -46,7 +46,7 @@ final seedReports = [
     category: 'Plumbing',
     reportedBy: 'Tan Mei Ling',
     submittedAt: DateTime(2026, 11, 10, 9, 5),
-    status: ReportStatus.approved,
+    status: ReportStatus.inProgress,
     description:
         'The pipe under the sink in the washroom is leaking onto the floor.',
   ),
@@ -58,7 +58,7 @@ final seedReports = [
     category: 'Electrical',
     reportedBy: 'Dr. Nurul Aina',
     submittedAt: DateTime(2026, 11, 9, 16, 40),
-    status: ReportStatus.approved,
+    status: ReportStatus.inProgress,
     description: 'The fan motor hums loudly during lectures.',
   ),
   Report(
@@ -69,7 +69,7 @@ final seedReports = [
     category: 'Electrical',
     reportedBy: 'Dr. Nurul Aina',
     submittedAt: DateTime(2026, 11, 9, 11, 0),
-    status: ReportStatus.rejected,
+    status: ReportStatus.invalid,
     description: 'The projector does not turn on.',
     rejectReason: 'Duplicate report',
   ),
@@ -81,7 +81,7 @@ final seedReports = [
     category: 'Furniture',
     reportedBy: 'Lim Wei Jie',
     submittedAt: DateTime(2026, 11, 8, 13, 20),
-    status: ReportStatus.approved,
+    status: ReportStatus.resolved,
     description: 'One of the chairs in the second row has a loose leg.',
   ),
   Report(
@@ -92,7 +92,7 @@ final seedReports = [
     category: 'Air-cond',
     reportedBy: 'Lim Wei Jie',
     submittedAt: DateTime(2026, 11, 7, 10, 10),
-    status: ReportStatus.approved,
+    status: ReportStatus.inProgress,
     description: 'The aircon is running but the room stays warm.',
   ),
   Report(
@@ -103,7 +103,7 @@ final seedReports = [
     category: 'Network',
     reportedBy: 'Tan Mei Ling',
     submittedAt: DateTime(2026, 11, 6, 15, 45),
-    status: ReportStatus.approved,
+    status: ReportStatus.inProgress,
     description: 'None of the lab PCs can connect to the internet.',
   ),
   Report(
@@ -114,7 +114,7 @@ final seedReports = [
     category: 'Electrical',
     reportedBy: 'Lim Wei Jie',
     submittedAt: DateTime(2026, 11, 5, 9, 30),
-    status: ReportStatus.approved,
+    status: ReportStatus.resolved,
     description: 'The light tube above the whiteboard keeps flickering.',
   ),
 ];
@@ -136,7 +136,7 @@ final seedTasks = [
     dueDate: DateTime(2026, 11, 19),
     priority: TaskPriority.high,
     status: TaskStatus.pendingReview,
-    proofNote:
+    completionNote:
         'Replaced the washer and resealed the joint. No more leaking after 30 min test.',
   ),
   Task(
@@ -147,14 +147,13 @@ final seedTasks = [
     dueDate: DateTime(2026, 11, 18),
     priority: TaskPriority.low,
     status: TaskStatus.completed,
-    proofNote: 'Tightened the leg bolts and replaced one missing screw.',
+    completionNote: 'Tightened the leg bolts and replaced one missing screw.',
   ),
   Task(
     id: 'T-0084',
     title: 'Reset router',
     reportId: 'R-0133',
-    assignee: 'Ahmad Faiz',
-    dueDate: DateTime(2026, 11, 18),
+    dueDate: DateTime(2026, 11, 18), // open: nobody has self-assigned yet
   ),
   Task(
     id: 'T-0083',
@@ -163,7 +162,7 @@ final seedTasks = [
     assignee: 'Kumar Raj',
     dueDate: DateTime(2026, 11, 17),
     status: TaskStatus.pendingReview,
-    proofNote: 'Cleaned both filters. The unit is cooling normally again.',
+    completionNote: 'Cleaned both filters. The unit is cooling normally again.',
   ),
   Task(
     id: 'T-0082',
@@ -173,7 +172,7 @@ final seedTasks = [
     dueDate: DateTime(2026, 11, 16),
     priority: TaskPriority.low,
     status: TaskStatus.completed,
-    proofNote: 'Replaced the tube and starter.',
+    completionNote: 'Replaced the tube and starter.',
   ),
 ];
 

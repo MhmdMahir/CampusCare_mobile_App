@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../admin/models/app_notification.dart';
 import '../../admin/models/app_user.dart';
 import '../../admin/models/category.dart';
 import '../../admin/models/report.dart';
+import '../../admin/models/report_feedback.dart';
 import '../../admin/models/task.dart';
 import '../../admin/models/venue.dart';
 import '../../stub/sample_data.dart';
@@ -38,13 +40,32 @@ class DatabaseService {
         await _createTables(db);
         await _seed(db);
       },
-      // Bump this and add onUpgrade when the schema changes.
-      version: 1,
+      // v2: swimlane statuses, completion details, notifications, feedback.
+      // ponytail: upgrade drops and reseeds (local dev data only); write real
+      // migrations once the app holds data people care about.
+      onUpgrade: (db, oldVersion, newVersion) async {
+        for (final t in _tables.reversed) {
+          await db.execute('DROP TABLE IF EXISTS $t');
+        }
+        await _createTables(db);
+        await _seed(db);
+      },
+      version: 2,
     );
     return _instance = DatabaseService._(db);
   }
 
   Future<void> close() => _db.close();
+
+  static const _tables = [
+    'reports',
+    'tasks',
+    'users',
+    'categories',
+    'venues',
+    'notifications',
+    'feedback',
+  ];
 
   static Future<void> _createTables(Database db) async {
     await db.execute('''
@@ -58,6 +79,7 @@ class DatabaseService {
         submitted_at TEXT NOT NULL,
         status TEXT NOT NULL,
         description TEXT NOT NULL,
+        photo_path TEXT,
         reject_reason TEXT
       )''');
     await db.execute('''
@@ -65,12 +87,14 @@ class DatabaseService {
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         report_id TEXT NOT NULL REFERENCES reports(id),
-        assignee TEXT NOT NULL,
+        assignee TEXT,
         due_date TEXT NOT NULL,
         priority TEXT NOT NULL,
         status TEXT NOT NULL,
         instructions TEXT,
-        proof_note TEXT,
+        completion_note TEXT,
+        completion_photo_path TEXT,
+        submitted_at TEXT,
         reject_reason TEXT
       )''');
     await db.execute('''
@@ -97,6 +121,27 @@ class DatabaseService {
         description TEXT NOT NULL,
         latitude REAL NOT NULL,
         longitude REAL NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT NOT NULL,
+        recipient_email TEXT,
+        recipient_role TEXT,
+        message TEXT NOT NULL,
+        report_id TEXT REFERENCES reports(id),
+        task_id TEXT REFERENCES tasks(id),
+        created_at TEXT NOT NULL,
+        read INTEGER NOT NULL DEFAULT 0
+      )''');
+    await db.execute('''
+      CREATE TABLE feedback (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        report_id TEXT NOT NULL UNIQUE REFERENCES reports(id),
+        user_email TEXT NOT NULL,
+        rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        comment TEXT,
+        submitted_at TEXT NOT NULL
       )''');
   }
 
@@ -151,17 +196,50 @@ class DatabaseService {
     return rows.first['n'] as int;
   }
 
-  Future<void> setReportStatus(
-    String id,
-    ReportStatus status, {
-    String? rejectReason,
-  }) async {
-    await _db.update(
-      'reports',
-      {'status': status.name, 'reject_reason': rejectReason},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+  Future<Report> report(String id) async {
+    final rows = await _db.query('reports', where: 'id = ?', whereArgs: [id]);
+    return Report.fromMap(rows.first);
+  }
+
+  /// Next id after the highest existing one, e.g. R-0143.
+  Future<String> nextReportId() => _nextId('reports', 'R');
+
+  // Swimlane, Student/Staff lane: "Create & submit report".
+  // System: report → pending, notify admin.
+  Future<void> submitReport(Report report) async {
+    await _db.transaction((txn) async {
+      await txn.insert('reports', report.toMap());
+      await _notify(
+        txn,
+        AppNotification(
+          type: NotificationType.newReport,
+          recipientRole: UserRole.admin,
+          message: 'New report ${report.id}: ${report.title}',
+          reportId: report.id,
+          createdAt: DateTime.now(),
+        ),
+      );
+    });
+    _changed();
+  }
+
+  // Admin lane: "Reject report" (fill reason).
+  // System: report → invalid, notify student.
+  Future<void> rejectReport(String reportId, String reason) async {
+    await _db.transaction((txn) async {
+      await txn.update(
+        'reports',
+        {'status': ReportStatus.invalid.name, 'reject_reason': reason},
+        where: 'id = ?',
+        whereArgs: [reportId],
+      );
+      await _notifyReporter(
+        txn,
+        reportId,
+        NotificationType.reportInvalid,
+        'Your report $reportId was rejected: $reason',
+      );
+    });
     _changed();
   }
 
@@ -190,39 +268,256 @@ class DatabaseService {
   }
 
   /// Next id after the highest existing one, e.g. T-0088.
-  Future<String> nextTaskId() async {
-    final rows = await _db.rawQuery('SELECT MAX(id) AS id FROM tasks');
-    final last = rows.first['id'] as String?;
-    final n = last == null ? 1 : int.parse(last.substring(2)) + 1;
-    return 'T-${n.toString().padLeft(4, '0')}';
-  }
+  Future<String> nextTaskId() => _nextId('tasks', 'T');
 
-  /// Approving a report creates its task; both happen together or not at all.
+  // Admin lane: "Approve report? → Yes → Create task".
+  // System: task → open (in progress if the admin already picked someone),
+  // report → in progress, notify maintenance & student.
   Future<void> approveReportWithTask(Task task) async {
+    final status = task.assignee == null
+        ? TaskStatus.open
+        : TaskStatus.inProgress;
     await _db.transaction((txn) async {
-      await txn.insert('tasks', task.toMap());
-      await txn.update(
-        'reports',
-        {'status': ReportStatus.approved.name, 'reject_reason': null},
-        where: 'id = ?',
-        whereArgs: [task.reportId],
+      await txn.insert('tasks', {...task.toMap(), 'status': status.name});
+      await _setReportStatus(txn, task.reportId, ReportStatus.inProgress);
+      await _notify(
+        txn,
+        AppNotification(
+          type: NotificationType.taskCreated,
+          recipientRole: UserRole.maintenance,
+          message: 'New task ${task.id}: ${task.title}',
+          reportId: task.reportId,
+          taskId: task.id,
+          createdAt: DateTime.now(),
+        ),
+      );
+      await _notifyReporter(
+        txn,
+        task.reportId,
+        NotificationType.taskCreated,
+        'Your report ${task.reportId} was approved and is being fixed.',
+        taskId: task.id,
       );
     });
     _changed();
   }
 
-  Future<void> setTaskStatus(
-    String id,
-    TaskStatus status, {
-    String? rejectReason,
-  }) async {
+  // Maintenance lane: "Self-assign to task". Task → in progress.
+  Future<void> selfAssignTask(String taskId, String staffName) async {
     await _db.update(
       'tasks',
-      {'status': status.name, 'reject_reason': rejectReason},
+      {'assignee': staffName, 'status': TaskStatus.inProgress.name},
+      where: 'id = ? AND status = ?',
+      whereArgs: [taskId, TaskStatus.open.name],
+    );
+    _changed();
+  }
+
+  // Maintenance lane: "Do work & submit completion" (also the redo after rework).
+  // System: task → pending review, notify admin.
+  Future<void> submitTaskCompletion(
+    String taskId, {
+    required String note,
+    String? photoPath,
+  }) async {
+    await _db.transaction((txn) async {
+      await txn.update(
+        'tasks',
+        {
+          'status': TaskStatus.pendingReview.name,
+          'completion_note': note,
+          'completion_photo_path': photoPath,
+          'submitted_at': DateTime.now().toIso8601String(),
+          'reject_reason': null,
+        },
+        where: 'id = ?',
+        whereArgs: [taskId],
+      );
+      await _notify(
+        txn,
+        AppNotification(
+          type: NotificationType.completionSubmitted,
+          recipientRole: UserRole.admin,
+          message: 'Task $taskId is waiting for review.',
+          taskId: taskId,
+          createdAt: DateTime.now(),
+        ),
+      );
+    });
+    _changed();
+  }
+
+  // Admin lane: "Approve completion? → Yes".
+  // System: task → completed, report → resolved, notify student.
+  Future<void> approveTaskCompletion(String taskId) async {
+    await _db.transaction((txn) async {
+      final reportId = await _reportIdOf(txn, taskId);
+      await txn.update(
+        'tasks',
+        {'status': TaskStatus.completed.name},
+        where: 'id = ?',
+        whereArgs: [taskId],
+      );
+      await _setReportStatus(txn, reportId, ReportStatus.resolved);
+      await _notifyReporter(
+        txn,
+        reportId,
+        NotificationType.reportResolved,
+        'Your report $reportId has been resolved.',
+        taskId: taskId,
+      );
+    });
+    _changed();
+  }
+
+  // Admin lane: "Approve completion? → No → Reject completion" (fill reason).
+  // System: task → rework, notify maintenance.
+  Future<void> rejectTaskCompletion(String taskId, String reason) async {
+    await _db.transaction((txn) async {
+      await txn.update(
+        'tasks',
+        {'status': TaskStatus.rework.name, 'reject_reason': reason},
+        where: 'id = ?',
+        whereArgs: [taskId],
+      );
+      final assignee =
+          (await txn.query(
+                'tasks',
+                columns: ['assignee'],
+                where: 'id = ?',
+                whereArgs: [taskId],
+              )).first['assignee']
+              as String?;
+      await _notify(
+        txn,
+        AppNotification(
+          type: NotificationType.taskRework,
+          recipientEmail: assignee == null
+              ? null
+              : await _emailOf(txn, assignee),
+          recipientRole: UserRole.maintenance,
+          message: 'Task $taskId needs rework: $reason',
+          taskId: taskId,
+          createdAt: DateTime.now(),
+        ),
+      );
+    });
+    _changed();
+  }
+
+  // ---- Notifications ----
+
+  /// Notifications for [user]: sent to their email or to their role.
+  Future<List<AppNotification>> notificationsFor(AppUser user) async {
+    final rows = await _db.query(
+      'notifications',
+      where:
+          'recipient_email = ? OR (recipient_email IS NULL AND recipient_role = ?)',
+      whereArgs: [user.email, user.role.name],
+      orderBy: 'created_at DESC',
+    );
+    return [for (final row in rows) AppNotification.fromMap(row)];
+  }
+
+  Future<void> markNotificationRead(int id) async {
+    await _db.update(
+      'notifications',
+      {'read': 1},
       where: 'id = ?',
       whereArgs: [id],
     );
     _changed();
+  }
+
+  // ---- Feedback ----
+
+  // Student/Staff lane: "Give feedback" (optional, after the report is resolved).
+  Future<void> insertFeedback(ReportFeedback f) async {
+    await _db.insert(
+      'feedback',
+      f.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    _changed();
+  }
+
+  Future<ReportFeedback?> feedbackFor(String reportId) async {
+    final rows = await _db.query(
+      'feedback',
+      where: 'report_id = ?',
+      whereArgs: [reportId],
+    );
+    return rows.isEmpty ? null : ReportFeedback.fromMap(rows.first);
+  }
+
+  // ---- Workflow helpers ----
+
+  Future<String> _nextId(String table, String prefix) async {
+    final rows = await _db.rawQuery('SELECT MAX(id) AS id FROM $table');
+    final last = rows.first['id'] as String?;
+    final n = last == null ? 1 : int.parse(last.substring(2)) + 1;
+    return '$prefix-${n.toString().padLeft(4, '0')}';
+  }
+
+  static Future<void> _setReportStatus(
+    Transaction txn,
+    String id,
+    ReportStatus status,
+  ) => txn.update(
+    'reports',
+    {'status': status.name},
+    where: 'id = ?',
+    whereArgs: [id],
+  );
+
+  static Future<String> _reportIdOf(Transaction txn, String taskId) async =>
+      (await txn.query(
+            'tasks',
+            columns: ['report_id'],
+            where: 'id = ?',
+            whereArgs: [taskId],
+          )).first['report_id']
+          as String;
+
+  static Future<String?> _emailOf(Transaction txn, String name) async {
+    final rows = await txn.query(
+      'users',
+      columns: ['email'],
+      where: 'name = ?',
+      whereArgs: [name],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['email'] as String;
+  }
+
+  static Future<void> _notify(Transaction txn, AppNotification n) =>
+      txn.insert('notifications', n.toMap());
+
+  /// Reports store the reporter's name; look up their email to notify them.
+  static Future<void> _notifyReporter(
+    Transaction txn,
+    String reportId,
+    NotificationType type,
+    String message, {
+    String? taskId,
+  }) async {
+    final rows = await txn.rawQuery(
+      'SELECT users.email FROM reports JOIN users ON users.name = reports.reported_by '
+      'WHERE reports.id = ?',
+      [reportId],
+    );
+    if (rows.isEmpty) return; // reporter has no account in this database
+    await _notify(
+      txn,
+      AppNotification(
+        type: type,
+        recipientEmail: rows.first['email'] as String,
+        message: message,
+        reportId: reportId,
+        taskId: taskId,
+        createdAt: DateTime.now(),
+      ),
+    );
   }
 
   // ---- Users ----

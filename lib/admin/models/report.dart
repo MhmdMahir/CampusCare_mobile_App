@@ -1,12 +1,18 @@
+/// Report lifecycle (swimlane "System" lane):
+///   pending ──admin rejects──> invalid
+///   pending ──admin approves + creates task──> inProgress
+///   inProgress ──admin approves task completion──> resolved
 enum ReportStatus {
   pending('Pending'),
-  approved('Approved'),
-  rejected('Rejected');
+  inProgress('In progress'),
+  resolved('Resolved'),
+  invalid('Invalid');
 
   const ReportStatus(this.label);
   final String label;
 }
 
+/// A facility issue submitted by a student or staff member.
 class Report {
   const Report({
     required this.id,
@@ -18,19 +24,21 @@ class Report {
     required this.submittedAt,
     this.status = ReportStatus.pending,
     required this.description,
+    this.photoPath,
     this.rejectReason,
   });
 
   final String id; // e.g. R-0142
   final String title;
-  final String venue;
+  final String venue; // picked from the managed venue list
   final String? room; // e.g. D201, Level 2
-  final String category;
-  final String reportedBy;
+  final String category; // picked from the managed category list
+  final String reportedBy; // reporter's name
   final DateTime submittedAt;
   final ReportStatus status;
   final String description;
-  final String? rejectReason;
+  final String? photoPath; // optional photo attached by the reporter
+  final String? rejectReason; // set when status is invalid
 
   /// "Block D · D201"
   String get location => room == null ? venue : '$venue · $room';
@@ -48,6 +56,7 @@ class Report {
     'submitted_at': submittedAt.toIso8601String(),
     'status': status.name,
     'description': description,
+    'photo_path': photoPath,
     'reject_reason': rejectReason,
   };
 
@@ -61,6 +70,7 @@ class Report {
     submittedAt: DateTime.parse(m['submitted_at'] as String),
     status: ReportStatus.values.byName(m['status'] as String),
     description: m['description'] as String,
+    photoPath: m['photo_path'] as String?,
     rejectReason: m['reject_reason'] as String?,
   );
 

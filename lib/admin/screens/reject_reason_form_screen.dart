@@ -26,25 +26,19 @@ class RejectReasonFormScreen extends StatefulWidget {
       detailsHint = 'Explain why this report is rejected',
       helper = 'The reporter will see this reason.',
       submitLabel = 'Submit rejection',
-      onSubmit = ((reason) => DatabaseService.instance.setReportStatus(
-        r.id,
-        ReportStatus.rejected,
-        rejectReason: reason,
-      ));
+      onSubmit = ((reason) =>
+          DatabaseService.instance.rejectReport(r.id, reason));
 
-  /// Sends the task back to maintenance staff (status → Assigned).
+  /// Sends the task back to maintenance staff for rework.
   RejectReasonFormScreen.task(Task t, {super.key})
     : title = 'Reject task',
-      summary = (t.heading, '${t.assignee} · ${t.location ?? ''}'),
+      summary = (t.heading, '${t.assigneeLabel} · ${t.location ?? ''}'),
       reasons = taskRejectReasons,
       detailsHint = 'What still needs to be fixed?',
       helper = 'The task goes back to the maintenance staff.',
       submitLabel = 'Send back',
-      onSubmit = ((reason) => DatabaseService.instance.setTaskStatus(
-        t.id,
-        TaskStatus.assigned,
-        rejectReason: reason,
-      ));
+      onSubmit = ((reason) =>
+          DatabaseService.instance.rejectTaskCompletion(t.id, reason));
 
   final String title, detailsHint, helper, submitLabel;
   final (String, String) summary; // (title, subtitle)

@@ -80,7 +80,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Approve & create task'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose a staff member'), findsOneWidget);
     expect(find.text('Pick a due date'), findsOneWidget);
 
     await tester.tap(find.byType(DropdownMenu<String>));
