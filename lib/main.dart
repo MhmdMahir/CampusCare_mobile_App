@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin/screens/admin_main_page.dart';
 import 'shared/screens/login_screen.dart';
 import 'shared/services/database_service.dart';
 import 'shared/services/supabase_auth_service.dart';
@@ -19,7 +20,10 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Hello World',
       theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
-      home: const LoginScreen(),
+      // Saved Supabase session → skip the login screen.
+      home: SupabaseAuthService.instance.isSignedIn
+          ? const AdminMainPage()
+          : const LoginScreen(),
     );
   }
 }

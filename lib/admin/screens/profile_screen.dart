@@ -6,6 +6,7 @@ import '../../stub/sample_data.dart';
 import 'user_detail_screen.dart';
 
 import '../../shared/screens/login_screen.dart';
+import '../../shared/services/supabase_auth_service.dart';
 import 'widgets.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -29,7 +30,11 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true && context.mounted) {
+    if (ok != true) return;
+    if (SupabaseAuthService.isConfigured) {
+      await SupabaseAuthService.instance.signOut();
+    }
+    if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
         (_) => false,
