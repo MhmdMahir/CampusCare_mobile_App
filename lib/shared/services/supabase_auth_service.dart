@@ -8,8 +8,8 @@ class SupabaseAuthService {
   // Paste from Supabase dashboard → Project Settings → API keys.
   // Publishable key only: it ships inside the app anyway, and RLS protects
   // the data. NEVER put the secret (sb_secret_ / service_role) key here.
-  static const _url = '';
-  static const _key = '';
+  static const _url = 'https://gxuddxxqlkqkujnatpqi.supabase.co';
+  static const _key = 'sb_publishable_4Y0ysiNXHCqLlHxnEfWZiA_zwm7pWgs';
 
   static bool _ready = false;
 

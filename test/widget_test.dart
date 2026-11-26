@@ -186,4 +186,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Invalid'), findsWidgets);
   });
+
+  testWidgets('login: empty form uses stub, filled form needs auth', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.enterText(find.widgetWithText(TextField, 'Email'), 'a@b.com');
+    await tester.tap(find.text('Log in'));
+    await tester.pump();
+    expect(find.text('Enter your password'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'x');
+    await tester.tap(find.text('Log in'));
+    await tester.pump();
+    expect(find.textContaining('Supabase isn’t set up'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Email'), '');
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), '');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Good morning, Admin'), findsOneWidget);
+  });
 }

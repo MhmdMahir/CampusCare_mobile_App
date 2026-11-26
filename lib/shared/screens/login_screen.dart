@@ -33,11 +33,19 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 
   Future<void> _logIn() async {
-    // ponytail: started without Supabase keys (tests, offline dev) → skip auth.
-    if (!SupabaseAuthService.isConfigured) return _goHome();
+    final email = _email.text.trim();
+    // ponytail: both fields empty → stub login straight to the admin home
+    // (local sample data). Remove before release.
+    if (email.isEmpty && _password.text.isEmpty) return _goHome();
 
-    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+    if (email.isEmpty || _password.text.isEmpty) {
       return setState(() => _showErrors = true);
+    }
+    if (!SupabaseAuthService.isConfigured) {
+      return setState(() {
+        _error =
+            'Supabase isn’t set up. Leave both fields empty to use the stub.';
+      });
     }
     setState(() {
       _loading = true;
