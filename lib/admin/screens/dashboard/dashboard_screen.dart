@@ -43,25 +43,31 @@ class DashboardScreen extends StatelessWidget {
         builder: (context, data) => CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverAppBar(
-              pinned: true,
-              toolbarHeight: 128,
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card.outlined(
+            SliverSafeArea(
+              bottom: false,
+              sliver: SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  child: Card.outlined(
                     margin: EdgeInsets.zero,
                     shape: const StadiumBorder(),
-                    child: ListTile(
-                      shape: const StadiumBorder(),
-                      leading: const Icon(Icons.auto_awesome),
-                      title: const Text('Ask Campus Care AI'),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
                       onTap: () => _openChat(context),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.auto_awesome),
+                            SizedBox(width: 8),
+                            Text('Ask Campus Care AI'),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text('Dashboard', style: text.headlineMedium),
-                ],
+                ),
               ),
             ),
             SliverToBoxAdapter(
