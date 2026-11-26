@@ -6,6 +6,7 @@ import '../models/report_feedback.dart';
 import '../models/task.dart';
 import '../models/venue.dart';
 import '../services/sqlite_service.dart';
+import 'supabase_repositories.dart';
 
 /// The repositories the app uses. Swap an implementation here
 /// (e.g. `Repos.reports = SupabaseReportRepository()`) and every screen follows.
@@ -17,6 +18,24 @@ abstract final class Repos {
   static VenueRepository venues = const SqfliteVenueRepository();
   static NotificationRepository notifications =
       const SqfliteNotificationRepository();
+
+  static void useSupabase() {
+    reports = const SupabaseReportRepository();
+    tasks = const SupabaseTaskRepository();
+    users = const SupabaseUserRepository();
+    categories = const SupabaseCategoryRepository();
+    venues = const SupabaseVenueRepository();
+    notifications = const SupabaseNotificationRepository();
+  }
+
+  static void useSqlite() {
+    reports = const SqfliteReportRepository();
+    tasks = const SqfliteTaskRepository();
+    users = const SqfliteUserRepository();
+    categories = const SqfliteCategoryRepository();
+    venues = const SqfliteVenueRepository();
+    notifications = const SqfliteNotificationRepository();
+  }
 }
 
 // ---- Reports ----

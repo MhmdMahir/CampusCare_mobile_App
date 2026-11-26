@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../repositories/repositories.dart';
+
 /// Email + password sign-in through Supabase Auth.
 class SupabaseAuthService {
   SupabaseAuthService._();
@@ -22,6 +24,7 @@ class SupabaseAuthService {
     if (_url.isEmpty || _key.isEmpty) return;
     await Supabase.initialize(url: _url, publishableKey: _key);
     _ready = true;
+    if (instance.isSignedIn) Repos.useSupabase();
   }
 
   GoTrueClient get _auth => Supabase.instance.client.auth;
@@ -40,10 +43,14 @@ class SupabaseAuthService {
       email: email.trim(),
       password: password,
     );
+    Repos.useSupabase();
     return res.user!;
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _auth.signOut();
+    Repos.useSqlite();
+  }
 
   /// Emails a reset link ("Forgot password?").
   Future<void> sendPasswordReset(String email) =>
