@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../services/sqlite_service.dart';
+import '../repositories/repositories.dart';
 
 /// Shared bits reused across admin screens.
 
@@ -55,7 +55,7 @@ class DbBuilder<T> extends StatefulWidget {
 }
 
 class _DbBuilderState<T> extends State<DbBuilder<T>> {
-  final _changes = SqliteService.instance.changes;
+  final _changes = Repos.changes;
   late Future<T> _future = widget.load();
 
   void _reload() => _refresh();

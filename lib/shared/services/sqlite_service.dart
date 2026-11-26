@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -13,13 +12,10 @@ import '../../stub/sample_data.dart';
 
 /// Local sqflite database. Call [init] once in main() before runApp,
 /// then use [SqliteService.instance] anywhere.
-///
-/// Every write bumps [changes], so screens built with `DbBuilder` reload.
 class SqliteService {
   SqliteService._(this._db);
 
   final Database _db;
-  final changes = ValueNotifier(0);
 
   static SqliteService? _instance;
   static SqliteService get instance =>
@@ -165,8 +161,6 @@ class SqliteService {
     await batch.commit(noResult: true);
   }
 
-  void _changed() => changes.value++;
-
   // ---- Reports ----
 
   Future<List<Report>> reports({ReportStatus? status, int? limit}) async {
@@ -220,7 +214,6 @@ class SqliteService {
         ),
       );
     });
-    _changed();
   }
 
   // Admin lane: "Reject report" (fill reason).
@@ -240,7 +233,6 @@ class SqliteService {
         'Your report $reportId was rejected: $reason',
       );
     });
-    _changed();
   }
 
   // ---- Tasks ----
@@ -299,7 +291,6 @@ class SqliteService {
         taskId: task.id,
       );
     });
-    _changed();
   }
 
   // Maintenance lane: "Self-assign to task". Task → in progress.
@@ -310,7 +301,6 @@ class SqliteService {
       where: 'id = ? AND status = ?',
       whereArgs: [taskId, TaskStatus.open.name],
     );
-    _changed();
   }
 
   // Maintenance lane: "Do work & submit completion" (also the redo after rework).
@@ -344,7 +334,6 @@ class SqliteService {
         ),
       );
     });
-    _changed();
   }
 
   // Admin lane: "Approve completion? → Yes".
@@ -367,7 +356,6 @@ class SqliteService {
         taskId: taskId,
       );
     });
-    _changed();
   }
 
   // Admin lane: "Approve completion? → No → Reject completion" (fill reason).
@@ -402,7 +390,6 @@ class SqliteService {
         ),
       );
     });
-    _changed();
   }
 
   // ---- Notifications ----
@@ -426,7 +413,6 @@ class SqliteService {
       where: 'id = ?',
       whereArgs: [id],
     );
-    _changed();
   }
 
   // ---- Feedback ----
@@ -438,7 +424,6 @@ class SqliteService {
       f.toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
-    _changed();
   }
 
   Future<ReportFeedback?> feedbackFor(String reportId) async {
@@ -553,7 +538,6 @@ class SqliteService {
       );
     }
     final ids = await batch.commit();
-    _changed();
     return ids.where((id) => id != null && id != 0).length;
   }
 
@@ -571,7 +555,6 @@ class SqliteService {
       c.toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
-    _changed();
   }
 
   Future<void> updateCategory(ReportCategory c) async {
@@ -582,12 +565,10 @@ class SqliteService {
       where: 'id = ?',
       whereArgs: [c.id],
     );
-    _changed();
   }
 
   Future<void> deleteCategory(int id) async {
     await _db.delete('categories', where: 'id = ?', whereArgs: [id]);
-    _changed();
   }
 
   // ---- Venues ----
@@ -604,16 +585,13 @@ class SqliteService {
       v.toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
-    _changed();
   }
 
   Future<void> updateVenue(Venue v) async {
     await _db.update('venues', v.toMap(), where: 'id = ?', whereArgs: [v.id]);
-    _changed();
   }
 
   Future<void> deleteVenue(int id) async {
     await _db.delete('venues', where: 'id = ?', whereArgs: [id]);
-    _changed();
   }
 }

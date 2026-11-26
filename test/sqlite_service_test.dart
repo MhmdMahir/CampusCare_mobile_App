@@ -138,13 +138,6 @@ void main() {
     },
   );
 
-  test('every write fires the changes notifier', () async {
-    var fired = 0;
-    db.changes.addListener(() => fired++);
-    await db.rejectReport('R-0141', 'Duplicate report');
-    expect(fired, 1);
-  });
-
   test('category insert, update, delete', () async {
     await db.insertCategory(
       const ReportCategory(name: 'Security', description: 'Locks, CCTV'),

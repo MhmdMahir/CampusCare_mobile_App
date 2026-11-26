@@ -7,14 +7,13 @@ import '../models/report.dart';
 import '../models/report_feedback.dart';
 import '../models/task.dart';
 import '../models/venue.dart';
-import '../services/sqlite_service.dart';
 import 'repositories.dart';
 
 const supabaseSchema = 'zhenyu-dev-test';
 
 SupabaseQuerySchema get _db => Supabase.instance.client.schema(supabaseSchema);
 
-void _changed() => SqliteService.instance.changes.value++;
+void _changed() => Repos.changes.value++;
 
 Map<String, Object?> _withoutId(Map<String, Object?> m) => {...m}..remove('id');
 

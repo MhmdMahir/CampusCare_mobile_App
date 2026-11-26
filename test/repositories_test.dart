@@ -33,6 +33,17 @@ void main() {
   setUp(() => SqliteService.init(path: inMemoryDatabasePath));
   tearDown(() => Repos.reports = const SqfliteReportRepository());
 
+  test('every repository write fires Repos.changes', () async {
+    var fired = 0;
+    void listener() => fired++;
+    Repos.changes.addListener(listener);
+    addTearDown(() => Repos.changes.removeListener(listener));
+    await Repos.reports.reject('R-0141', 'Duplicate report');
+    expect(fired, 1);
+    await Repos.users.insertAll([]);
+    expect(fired, 2);
+  });
+
   test('sqflite repositories read the seeded database', () async {
     expect(await Repos.reports.count(status: ReportStatus.pending), 3);
     expect(
