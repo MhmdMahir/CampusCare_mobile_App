@@ -36,7 +36,7 @@ class CreateAccountScreen extends StatelessWidget {
                 spacing: 4,
                 children: [
                   Text('CSV format', style: text.titleSmall),
-                  Text('name, email, role', style: muted),
+                  Text('name, email, role, id', style: muted),
                   Text(
                     'role = student | staff | maintenance | admin',
                     style: muted,
