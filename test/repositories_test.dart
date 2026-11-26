@@ -6,7 +6,7 @@ import 'package:campus_care_app/shared/repositories/repositories.dart';
 import 'package:campus_care_app/admin/screens/all_reports_screen.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
-import 'package:campus_care_app/shared/services/database_service.dart';
+import 'package:campus_care_app/shared/services/sqlite_service.dart';
 
 /// Stand-in for a future SupabaseReportRepository.
 class _FakeReports implements ReportRepository {
@@ -30,7 +30,7 @@ class _FakeReports implements ReportRepository {
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfiNoIsolate;
-  setUp(() => DatabaseService.init(path: inMemoryDatabasePath));
+  setUp(() => SqliteService.init(path: inMemoryDatabasePath));
   tearDown(() => Repos.reports = const SqfliteReportRepository());
 
   test('sqflite repositories read the seeded database', () async {

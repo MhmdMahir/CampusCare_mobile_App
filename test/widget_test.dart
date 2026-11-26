@@ -7,7 +7,7 @@ import 'package:campus_care_app/admin/screens/all_reports_screen.dart';
 import 'package:campus_care_app/admin/screens/confirmation_list_screen.dart';
 import 'package:campus_care_app/admin/screens/create_account_result_screen.dart';
 import 'package:campus_care_app/admin/screens/venue_form_screen.dart';
-import 'package:campus_care_app/shared/services/database_service.dart';
+import 'package:campus_care_app/shared/services/sqlite_service.dart';
 
 Widget _app(Widget home) => MaterialApp(home: home);
 
@@ -23,7 +23,7 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfiNoIsolate;
   // Fresh seeded in-memory database for every test.
-  setUp(() => DatabaseService.init(path: inMemoryDatabasePath));
+  setUp(() => SqliteService.init(path: inMemoryDatabasePath));
   testWidgets('login → every tab renders', (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.tap(find.text('Log in'));
@@ -94,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reports (2)'), findsOneWidget);
-    final tasks = await DatabaseService.instance.tasks();
+    final tasks = await SqliteService.instance.tasks();
     expect(tasks.first.id, 'T-0088');
     expect(tasks.first.assignee, 'Kumar Raj');
   });
@@ -122,7 +122,7 @@ void main() {
     );
     await tester.tap(find.text('Save category'));
     await tester.pumpAndSettle();
-    final names = (await DatabaseService.instance.categories()).map(
+    final names = (await SqliteService.instance.categories()).map(
       (c) => c.name,
     );
     expect(names, contains('Security'));
@@ -174,7 +174,7 @@ void main() {
   testWidgets('pull down on a list reloads it with a spinner', (tester) async {
     await tester.pumpWidget(_app(const AllReportsScreen()));
     await tester.pumpAndSettle();
-    await DatabaseService.instance.rejectReport('R-0141', 'Duplicate report');
+    await SqliteService.instance.rejectReport('R-0141', 'Duplicate report');
     await tester.fling(
       find.text('Broken ceiling fan'),
       const Offset(0, 400),

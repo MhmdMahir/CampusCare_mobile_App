@@ -7,16 +7,14 @@ import 'package:campus_care_app/shared/models/category.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
 import 'package:campus_care_app/shared/models/task.dart';
-import 'package:campus_care_app/shared/services/database_service.dart';
+import 'package:campus_care_app/shared/services/sqlite_service.dart';
 
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfiNoIsolate;
-  late DatabaseService db;
+  late SqliteService db;
 
-  setUp(
-    () async => db = await DatabaseService.init(path: inMemoryDatabasePath),
-  );
+  setUp(() async => db = await SqliteService.init(path: inMemoryDatabasePath));
 
   Future<AppUser> user(String email) async => (await db.userByEmail(email))!;
   Future<List<NotificationType>> inbox(String email) async => [

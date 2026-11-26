@@ -1,5 +1,5 @@
 // Seed data, based on the Figma design.
-// DatabaseService inserts it the first time the local database is created.
+// SqliteService inserts it the first time the local database is created.
 
 import '../shared/models/app_user.dart';
 import '../shared/models/category.dart';

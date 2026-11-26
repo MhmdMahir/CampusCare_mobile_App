@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'admin/screens/admin_main_page.dart';
 import 'shared/screens/login_screen.dart';
-import 'shared/services/database_service.dart';
+import 'shared/services/sqlite_service.dart';
 import 'shared/services/supabase_auth_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await DatabaseService.init();
+  await SqliteService.init();
   await SupabaseAuthService.init();
   runApp(const MyApp());
 }

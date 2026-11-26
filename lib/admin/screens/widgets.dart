@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/database_service.dart';
+import '../../shared/services/sqlite_service.dart';
 
 /// Shared bits reused across admin screens.
 
@@ -53,7 +53,7 @@ class DbBuilder<T> extends StatefulWidget {
 }
 
 class _DbBuilderState<T> extends State<DbBuilder<T>> {
-  final _changes = DatabaseService.instance.changes;
+  final _changes = SqliteService.instance.changes;
   late Future<T> _future = widget.load();
 
   void _reload() => _refresh();

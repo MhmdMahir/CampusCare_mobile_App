@@ -5,7 +5,7 @@ import '../models/report.dart';
 import '../models/report_feedback.dart';
 import '../models/task.dart';
 import '../models/venue.dart';
-import '../services/database_service.dart';
+import '../services/sqlite_service.dart';
 
 /// The repositories the app uses. Swap an implementation here
 /// (e.g. `Repos.reports = SupabaseReportRepository()`) and every screen follows.
@@ -43,7 +43,7 @@ abstract interface class ReportRepository {
 class SqfliteReportRepository implements ReportRepository {
   const SqfliteReportRepository();
 
-  DatabaseService get _db => DatabaseService.instance;
+  SqliteService get _db => SqliteService.instance;
 
   @override
   Future<List<Report>> getAll({ReportStatus? status, int? limit}) =>
@@ -109,7 +109,7 @@ abstract interface class TaskRepository {
 class SqfliteTaskRepository implements TaskRepository {
   const SqfliteTaskRepository();
 
-  DatabaseService get _db => DatabaseService.instance;
+  SqliteService get _db => SqliteService.instance;
 
   @override
   Future<List<Task>> getAll({TaskStatus? status, int? limit}) =>
@@ -157,7 +157,7 @@ abstract interface class UserRepository {
 class SqfliteUserRepository implements UserRepository {
   const SqfliteUserRepository();
 
-  DatabaseService get _db => DatabaseService.instance;
+  SqliteService get _db => SqliteService.instance;
 
   @override
   Future<List<AppUser>> getAll({UserRole? role}) => _db.users(role: role);
@@ -181,7 +181,7 @@ abstract interface class CategoryRepository {
 class SqfliteCategoryRepository implements CategoryRepository {
   const SqfliteCategoryRepository();
 
-  DatabaseService get _db => DatabaseService.instance;
+  SqliteService get _db => SqliteService.instance;
 
   @override
   Future<List<ReportCategory>> getAll() => _db.categories();
@@ -208,7 +208,7 @@ abstract interface class VenueRepository {
 class SqfliteVenueRepository implements VenueRepository {
   const SqfliteVenueRepository();
 
-  DatabaseService get _db => DatabaseService.instance;
+  SqliteService get _db => SqliteService.instance;
 
   @override
   Future<List<Venue>> getAll() => _db.venues();
@@ -234,7 +234,7 @@ abstract interface class NotificationRepository {
 class SqfliteNotificationRepository implements NotificationRepository {
   const SqfliteNotificationRepository();
 
-  DatabaseService get _db => DatabaseService.instance;
+  SqliteService get _db => SqliteService.instance;
 
   @override
   Future<List<AppNotification>> getFor(AppUser user) =>

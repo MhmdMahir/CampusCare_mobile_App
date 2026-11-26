@@ -12,23 +12,23 @@ import '../models/venue.dart';
 import '../../stub/sample_data.dart';
 
 /// Local sqflite database. Call [init] once in main() before runApp,
-/// then use [DatabaseService.instance] anywhere.
+/// then use [SqliteService.instance] anywhere.
 ///
 /// Every write bumps [changes], so screens built with `DbBuilder` reload.
-class DatabaseService {
-  DatabaseService._(this._db);
+class SqliteService {
+  SqliteService._(this._db);
 
   final Database _db;
   final changes = ValueNotifier(0);
 
-  static DatabaseService? _instance;
-  static DatabaseService get instance =>
-      _instance ?? (throw StateError('Call DatabaseService.init() first'));
+  static SqliteService? _instance;
+  static SqliteService get instance =>
+      _instance ?? (throw StateError('Call SqliteService.init() first'));
 
   /// Opens the database (cookbook pattern: openDatabase + join + getDatabasesPath).
   /// Tests pass [path] (e.g. inMemoryDatabasePath) after setting the global
   /// `databaseFactory` from sqflite_common_ffi.
-  static Future<DatabaseService> init({String? path}) async {
+  static Future<SqliteService> init({String? path}) async {
     await _instance?._db.close();
     _instance = null;
     final db = await openDatabase(
@@ -52,7 +52,7 @@ class DatabaseService {
       },
       version: 2,
     );
-    return _instance = DatabaseService._(db);
+    return _instance = SqliteService._(db);
   }
 
   Future<void> close() => _db.close();
