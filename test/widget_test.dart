@@ -219,5 +219,8 @@ void main() {
     await tester.tap(find.text('Ask Campus Care AI'));
     await tester.pumpAndSettle();
     expect(find.text("What's overdue?"), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text("What's overdue?"), findsNothing);
   });
 }

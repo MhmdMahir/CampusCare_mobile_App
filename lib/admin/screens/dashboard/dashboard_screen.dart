@@ -146,20 +146,17 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  void _openChat(BuildContext context) => showModalBottomSheet<void>(
+  void _openChat(BuildContext context) => showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.9,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (context, c) => ChatPanel(scrollController: c),
-      ),
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 300),
+    pageBuilder: (context, _, _) => const ChatPanel(),
+    transitionBuilder: (context, animation, _, child) => SlideTransition(
+      position: Tween(
+        begin: const Offset(0, -1),
+        end: Offset.zero,
+      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+      child: child,
     ),
   );
 }

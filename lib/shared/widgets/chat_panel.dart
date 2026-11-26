@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/chat_service.dart';
 
 class ChatPanel extends StatefulWidget {
-  const ChatPanel({super.key, required this.scrollController, this.send});
+  const ChatPanel({super.key, this.send});
 
-  final ScrollController scrollController;
   final Future<String> Function(String)? send;
 
   @override
@@ -45,79 +44,110 @@ class _ChatPanelState extends State<ChatPanel> {
     });
   }
 
+  void _close() => Navigator.maybePop(context);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      elevation: 8,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(
-        builder: (context, box) => Column(
-          children: [
-            Expanded(
-              child: ListView(
-                controller: widget.scrollController,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [scheme.primaryContainer, scheme.surface],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Row(
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: scheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+                  IconButton(icon: const Icon(Icons.close), onPressed: _close),
+                  Expanded(
+                    child: Text(
+                      'Campus Care AI',
+                      textAlign: TextAlign.center,
+                      style: text.titleMedium,
                     ),
                   ),
-                  Text(
-                    'Ask Campus Care AI',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  if (_messages.isEmpty)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final s in _suggestions)
-                          ActionChip(label: Text(s), onPressed: () => _send(s)),
-                      ],
-                    ),
-                  for (final m in _messages)
-                    _bubble(m.fromUser, m.text, scheme),
+                  const SizedBox(width: 48),
                 ],
               ),
-            ),
-            if (_waiting) const LinearProgressIndicator(),
-            if (box.maxHeight > 160)
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _input,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: _send,
-                          decoration: const InputDecoration(
-                            hintText: 'Ask about reports, tasks, staff…',
+              Expanded(
+                child: _messages.isEmpty
+                    ? Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            children: [
+                              Text(
+                                'How can I help you?',
+                                style: text.headlineSmall,
+                              ),
+                              const SizedBox(height: 20),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final s in _suggestions)
+                                    ActionChip(
+                                      label: Text(s),
+                                      onPressed: () => _send(s),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
+                      )
+                    : ListView(
+                        reverse: true,
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          for (final m in _messages.reversed)
+                            _bubble(m.fromUser, m.text, scheme),
+                        ],
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.send),
-                        onPressed: _waiting ? null : () => _send(_input.text),
+              ),
+              if (_waiting) const LinearProgressIndicator(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: _send,
+                        decoration: const InputDecoration(
+                          hintText: 'Ask about reports, tasks, staff…',
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.send),
+                      onPressed: _waiting ? null : () => _send(_input.text),
+                    ),
+                  ],
                 ),
               ),
-          ],
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _close,
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) < 0) _close();
+                },
+                child: const SizedBox(
+                  width: double.infinity,
+                  height: 40,
+                  child: Icon(Icons.keyboard_arrow_up),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

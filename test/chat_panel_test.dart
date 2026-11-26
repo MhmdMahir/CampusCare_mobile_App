@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget host(Future<String> Function(String) send) => MaterialApp(
-      home: Scaffold(body: ChatPanel(scrollController: ScrollController(), send: send)),
-    );
+  home: Scaffold(body: ChatPanel(send: send)),
+);
 
 void main() {
   testWidgets('sends a question and shows both bubbles', (tester) async {
@@ -20,7 +20,12 @@ void main() {
 
   testWidgets('empty input does not send', (tester) async {
     var calls = 0;
-    await tester.pumpWidget(host((q) async { calls++; return ''; }));
+    await tester.pumpWidget(
+      host((q) async {
+        calls++;
+        return '';
+      }),
+    );
     await tester.enterText(find.byType(TextField), '   ');
     await tester.tap(find.byIcon(Icons.send));
     await tester.pump();
@@ -30,7 +35,12 @@ void main() {
   testWidgets('send is disabled while waiting', (tester) async {
     var calls = 0;
     final pending = Completer<String>();
-    await tester.pumpWidget(host((q) { calls++; return pending.future; }));
+    await tester.pumpWidget(
+      host((q) {
+        calls++;
+        return pending.future;
+      }),
+    );
     await tester.enterText(find.byType(TextField), 'one');
     await tester.tap(find.byIcon(Icons.send));
     await tester.pump();
