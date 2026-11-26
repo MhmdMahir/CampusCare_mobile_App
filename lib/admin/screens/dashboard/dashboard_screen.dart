@@ -8,6 +8,7 @@ import 'all_reports_screen.dart';
 import 'all_tasks_screen.dart';
 import '../report_detail_screen.dart';
 import '../task_detail_screen.dart';
+import '../../../shared/widgets/chat_panel.dart';
 import '../../../shared/widgets/widgets.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -50,6 +51,19 @@ class DashboardScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                     child: Text('Good morning, Admin', style: text.bodyMedium),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Card.outlined(
+                      margin: EdgeInsets.zero,
+                      shape: const StadiumBorder(),
+                      child: ListTile(
+                        shape: const StadiumBorder(),
+                        leading: const Icon(Icons.auto_awesome),
+                        title: const Text('Ask Campus Care AI'),
+                        onTap: () => _openChat(context),
+                      ),
+                    ),
                   ),
 
                   // Stat tiles: 2 x 2 grid of M3 filled cards
@@ -118,4 +132,21 @@ class DashboardScreen extends StatelessWidget {
       ),
     );
   }
+
+  void _openChat(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (context, c) => ChatPanel(scrollController: c),
+      ),
+    ),
+  );
 }

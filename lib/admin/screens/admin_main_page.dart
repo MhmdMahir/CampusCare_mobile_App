@@ -4,7 +4,6 @@ import 'accounts/user_list_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'manage/manage_screen.dart';
 import '../../shared/screens/profile_screen.dart';
-import '../../shared/widgets/chat_panel.dart';
 import 'review/review_screen.dart';
 
 /// Admin home: bottom nav with 5 tabs (order matches Figma).
@@ -29,19 +28,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          IndexedStack(index: _index, children: _pages),
-          if (_index == 2)
-            DraggableScrollableSheet(
-              initialChildSize: 0.09,
-              minChildSize: 0.09,
-              maxChildSize: 0.9,
-              snap: true,
-              builder: (context, c) => ChatPanel(scrollController: c),
-            ),
-        ],
-      ),
+      body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),

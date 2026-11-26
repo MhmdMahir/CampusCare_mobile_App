@@ -210,4 +210,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Good morning, Admin'), findsOneWidget);
   });
+
+  testWidgets('dashboard AI bar opens the chat', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text("What's overdue?"), findsNothing);
+    await tester.tap(find.text('Ask Campus Care AI'));
+    await tester.pumpAndSettle();
+    expect(find.text("What's overdue?"), findsOneWidget);
+  });
 }
