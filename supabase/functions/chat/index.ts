@@ -41,7 +41,8 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('OPENROUTER_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: Deno.env.get('OPENROUTER_MODEL') ?? 'google/gemini-2.5-flash-lite',
+        model: Deno.env.get('OPENROUTER_MODEL') ?? 'z-ai/glm-5.3-flash',
+        provider: { order: ['open-inference', 'wafer'], allow_fallbacks: false },
         max_tokens: 800,
         messages,
         tools: toolsFor(role),
