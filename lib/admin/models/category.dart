@@ -20,4 +20,7 @@ class ReportCategory {
     name: m['name'] as String,
     description: m['description'] as String,
   );
+
+  @override
+  String toString() => 'ReportCategory{id: $id, name: $name}';
 }

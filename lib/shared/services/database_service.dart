@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart' as p;
+import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../admin/models/app_user.dart';
@@ -23,26 +23,23 @@ class DatabaseService {
   static DatabaseService get instance =>
       _instance ?? (throw StateError('Call DatabaseService.init() first'));
 
-  /// [path] and [factory] are for tests (in-memory DB via sqflite_common_ffi).
-  static Future<DatabaseService> init({
-    String? path,
-    DatabaseFactory? factory,
-  }) async {
+  /// Opens the database (cookbook pattern: openDatabase + join + getDatabasesPath).
+  /// Tests pass [path] (e.g. inMemoryDatabasePath) after setting the global
+  /// `databaseFactory` from sqflite_common_ffi.
+  static Future<DatabaseService> init({String? path}) async {
     await _instance?._db.close();
     _instance = null;
-    final dbFactory = factory ?? databaseFactory;
-    final dbPath =
-        path ?? p.join(await dbFactory.getDatabasesPath(), 'campus_care.db');
-    final db = await dbFactory.openDatabase(
-      dbPath,
-      options: OpenDatabaseOptions(
-        version: 1,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (db, _) async {
-          await _createTables(db);
-          await _seed(db);
-        },
-      ),
+    final db = await openDatabase(
+      // `join` from the path package builds a correct path on every platform.
+      path ?? join(await getDatabasesPath(), 'campus_care.db'),
+      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      // Runs once, when the database file is first created.
+      onCreate: (db, version) async {
+        await _createTables(db);
+        await _seed(db);
+      },
+      // Bump this and add onUpgrade when the schema changes.
+      version: 1,
     );
     return _instance = DatabaseService._(db);
   }
@@ -135,7 +132,7 @@ class DatabaseService {
       orderBy: 'submitted_at DESC',
       limit: limit,
     );
-    return rows.map(Report.fromMap).toList();
+    return [for (final row in rows) Report.fromMap(row)];
   }
 
   Future<int> countReports({ReportStatus? status}) async {
@@ -181,7 +178,7 @@ class DatabaseService {
       'ORDER BY tasks.id DESC${limit == null ? '' : ' LIMIT $limit'}',
       [?status?.name],
     );
-    return rows.map(Task.fromMap).toList();
+    return [for (final row in rows) Task.fromMap(row)];
   }
 
   Future<int> countTasks({TaskStatus? status}) async {
@@ -237,7 +234,7 @@ class DatabaseService {
       whereArgs: role == null ? null : [role.name],
       orderBy: 'id',
     );
-    return rows.map(AppUser.fromMap).toList();
+    return [for (final row in rows) AppUser.fromMap(row)];
   }
 
   Future<AppUser?> userByEmail(String email) async {
@@ -267,23 +264,29 @@ class DatabaseService {
 
   // ---- Categories ----
 
-  Future<List<ReportCategory>> categories() async => (await _db.query(
-    'categories',
-    orderBy: 'id',
-  )).map(ReportCategory.fromMap).toList();
+  Future<List<ReportCategory>> categories() async {
+    final rows = await _db.query('categories', orderBy: 'id');
+    return [for (final row in rows) ReportCategory.fromMap(row)];
+  }
 
-  /// Insert when [ReportCategory.id] is null, otherwise update.
-  Future<void> saveCategory(ReportCategory c) async {
-    if (c.id == null) {
-      await _db.insert('categories', c.toMap()..remove('id'));
-    } else {
-      await _db.update(
-        'categories',
-        c.toMap(),
-        where: 'id = ?',
-        whereArgs: [c.id],
-      );
-    }
+  /// [c.id] is null for a new category; SQLite assigns it.
+  Future<void> insertCategory(ReportCategory c) async {
+    await _db.insert(
+      'categories',
+      c.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    _changed();
+  }
+
+  Future<void> updateCategory(ReportCategory c) async {
+    await _db.update(
+      'categories',
+      c.toMap(),
+      // Pass the id as a whereArg to prevent SQL injection.
+      where: 'id = ?',
+      whereArgs: [c.id],
+    );
     _changed();
   }
 
@@ -294,16 +297,23 @@ class DatabaseService {
 
   // ---- Venues ----
 
-  Future<List<Venue>> venues() async =>
-      (await _db.query('venues', orderBy: 'id')).map(Venue.fromMap).toList();
+  Future<List<Venue>> venues() async {
+    final rows = await _db.query('venues', orderBy: 'id');
+    return [for (final row in rows) Venue.fromMap(row)];
+  }
 
-  /// Insert when [Venue.id] is null, otherwise update.
-  Future<void> saveVenue(Venue v) async {
-    if (v.id == null) {
-      await _db.insert('venues', v.toMap()..remove('id'));
-    } else {
-      await _db.update('venues', v.toMap(), where: 'id = ?', whereArgs: [v.id]);
-    }
+  /// [v.id] is null for a new venue; SQLite assigns it.
+  Future<void> insertVenue(Venue v) async {
+    await _db.insert(
+      'venues',
+      v.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    _changed();
+  }
+
+  Future<void> updateVenue(Venue v) async {
+    await _db.update('venues', v.toMap(), where: 'id = ?', whereArgs: [v.id]);
     _changed();
   }
 

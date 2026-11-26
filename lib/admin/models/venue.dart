@@ -32,4 +32,8 @@ class Venue {
     latitude: (m['latitude'] as num).toDouble(),
     longitude: (m['longitude'] as num).toDouble(),
   );
+
+  @override
+  String toString() =>
+      'Venue{id: $id, name: $name, lat: $latitude, lng: $longitude}';
 }

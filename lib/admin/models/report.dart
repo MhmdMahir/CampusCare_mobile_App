@@ -63,4 +63,7 @@ class Report {
     description: m['description'] as String,
     rejectReason: m['reject_reason'] as String?,
   );
+
+  @override
+  String toString() => 'Report{id: $id, title: $title, status: ${status.name}}';
 }

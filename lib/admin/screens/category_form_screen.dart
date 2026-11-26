@@ -30,7 +30,11 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) return setState(() => _showErrors = true);
-    await DatabaseService.instance.saveCategory(
+    final db = DatabaseService.instance;
+    final save = widget.category == null
+        ? db.insertCategory
+        : db.updateCategory;
+    await save(
       ReportCategory(
         id: widget.category?.id,
         name: name,

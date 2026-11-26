@@ -79,4 +79,8 @@ class Task {
     reportTitle: m['report_title'] as String?,
     location: m['location'] as String?,
   );
+
+  @override
+  String toString() =>
+      'Task{id: $id, title: $title, assignee: $assignee, status: ${status.name}}';
 }

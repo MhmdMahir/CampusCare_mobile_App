@@ -53,4 +53,7 @@ class AppUser {
         ? null
         : DateTime.parse(m['joined_at'] as String),
   );
+
+  @override
+  String toString() => 'AppUser{id: $id, name: $name, role: ${role.name}}';
 }

@@ -9,13 +9,11 @@ import 'package:campus_care_app/shared/services/database_service.dart';
 
 void main() {
   sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfiNoIsolate;
   late DatabaseService db;
 
   setUp(() async {
-    db = await DatabaseService.init(
-      path: inMemoryDatabasePath,
-      factory: databaseFactoryFfiNoIsolate,
-    );
+    db = await DatabaseService.init(path: inMemoryDatabasePath);
   });
 
   test('seeds data on first open', () async {
@@ -64,12 +62,12 @@ void main() {
   });
 
   test('category insert, update, delete', () async {
-    await db.saveCategory(
+    await db.insertCategory(
       const ReportCategory(name: 'Security', description: 'Locks, CCTV'),
     );
     var c = (await db.categories()).last;
     expect(c.name, 'Security');
-    await db.saveCategory(
+    await db.updateCategory(
       ReportCategory(id: c.id, name: 'Security', description: 'Locks'),
     );
     expect((await db.categories()).last.description, 'Locks');

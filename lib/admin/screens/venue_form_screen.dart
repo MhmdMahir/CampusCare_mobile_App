@@ -32,7 +32,9 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) return setState(() => _showErrors = true);
-    await DatabaseService.instance.saveVenue(
+    final db = DatabaseService.instance;
+    final save = widget.venue == null ? db.insertVenue : db.updateVenue;
+    await save(
       Venue(
         id: widget.venue?.id,
         name: name,

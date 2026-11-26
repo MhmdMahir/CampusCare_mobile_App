@@ -21,13 +21,9 @@ Future<void> _openTab(WidgetTester tester, String tab) async {
 
 void main() {
   sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfiNoIsolate;
   // Fresh seeded in-memory database for every test.
-  setUp(
-    () => DatabaseService.init(
-      path: inMemoryDatabasePath,
-      factory: databaseFactoryFfiNoIsolate,
-    ),
-  );
+  setUp(() => DatabaseService.init(path: inMemoryDatabasePath));
   testWidgets('login → every tab renders', (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.tap(find.text('Log in'));
