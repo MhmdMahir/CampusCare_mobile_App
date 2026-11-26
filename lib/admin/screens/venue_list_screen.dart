@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../repositories/repositories.dart';
+import '../../shared/repositories/repositories.dart';
 
 import 'venue_form_screen.dart';
 import 'widgets.dart';

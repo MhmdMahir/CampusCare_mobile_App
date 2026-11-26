@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../repositories/repositories.dart';
+import '../../shared/repositories/repositories.dart';
 
 import '../../shared/models/task.dart';
 import 'reject_reason_form_screen.dart';

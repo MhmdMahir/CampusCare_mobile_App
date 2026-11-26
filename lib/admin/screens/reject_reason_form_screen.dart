@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../repositories/repositories.dart';
+import '../../shared/repositories/repositories.dart';
 
 import '../../stub/sample_data.dart';
 import '../../shared/models/report.dart';

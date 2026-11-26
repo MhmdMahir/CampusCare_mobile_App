@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:campus_care_app/admin/repositories/repositories.dart';
+import 'package:campus_care_app/shared/repositories/repositories.dart';
 import 'package:campus_care_app/admin/screens/all_reports_screen.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
