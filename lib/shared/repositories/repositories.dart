@@ -169,7 +169,7 @@ class SqfliteUserRepository implements UserRepository {
   Future<int> insertAll(List<AppUser> users) => _db.insertUsers(users);
 }
 
-// ---- Categorys ----
+// ---- Categories ----
 
 abstract interface class CategoryRepository {
   Future<List<ReportCategory>> getAll();
