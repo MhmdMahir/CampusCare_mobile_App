@@ -1,24 +1,27 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Email + password sign-in through Supabase Auth.
-///
-/// Keys come from --dart-define so they stay out of git:
-///   flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
-///               --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 class SupabaseAuthService {
   SupabaseAuthService._();
   static final instance = SupabaseAuthService._();
 
-  static const _url = String.fromEnvironment('SUPABASE_URL');
-  static const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  // Paste from Supabase dashboard → Project Settings → API keys.
+  // Publishable key only: it ships inside the app anyway, and RLS protects
+  // the data. NEVER put the secret (sb_secret_ / service_role) key here.
+  static const _url = '';
+  static const _key = '';
 
-  /// False when the app was started without the keys (e.g. tests, offline dev).
-  static bool get isConfigured => _url.isNotEmpty && _key.isNotEmpty;
+  static bool _ready = false;
+
+  /// True once init() connected. False in tests (main() never runs there)
+  /// or while the keys above are empty, and login then skips auth.
+  static bool get isConfigured => _ready;
 
   /// Call once in main() before runApp. Restores a saved session if there is one.
   static Future<void> init() async {
-    if (!isConfigured) return;
+    if (_url.isEmpty || _key.isEmpty) return;
     await Supabase.initialize(url: _url, publishableKey: _key);
+    _ready = true;
   }
 
   GoTrueClient get _auth => Supabase.instance.client.auth;
