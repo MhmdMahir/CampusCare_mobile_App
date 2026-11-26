@@ -51,15 +51,16 @@ class ProfileScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverToBoxAdapter(
               child: DbBuilder(
-                // ponytail: logged-in admin is fixed until real auth exists
-                load: () async => (await Repos.users.getByEmail(adminEmail))!,
+                load: () async => (await Repos.users.getByEmail(
+                  SupabaseAuthService.instance.currentUser?.email ?? adminEmail,
+                ))!,
                 builder: (context, me) => Column(
                   children: [
                     AvatarHeader(me.name, me.email),
                     const SizedBox(height: 16),
                     DetailRow('Name', me.name),
                     DetailRow('Email', me.email),
-                    ...userDetailRows(me),
+                    DetailRow('Role', me.role.label),
                   ],
                 ),
               ),

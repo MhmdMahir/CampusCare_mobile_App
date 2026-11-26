@@ -386,7 +386,13 @@ class AvatarHeader extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 44,
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
+          backgroundColor: theme.colorScheme.primaryContainer,
+          child: Text(
+            name.isEmpty ? '?' : name[0].toUpperCase(),
+            style: theme.textTheme.headlineLarge?.copyWith(
+              color: theme.colorScheme.onPrimaryContainer,
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         Text(name, style: theme.textTheme.titleLarge),
