@@ -104,8 +104,19 @@ class SqfliteUserRepository implements UserRepository {
   Future<AppUser?> getByEmail(String email) => _db.userByEmail(email);
 
   @override
-  Future<int> insertAll(List<AppUser> users) =>
-      _db.insertUsers(users).then(_bump);
+  Future<ImportResult> insertAll(List<AppUser> users) async {
+    final fresh = <AppUser>[];
+    final skipped = <String>[];
+    for (final u in users) {
+      if (await _db.userByEmail(u.email) == null) {
+        fresh.add(u);
+      } else {
+        skipped.add(u.campusId ?? '');
+      }
+    }
+    final created = await _db.insertUsers(fresh);
+    return _bump((created: created, skipped: skipped));
+  }
 }
 
 class SqfliteCategoryRepository implements CategoryRepository {

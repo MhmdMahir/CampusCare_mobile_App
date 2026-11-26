@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:campus_care_app/shared/repositories/repositories.dart';
 import 'package:campus_care_app/shared/repositories/sqlite_repositories.dart';
 import 'package:campus_care_app/admin/screens/dashboard/all_reports_screen.dart';
+import 'package:campus_care_app/shared/models/app_user.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
 import 'package:campus_care_app/shared/services/sqlite_service.dart';
@@ -43,6 +44,25 @@ void main() {
     expect(fired, 1);
     await Repos.users.insertAll([]);
     expect(fired, 2);
+  });
+
+  test('sqflite_skips_existing', () async {
+    final res = await Repos.users.insertAll([
+      const AppUser(
+        name: 'New One',
+        email: '9900001@tarc.edu.my',
+        role: UserRole.student,
+        campusId: '9900001',
+      ),
+      const AppUser(
+        name: 'Dup',
+        email: 'admin@tarc.edu.my',
+        role: UserRole.admin,
+        campusId: '1000012',
+      ),
+    ]);
+    expect(res.created, 1);
+    expect(res.skipped, ['1000012']);
   });
 
   test('sqflite repositories read the seeded database', () async {

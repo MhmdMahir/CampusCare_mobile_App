@@ -310,9 +310,9 @@ class SupabaseUserRepository implements UserRepository {
   }
 
   @override
-  Future<int> insertAll(List<AppUser> users) async {
-    if (users.isEmpty) return 0;
-    final created = await _db.rpc(
+  Future<ImportResult> insertAll(List<AppUser> users) async {
+    if (users.isEmpty) return (created: 0, skipped: <String>[]);
+    final res = await _db.rpc(
       'import_accounts',
       params: {
         'rows': [
@@ -328,7 +328,11 @@ class SupabaseUserRepository implements UserRepository {
       },
     );
     _changed();
-    return created as int;
+    final map = res as Map<String, dynamic>;
+    return (
+      created: map['created'] as int,
+      skipped: List<String>.from(map['skipped'] as List),
+    );
   }
 }
 

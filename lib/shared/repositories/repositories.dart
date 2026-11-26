@@ -93,12 +93,13 @@ abstract interface class TaskRepository {
 
 // ---- Users ----
 
+typedef ImportResult = ({int created, List<String> skipped});
+
 abstract interface class UserRepository {
   Future<List<AppUser>> getAll({UserRole? role});
   Future<AppUser?> getByEmail(String email);
 
-  /// Bulk create (CSV import). Returns how many were added; existing emails are skipped.
-  Future<int> insertAll(List<AppUser> users);
+  Future<ImportResult> insertAll(List<AppUser> users);
 }
 
 // ---- Categories ----
