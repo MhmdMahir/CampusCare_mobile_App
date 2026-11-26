@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -25,18 +23,24 @@ class _UploadCsvScreenState extends State<UploadCsvScreen> {
     );
     if (picked.isEmpty) return;
     final file = picked.first;
+    String message;
     try {
-      final rows = parseAccountsCsv(utf8.decode(await file.readAsBytes()));
+      final rows = parseAccountsCsvBytes(await file.readAsBytes());
+      if (!mounted) return;
       setState(() {
         _fileName = file.name;
         _rows = rows;
       });
+      return;
     } on FormatException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      message = e.message;
+    } catch (_) {
+      message = 'Couldn’t read that file';
     }
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

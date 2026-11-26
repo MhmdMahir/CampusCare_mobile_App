@@ -18,7 +18,6 @@ class CsvImportResultScreen extends StatefulWidget {
 class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
   var _phase = _Phase.loading;
   ImportResult? _result;
-  Object? _error;
 
   @override
   void initState() {
@@ -35,12 +34,9 @@ class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
         _result = result;
         _phase = _Phase.success;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _error = e;
-        _phase = _Phase.failed;
-      });
+      setState(() => _phase = _Phase.failed);
     }
   }
 
@@ -77,7 +73,7 @@ class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
         'Something went wrong',
         const Icon(Icons.close, size: 36),
         'Couldn’t create accounts',
-        '$_error. No accounts were created — you can try again safely.',
+        'Couldn’t reach the server. Try again — accounts that were already created are skipped.',
         BottomActions(
           secondary: 'Back',
           onSecondary: () => Navigator.pop(context),

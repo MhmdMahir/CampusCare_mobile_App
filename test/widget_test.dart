@@ -222,6 +222,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Couldn’t create accounts'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(
+      find.text(
+        'Couldn’t reach the server. Try again — accounts that were already created are skipped.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('venue form renders map', (tester) async {

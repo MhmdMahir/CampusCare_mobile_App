@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../shared/models/app_user.dart';
 
 class CsvRow {
@@ -23,7 +25,7 @@ final _digits = RegExp(r'^[0-9]{5,}$');
 List<CsvRow> parseAccountsCsv(String text) {
   final lines = text.replaceFirst('﻿', '').split(RegExp(r'\r?\n'));
   final header = lines.first.split(',').map((c) => c.trim().toLowerCase());
-  if (header.join(',') != 'id,name,role') {
+  if (header.take(3).join(',') != 'id,name,role') {
     throw const FormatException('Header must be id,name,role');
   }
   final roles = UserRole.values.asNameMap();
@@ -64,4 +66,14 @@ List<CsvRow> parseAccountsCsv(String text) {
     );
   }
   return rows;
+}
+
+List<CsvRow> parseAccountsCsvBytes(List<int> bytes) {
+  final String text;
+  try {
+    text = utf8.decode(bytes);
+  } on FormatException {
+    throw const FormatException('Save the file as CSV UTF-8');
+  }
+  return parseAccountsCsv(text);
 }

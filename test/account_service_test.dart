@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:campus_care_app/admin/services/account_service.dart';
@@ -50,6 +53,29 @@ void main() {
     expect(
       () => parseAccountsCsv('name,email,role\nA,a@x.com,student'),
       throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('header_trailing_commas', () {
+    final rows = parseAccountsCsv('id,name,role,,\n2304512,Tan,student,,');
+    expect(rows.single.isValid, isTrue);
+  });
+
+  test('non_utf8_bytes', () {
+    final bytes = Uint8List.fromList([
+      ...utf8.encode('id,name,role\n2304512,Jos'),
+      0xE9,
+      ...utf8.encode(',student'),
+    ]);
+    expect(
+      () => parseAccountsCsvBytes(bytes),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          'Save the file as CSV UTF-8',
+        ),
+      ),
     );
   });
 }
