@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'account_screen.dart';
 import 'dashboard_screen.dart';
 import 'manage_screen.dart';
-import 'profile_screen.dart';
+import '../../shared/screens/profile_screen.dart';
 import 'review_screen.dart';
 
 /// Admin home: bottom nav with 5 tabs (order matches Figma).
