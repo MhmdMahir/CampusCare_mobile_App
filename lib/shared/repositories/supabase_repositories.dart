@@ -312,16 +312,23 @@ class SupabaseUserRepository implements UserRepository {
   @override
   Future<int> insertAll(List<AppUser> users) async {
     if (users.isEmpty) return 0;
-    final rows = await _db
-        .from('users')
-        .upsert(
-          [for (final u in users) _withoutId(u.toMap())],
-          onConflict: 'email',
-          ignoreDuplicates: true,
-        )
-        .select('id');
+    final created = await _db.rpc(
+      'import_accounts',
+      params: {
+        'rows': [
+          for (final u in users)
+            {
+              'campus_id': u.campusId,
+              'name': u.name,
+              'role': u.role.name,
+              'faculty': u.faculty,
+              'department': u.department,
+            },
+        ],
+      },
+    );
     _changed();
-    return rows.length;
+    return created as int;
   }
 }
 
