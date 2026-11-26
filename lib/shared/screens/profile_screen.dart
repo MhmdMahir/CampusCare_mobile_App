@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../models/app_user.dart';
 import '../repositories/repositories.dart';
 
 import '../../stub/sample_data.dart';
@@ -62,11 +61,7 @@ class ProfileScreen extends StatelessWidget {
                     DetailRow('Name', me.name),
                     DetailRow('Email', me.email),
                     DetailRow('Role', me.role.label),
-                    if (me.campusId != null)
-                      DetailRow(
-                        me.role == UserRole.student ? 'Student ID' : 'Staff ID',
-                        me.campusId!,
-                      ),
+                    if (me.campusId != null) DetailRow('ID', me.campusId!),
                   ],
                 ),
               ),

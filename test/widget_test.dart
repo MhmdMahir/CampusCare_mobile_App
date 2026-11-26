@@ -35,7 +35,7 @@ void main() {
       ('Review', 'Broken ceiling fan'),
       ('Account', 'Lim Wei Jie'),
       ('Manage', 'Electrical'),
-      ('Profile', 'A-00012'),
+      ('Profile', '1000012'),
     ]) {
       await tester.tap(find.widgetWithText(NavigationDestination, tab));
       await tester.pumpAndSettle();
@@ -144,7 +144,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_app(const CsvPreviewScreen()));
-    expect(find.text('ravi.k@tarc.edu.my · M-0042'), findsOneWidget);
+    expect(find.text('ravi.k@tarc.edu.my · 1000042'), findsOneWidget);
     await tester.tap(find.text('Errors (2)'));
     await tester.pump();
     expect(find.text('Ravi Kumar'), findsNothing);
@@ -229,7 +229,7 @@ void main() {
     await _openTab(tester, 'Account');
     await tester.tap(find.text('Lim Wei Jie').first);
     await tester.pumpAndSettle();
-    expect(find.text('Student ID'), findsOneWidget);
-    expect(find.text('24WMR09876'), findsOneWidget);
+    expect(find.text('ID'), findsOneWidget);
+    expect(find.text('2409876'), findsOneWidget);
   });
 }
