@@ -1,12 +1,43 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
-import '../../../stub/sample_data.dart';
-
+import '../../services/account_service.dart';
 import 'csv_preview_screen.dart';
 import '../../../shared/widgets/widgets.dart';
 
-class UploadCsvScreen extends StatelessWidget {
+class UploadCsvScreen extends StatefulWidget {
   const UploadCsvScreen({super.key});
+
+  @override
+  State<UploadCsvScreen> createState() => _UploadCsvScreenState();
+}
+
+class _UploadCsvScreenState extends State<UploadCsvScreen> {
+  String? _fileName;
+  List<CsvRow> _rows = const [];
+
+  Future<void> _pick() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+    );
+    if (picked.isEmpty) return;
+    final file = picked.first;
+    try {
+      final rows = parseAccountsCsv(utf8.decode(await file.readAsBytes()));
+      setState(() {
+        _fileName = file.name;
+        _rows = rows;
+      });
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,16 +47,17 @@ class UploadCsvScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Upload CSV')),
       bottomNavigationBar: BottomActions(
         primary: 'Next',
-        onPrimary: () => push(context, const CsvPreviewScreen()),
+        onPrimary: _rows.isEmpty
+            ? null
+            : () => push(context, CsvPreviewScreen(rows: _rows)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
-          // ponytail: no file picker package; tap is a no-op until one is added
           Card.outlined(
             margin: EdgeInsets.zero,
             child: InkWell(
-              onTap: () {},
+              onTap: _pick,
               child: SizedBox(
                 height: 160,
                 child: Column(
@@ -45,13 +77,15 @@ class UploadCsvScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const SectionTitle('Selected file'),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(selectedCsvFile.name),
-            subtitle: Text(selectedCsvFile.info),
-            trailing: const Text('Ready'),
-          ),
+          if (_fileName != null) ...[
+            const SectionTitle('Selected file'),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(_fileName!),
+              subtitle: Text('${_rows.length} rows'),
+              trailing: const Text('Ready'),
+            ),
+          ],
           Text(
             'We’ll check every row before anything is created.',
             style: theme.textTheme.bodySmall?.copyWith(

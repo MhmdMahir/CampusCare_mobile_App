@@ -206,7 +206,7 @@ class BottomActions extends StatelessWidget {
     this.onSecondary,
   });
   final String primary;
-  final VoidCallback onPrimary;
+  final VoidCallback? onPrimary;
   final String? secondary;
   final VoidCallback? onSecondary;
 

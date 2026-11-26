@@ -292,16 +292,3 @@ const taskRejectReasons = [
   'Proof photo unclear',
   'Other',
 ];
-
-// CSV upload preview. Stays fake until a file picker + CSV parser are added.
-const csvRows = [
-  ('Tan Mei Ling', 'tanml-wp23@student.tarc.edu.my', 'Student', '2304512'),
-  ('Ong Jia Hui', 'ongjh-wm24@student.tarc.edu.my', 'Student', '2401234'),
-  ('Ravi Kumar', 'ravi.k@tarc.edu.my', 'Maintenance', '1000042'),
-  ('(missing name)', 'row 9 · name is required', 'Error', ''),
-  ('Chong Wai Kit', 'chongwk@tarc.edu.my', 'Staff', '1001088'),
-  ('Lee Xin Yi', 'leexy@tarc', 'Error', '2405521'),
-];
-const selectedCsvFile = (name: 'new_users_nov.csv', info: '24 rows · 3.2 KB');
-// Totals for the whole CSV (csvRows above only shows the first few rows).
-const csvCounts = (total: 24, valid: 22, errors: 2);

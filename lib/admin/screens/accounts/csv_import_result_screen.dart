@@ -1,20 +1,15 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
+import '../../../shared/models/app_user.dart';
+import '../../../shared/repositories/repositories.dart';
 import '../../../shared/widgets/widgets.dart';
 
 enum _Phase { loading, success, failed }
 
-/// Loading → success / failed result of bulk account creation.
 class CsvImportResultScreen extends StatefulWidget {
-  const CsvImportResultScreen({
-    super.key,
-    this.total = 22,
-    this.simulateFailure = false,
-  });
-  final int total;
-  final bool simulateFailure; // demo switch until there is a real backend call
+  const CsvImportResultScreen({super.key, required this.users});
+
+  final List<AppUser> users;
 
   @override
   State<CsvImportResultScreen> createState() => _CsvImportResultScreenState();
@@ -22,8 +17,8 @@ class CsvImportResultScreen extends StatefulWidget {
 
 class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
   var _phase = _Phase.loading;
-  var _done = 0;
-  Timer? _timer;
+  ImportResult? _result;
+  Object? _error;
 
   @override
   void initState() {
@@ -31,29 +26,31 @@ class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
     _start();
   }
 
-  // ponytail: fake progress ticker, replace with the real create-accounts call
-  void _start() {
-    setState(() {
-      _phase = _Phase.loading;
-      _done = 0;
-    });
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(milliseconds: 100), (t) {
-      setState(() => _done++);
-      if (widget.simulateFailure && _done == 14) {
-        t.cancel();
-        setState(() => _phase = _Phase.failed);
-      } else if (_done >= widget.total) {
-        t.cancel();
-        setState(() => _phase = _Phase.success);
-      }
-    });
+  Future<void> _start() async {
+    setState(() => _phase = _Phase.loading);
+    try {
+      final result = await Repos.users.insertAll(widget.users);
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _phase = _Phase.success;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _phase = _Phase.failed;
+      });
+    }
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+  String get _successBody {
+    final skipped = _result!.skipped;
+    return [
+      'Password: first name + last 5 digits of the ID.',
+      if (skipped.isNotEmpty)
+        'Skipped ${skipped.length}: ${skipped.join(', ')}',
+    ].join('\n');
   }
 
   @override
@@ -63,14 +60,14 @@ class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
         'Creating accounts',
         const CircularProgressIndicator(),
         'Creating accounts…',
-        '$_done of ${widget.total} done. Keep the app open.',
+        'Creating ${widget.users.length} accounts. Keep the app open.',
         null,
       ),
       _Phase.success => (
         'Done',
         const Icon(Icons.check, size: 36),
-        '${widget.total} accounts created',
-        'Login details were emailed to each new user.\n2 rows were skipped.',
+        '${_result!.created} accounts created',
+        _successBody,
         BottomActions(
           primary: 'Back to user list',
           onPrimary: () => Navigator.popUntil(context, (r) => r.isFirst),
@@ -80,7 +77,7 @@ class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
         'Something went wrong',
         const Icon(Icons.close, size: 36),
         'Couldn’t create accounts',
-        'Network error. No accounts were created — you can try again safely.',
+        '$_error. No accounts were created — you can try again safely.',
         BottomActions(
           secondary: 'Back',
           onSecondary: () => Navigator.pop(context),

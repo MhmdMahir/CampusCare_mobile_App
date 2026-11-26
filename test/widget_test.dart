@@ -9,8 +9,21 @@ import 'package:campus_care_app/admin/screens/accounts/csv_preview_screen.dart';
 import 'package:campus_care_app/admin/screens/accounts/csv_import_result_screen.dart';
 import 'package:campus_care_app/admin/screens/manage/venue_form_screen.dart';
 import 'package:campus_care_app/shared/services/sqlite_service.dart';
+import 'package:campus_care_app/admin/services/account_service.dart';
+import 'package:campus_care_app/shared/models/app_user.dart';
+import 'package:campus_care_app/shared/repositories/repositories.dart';
+import 'package:campus_care_app/shared/repositories/sqlite_repositories.dart';
 
 Widget _app(Widget home) => MaterialApp(home: home);
+
+class _ThrowingUsers implements UserRepository {
+  @override
+  Future<ImportResult> insertAll(List<AppUser> users) =>
+      Future.error(Exception('offline'));
+
+  @override
+  noSuchMethod(Invocation i) => throw UnimplementedError();
+}
 
 Future<void> _openTab(WidgetTester tester, String tab) async {
   await tester.pumpWidget(const MyApp());
@@ -143,25 +156,72 @@ void main() {
   testWidgets('confirmation errors filter + result success/failure', (
     tester,
   ) async {
-    await tester.pumpWidget(_app(const CsvPreviewScreen()));
-    expect(find.text('ravi.k@tarc.edu.my · 1000042'), findsOneWidget);
-    await tester.tap(find.text('Errors (2)'));
+    await tester.pumpWidget(
+      _app(
+        CsvPreviewScreen(
+          rows: parseAccountsCsv(
+            'id,name,role\n9900001,Ravi Kumar,maintenance\n9900002,Lee Xin Yi,boss',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('9900001@tarc.edu.my'), findsOneWidget);
+    expect(find.text('Valid (1)'), findsOneWidget);
+    await tester.tap(find.text('Errors (1)'));
     await tester.pump();
     expect(find.text('Ravi Kumar'), findsNothing);
-    expect(find.text('Lee Xin Yi'), findsOneWidget);
-
-    await tester.pumpWidget(_app(const CsvImportResultScreen()));
-    expect(find.text('Creating accounts…'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.text('22 accounts created'), findsOneWidget);
+    expect(find.text('row 3 · unknown role'), findsOneWidget);
 
     await tester.pumpWidget(
       _app(
-        const CsvImportResultScreen(key: ValueKey('f'), simulateFailure: true),
+        CsvPreviewScreen(
+          key: const ValueKey('e'),
+          rows: parseAccountsCsv('id,name,role\n12,X,boss'),
+        ),
       ),
     );
-    await tester.pump(const Duration(seconds: 3));
+    final confirm = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Confirm & create 0 accounts'),
+    );
+    expect(confirm.onPressed, isNull);
+
+    await tester.pumpWidget(
+      _app(
+        const CsvImportResultScreen(
+          users: [
+            AppUser(
+              name: 'Ravi Kumar',
+              email: '9900001@tarc.edu.my',
+              role: UserRole.maintenance,
+              campusId: '9900001',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 accounts created'), findsOneWidget);
+
+    Repos.users = _ThrowingUsers();
+    addTearDown(() => Repos.users = const SqfliteUserRepository());
+    await tester.pumpWidget(
+      _app(
+        const CsvImportResultScreen(
+          key: ValueKey('f'),
+          users: [
+            AppUser(
+              name: 'X',
+              email: '9900009@tarc.edu.my',
+              role: UserRole.student,
+              campusId: '9900009',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Couldn’t create accounts'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('venue form renders map', (tester) async {
