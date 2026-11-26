@@ -4,7 +4,7 @@ import '../../shared/repositories/repositories.dart';
 
 import '../../shared/models/report.dart';
 import 'report_detail_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 class AllReportsScreen extends StatelessWidget {
   const AllReportsScreen({super.key});

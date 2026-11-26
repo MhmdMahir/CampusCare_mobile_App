@@ -4,7 +4,7 @@ import '../../shared/models/report.dart';
 import 'create_task_form_screen.dart';
 import 'reject_reason_form_screen.dart';
 import 'report_detail_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 class PendingReportDetailScreen extends StatelessWidget {
   const PendingReportDetailScreen({super.key, required this.report});

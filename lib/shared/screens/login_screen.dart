@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/screens/admin_main_page.dart';
-import '../../admin/screens/widgets.dart';
+import '../widgets/widgets.dart';
 import '../services/supabase_auth_service.dart';
 
 class LoginScreen extends StatefulWidget {

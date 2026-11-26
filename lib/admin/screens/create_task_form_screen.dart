@@ -5,7 +5,7 @@ import '../../shared/repositories/repositories.dart';
 import '../../shared/models/app_user.dart';
 import '../../shared/models/report.dart';
 import '../../shared/models/task.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 /// Approve a report by creating a maintenance task for it.
 class CreateTaskFormScreen extends StatefulWidget {

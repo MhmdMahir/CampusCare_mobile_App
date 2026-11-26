@@ -8,7 +8,7 @@ import 'all_reports_screen.dart';
 import 'all_tasks_screen.dart';
 import 'report_detail_screen.dart';
 import 'task_detail_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});

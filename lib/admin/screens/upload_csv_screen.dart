@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../stub/sample_data.dart';
 
 import 'confirmation_list_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 class UploadCsvScreen extends StatelessWidget {
   const UploadCsvScreen({super.key});

@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import '../repositories/repositories.dart';
 
 import '../../stub/sample_data.dart';
-import '../../admin/screens/user_detail_screen.dart';
 
 import 'login_screen.dart';
 import '../services/supabase_auth_service.dart';
-import '../../admin/screens/widgets.dart';
+import '../widgets/widgets.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});

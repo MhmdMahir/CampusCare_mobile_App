@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 enum _Phase { loading, success, failed }
 

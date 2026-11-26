@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shared/repositories/repositories.dart';
 
 import '../../shared/models/venue.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 /// Add a venue, or edit [venue] when given.
 class VenueFormScreen extends StatefulWidget {

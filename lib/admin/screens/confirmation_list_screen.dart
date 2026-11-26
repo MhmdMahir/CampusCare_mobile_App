@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../stub/sample_data.dart';
 
 import 'create_account_result_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 /// Preview of parsed CSV rows before accounts are created.
 class ConfirmationListScreen extends StatelessWidget {

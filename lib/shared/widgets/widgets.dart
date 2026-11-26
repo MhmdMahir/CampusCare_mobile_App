@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/services/sqlite_service.dart';
+import '../models/app_user.dart';
+import '../services/sqlite_service.dart';
 
 /// Shared bits reused across admin screens.
 
@@ -509,3 +510,16 @@ Offset venuePinOffset(double lat, double lng) => Offset(
     lng: r(mapCentre.lng + (tap.dx - _mapWidth / 2) / _mapWidth * _mapSpan),
   );
 }
+
+/// Role-specific rows shared by User detail and Profile.
+List<Widget> userDetailRows(AppUser u) => [
+  DetailRow('Role', u.role.label),
+  if (u.campusId != null)
+    DetailRow(
+      u.role == UserRole.student ? 'Student ID' : 'Staff ID',
+      u.campusId!,
+    ),
+  if (u.faculty != null) DetailRow('Faculty', u.faculty!),
+  if (u.department != null) DetailRow('Department', u.department!),
+  if (u.joinedAt != null) DetailRow('Joined', longDate(u.joinedAt!)),
+];

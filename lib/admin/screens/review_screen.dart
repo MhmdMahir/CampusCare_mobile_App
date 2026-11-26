@@ -6,7 +6,7 @@ import '../../shared/models/report.dart';
 import '../../shared/models/task.dart';
 import 'pending_reports_screen.dart';
 import 'pending_tasks_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 /// Review tab: segmented switch between pending reports and tasks awaiting review.
 class ReviewScreen extends StatefulWidget {

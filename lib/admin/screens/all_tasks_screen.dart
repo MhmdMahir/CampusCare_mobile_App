@@ -4,7 +4,7 @@ import '../../shared/repositories/repositories.dart';
 
 import '../../shared/models/task.dart';
 import 'task_detail_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 class AllTasksScreen extends StatelessWidget {
   const AllTasksScreen({super.key});

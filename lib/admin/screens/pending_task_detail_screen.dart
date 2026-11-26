@@ -5,7 +5,7 @@ import '../../shared/repositories/repositories.dart';
 import '../../shared/models/task.dart';
 import 'reject_reason_form_screen.dart';
 import 'task_detail_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 class PendingTaskDetailScreen extends StatelessWidget {
   const PendingTaskDetailScreen({super.key, required this.task});

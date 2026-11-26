@@ -5,7 +5,7 @@ import '../../shared/repositories/repositories.dart';
 import '../../shared/models/app_user.dart';
 import 'create_account_screen.dart';
 import 'user_detail_screen.dart';
-import 'widgets.dart';
+import '../../shared/widgets/widgets.dart';
 
 class UserListScreen extends StatelessWidget {
   const UserListScreen({super.key});
