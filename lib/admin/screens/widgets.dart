@@ -289,8 +289,11 @@ class FilteredList<T> extends StatefulWidget {
     required this.items,
     required this.matches,
     required this.itemBuilder,
+    this.scrollChips = false,
   });
   final String? hint; // null = no search bar
+  final bool
+  scrollChips; // true = one horizontally scrollable row instead of wrapping
   final List<String> filters; // first one is "All"
   final List<T> items;
   final bool Function(T item, String filter, String query) matches;
@@ -306,6 +309,14 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final chips = [
+      for (final f in widget.filters)
+        FilterChip(
+          label: Text(f),
+          selected: _filter == f,
+          onSelected: (_) => setState(() => _filter = f),
+        ),
+    ];
     final shown = widget.items
         .where((i) => widget.matches(i, _filter, _query.toLowerCase()))
         .toList();
@@ -324,21 +335,17 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
               onChanged: (q) => setState(() => _query = q),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final f in widget.filters)
-                FilterChip(
-                  label: Text(f),
-                  selected: _filter == f,
-                  onSelected: (_) => setState(() => _filter = f),
-                ),
-            ],
+        if (widget.scrollChips)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(spacing: 8, children: chips),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(spacing: 8, runSpacing: 8, children: chips),
           ),
-        ),
         const SizedBox(height: 12),
         for (final item in shown) widget.itemBuilder(context, item),
       ],

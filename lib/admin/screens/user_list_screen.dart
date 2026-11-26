@@ -29,6 +29,7 @@ class UserListScreen extends StatelessWidget {
           load: (db) => db.users(),
           builder: (context, users) => FilteredList<AppUser>(
             hint: 'Search name or email',
+            scrollChips: true,
             filters: ['All', for (final r in UserRole.values) r.label],
             items: users,
             matches: (u, filter, q) =>
