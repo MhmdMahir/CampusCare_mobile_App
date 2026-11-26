@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../shared/repositories/repositories.dart';
 
@@ -19,8 +20,8 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   late final _description = TextEditingController(
     text: widget.venue?.description,
   );
-  late var _lat = widget.venue?.latitude ?? mapCentre.lat;
-  late var _lng = widget.venue?.longitude ?? mapCentre.lng;
+  late var _lat = widget.venue?.latitude ?? campusCentre.latitude;
+  late var _lng = widget.venue?.longitude ?? campusCentre.longitude;
   bool _showErrors = false;
 
   @override
@@ -91,15 +92,14 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
           const SizedBox(height: 12),
           const SectionTitle('Location'),
           const SizedBox(height: 12),
-          MapMock(
+          VenueMap(
             label: 'Tap the map to drop a pin',
-            height: mapMockHeight,
-            pins: [venuePinOffset(_lat, _lng)],
+            pins: [LatLng(_lat, _lng)],
             onTap: (p) {
-              final (:lat, :lng) = venueLatLngAt(p);
+              double r(double v) => (v * 10000).round() / 10000; // ~11 m
               setState(() {
-                _lat = lat;
-                _lng = lng;
+                _lat = r(p.latitude);
+                _lng = r(p.longitude);
               });
             },
           ),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/app_user.dart';
 import '../services/sqlite_service.dart';
@@ -400,11 +402,10 @@ class AvatarHeader extends StatelessWidget {
   }
 }
 
-/// Mock map from the design: grey block with two roads each way and pin icons.
-/// [pins] are offsets in a 328-wide box. Tapping reports the tapped position.
-// ponytail: drawn mock, swap for flutter_map (already in pubspec) when venues get real coordinates
-class MapMock extends StatelessWidget {
-  const MapMock({
+/// OpenStreetMap view with a pin per venue (flutter_map).
+/// With [onTap], tapping the map reports the tapped coordinates.
+class VenueMap extends StatelessWidget {
+  const VenueMap({
     super.key,
     required this.label,
     required this.pins,
@@ -412,65 +413,72 @@ class MapMock extends StatelessWidget {
     this.onTap,
   });
   final String label;
-  final List<Offset> pins;
+  final List<LatLng> pins;
   final double height;
-  final ValueChanged<Offset>? onTap;
+  final ValueChanged<LatLng>? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final road = scheme.outlineVariant;
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      color: scheme.surfaceContainerHighest,
-      clipBehavior: Clip.antiAlias,
-      child: GestureDetector(
-        onTapUp: onTap == null ? null : (d) => onTap!(d.localPosition),
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: Stack(
-            children: [
-              for (final top in [70.0, 170.0])
-                Positioned(
-                  top: top,
-                  left: 0,
-                  right: 0,
-                  height: 10,
-                  child: ColoredBox(color: road),
-                ),
-              for (final left in [120.0, 260.0])
-                Positioned(
-                  left: left,
-                  top: 0,
-                  bottom: 0,
-                  width: 10,
-                  child: ColoredBox(color: road),
-                ),
-              for (final p in pins)
-                Positioned(
-                  left: p.dx,
-                  top: p.dy,
-                  child: Icon(
-                    Icons.location_on_outlined,
-                    size: 28,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              Positioned(
-                left: 12,
-                bottom: 12,
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Card.filled(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            height: height,
+            child: FlutterMap(
+              options: MapOptions(
+                // One pin (form) → centre on it; several (list) → fit them all.
+                initialCenter: pins.length == 1 ? pins.first : campusCentre,
+                initialZoom: 17,
+                initialCameraFit: pins.length > 1
+                    ? CameraFit.coordinates(
+                        coordinates: pins,
+                        padding: const EdgeInsets.all(40),
+                        maxZoom: 18,
+                      )
+                    : null,
+                onTap: onTap == null ? null : (_, point) => onTap!(point),
               ),
-            ],
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  // OSM tile policy: identify the app.
+                  userAgentPackageName: 'com.campuscare.app.campus_care_app',
+                ),
+                MarkerLayer(
+                  markers: [
+                    for (final p in pins)
+                      Marker(
+                        point: p,
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.topCenter, // pin tip on the spot
+                        child: Icon(
+                          Icons.location_on,
+                          size: 36,
+                          color: scheme.primary,
+                        ),
+                      ),
+                  ],
+                ),
+                const SimpleAttributionWidget(
+                  source: Text('OpenStreetMap contributors'),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
     );
   }
 }
@@ -486,30 +494,8 @@ SliverAppBar tabAppBar(
   actions: actions,
 );
 
-// ---- Mock map <-> coordinates ----
-// ponytail: linear mapping over a ~200 m box around campus; replace with flutter_map later
-
-const mapMockHeight = 250.0;
-const mapCentre = (lat: 3.2155, lng: 101.7265);
-const _mapSpan = 0.002; // degrees across the mock map
-const _mapWidth = 328.0;
-
-/// Top-left offset for a 28px pin whose tip sits on (lat, lng).
-Offset venuePinOffset(double lat, double lng) => Offset(
-  _mapWidth / 2 + (lng - mapCentre.lng) / _mapSpan * _mapWidth - 14,
-  mapMockHeight / 2 - (lat - mapCentre.lat) / _mapSpan * mapMockHeight - 28,
-);
-
-/// Coordinates for a tap on the mock map, rounded to 4 decimals.
-({double lat, double lng}) venueLatLngAt(Offset tap) {
-  double r(double v) => (v * 10000).round() / 10000;
-  return (
-    lat: r(
-      mapCentre.lat + (mapMockHeight / 2 - tap.dy) / mapMockHeight * _mapSpan,
-    ),
-    lng: r(mapCentre.lng + (tap.dx - _mapWidth / 2) / _mapWidth * _mapSpan),
-  );
-}
+/// Default map centre (TAR UMT KL campus) for a new venue.
+const campusCentre = LatLng(3.2155, 101.7265);
 
 /// Role-specific rows shared by User detail and Profile.
 List<Widget> userDetailRows(AppUser u) => [

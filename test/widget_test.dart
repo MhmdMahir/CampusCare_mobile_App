@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -163,7 +164,12 @@ void main() {
   });
 
   testWidgets('venue form renders map', (tester) async {
+    // Tall screen so the coordinates under the map are built.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(const VenueFormScreen()));
+    expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text('Tap the map to drop a pin'), findsOneWidget);
     expect(find.text('3.2155° N, 101.7265° E'), findsOneWidget);
   });

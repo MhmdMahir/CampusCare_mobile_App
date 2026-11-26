@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../shared/repositories/repositories.dart';
 
@@ -19,11 +20,9 @@ class VenueListScreen extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: MapMock(
-            label: 'Map view',
-            pins: [
-              for (final v in venues) venuePinOffset(v.latitude, v.longitude),
-            ],
+          child: VenueMap(
+            label: 'Tap a venue below to edit it',
+            pins: [for (final v in venues) LatLng(v.latitude, v.longitude)],
           ),
         ),
         const SizedBox(height: 12),
