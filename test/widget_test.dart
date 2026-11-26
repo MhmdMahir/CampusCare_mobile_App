@@ -29,7 +29,7 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
-    expect(find.text('Good morning, Admin'), findsOneWidget);
+    expect(find.text('Ask Campus Care AI'), findsOneWidget);
 
     for (final (tab, expected) in [
       ('Review', 'Broken ceiling fan'),
@@ -208,7 +208,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Password'), '');
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
-    expect(find.text('Good morning, Admin'), findsOneWidget);
+    expect(find.text('Ask Campus Care AI'), findsOneWidget);
   });
 
   testWidgets('dashboard AI bar opens the chat', (tester) async {

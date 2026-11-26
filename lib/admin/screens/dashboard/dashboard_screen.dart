@@ -74,11 +74,6 @@ class DashboardScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Text('Good morning, Admin', style: text.bodyMedium),
-                  ),
-
                   // Stat tiles: 2 x 2 grid of M3 filled cards
                   GridView.count(
                     crossAxisCount: 2,
