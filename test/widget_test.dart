@@ -35,7 +35,7 @@ void main() {
       ('Review', 'Broken ceiling fan'),
       ('Account', 'Lim Wei Jie'),
       ('Manage', 'Electrical'),
-      ('Profile', 'Admin Office'),
+      ('Profile', 'A-00012'),
     ]) {
       await tester.tap(find.widgetWithText(NavigationDestination, tab));
       await tester.pumpAndSettle();
