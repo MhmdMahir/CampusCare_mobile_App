@@ -23,7 +23,8 @@ class UserListScreen extends StatelessWidget {
     return Scaffold(
       body: NestedScrollView(
         headerSliverBuilder: (_, _) => [
-          SliverAppBar.large(
+          SliverAppBar(
+            pinned: true,
             title: const Text('Accounts'),
             actions: [
               IconButton(
