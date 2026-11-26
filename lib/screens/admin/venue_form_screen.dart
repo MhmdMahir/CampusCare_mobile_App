@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'widgets.dart';
 
 class VenueFormScreen extends StatefulWidget {
@@ -52,7 +54,7 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
           const SizedBox(height: 12),
           // ponytail: fixed sample coordinates; derive from the pin once a real map is used
           Text(
-            '3.2155° N, 101.7265° E',
+            sampleVenueCoordinates,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

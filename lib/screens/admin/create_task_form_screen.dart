@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'widgets.dart';
 
 /// Approve a report by creating a maintenance task for it.
@@ -34,8 +36,6 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // ponytail: staff list hardcoded from design sample data
-    const staff = ['Ahmad', 'Kumar', 'Siti'];
     const priorities = ['Low', 'Medium', 'High'];
     return Scaffold(
       appBar: AppBar(title: const Text('Create task')),
@@ -46,17 +46,15 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
-          const SummaryCard(
-            'R-0142 · Broken ceiling fan',
-            'Block D · D201 · Electrical',
-          ),
+          SummaryCard(createTaskSummary.$1, createTaskSummary.$2),
           const SizedBox(height: 18),
           DropdownMenu<String>(
             expandedInsets: EdgeInsets.zero,
             label: const Text('Assign to'),
             hintText: 'Select maintenance staff',
             dropdownMenuEntries: [
-              for (final s in staff) DropdownMenuEntry(value: s, label: s),
+              for (final s in maintenanceStaff)
+                DropdownMenuEntry(value: s, label: s),
             ],
           ),
           const SizedBox(height: 18),

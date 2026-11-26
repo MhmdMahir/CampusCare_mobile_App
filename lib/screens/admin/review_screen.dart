@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'pending_reports_screen.dart';
 import 'pending_tasks_screen.dart';
 import 'widgets.dart';
@@ -30,13 +32,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   segments: [
                     ButtonSegment(
                       value: false,
-                      label: Text(
-                        'Reports (${PendingReportsScreen.reports.length})',
-                      ),
+                      label: Text('Reports (${pendingReports.length})'),
                     ),
                     ButtonSegment(
                       value: true,
-                      label: Text('Tasks (${PendingTasksScreen.tasks.length})'),
+                      label: Text('Tasks (${pendingTasks.length})'),
                     ),
                   ],
                   selected: {_tasks},

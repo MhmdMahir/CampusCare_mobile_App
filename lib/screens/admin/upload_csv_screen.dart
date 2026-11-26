@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'confirmation_list_screen.dart';
 import 'widgets.dart';
 
@@ -44,11 +46,11 @@ class UploadCsvScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const SectionTitle('Selected file'),
-          const ListTile(
+          ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('new_users_nov.csv'),
-            subtitle: Text('24 rows · 3.2 KB'),
-            trailing: Text('Ready'),
+            title: Text(selectedCsvFile.name),
+            subtitle: Text(selectedCsvFile.info),
+            trailing: const Text('Ready'),
           ),
           Text(
             'We’ll check every row before anything is created.',

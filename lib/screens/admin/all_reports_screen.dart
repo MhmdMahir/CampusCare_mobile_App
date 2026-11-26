@@ -1,20 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'report_detail_screen.dart';
 import 'widgets.dart';
 
 class AllReportsScreen extends StatelessWidget {
   const AllReportsScreen({super.key});
-
-  // Sample data from the Figma design. Replace with real data later.
-  static const _reports = [
-    ('Broken ceiling fan', 'Block D · D201 · Electrical', 'Pending'),
-    ('Leaking pipe in washroom', 'Library · Level 2 · Plumbing', 'Approved'),
-    ('Projector not working', 'Block K · K305 · Electrical', 'Rejected'),
-    ('Wobbly chair', 'Block A · A102 · Furniture', 'Approved'),
-    ('Wi-Fi keeps dropping', 'Cafeteria · Network', 'Pending'),
-    ('Aircon dripping water', 'Block B · B210 · Air-cond', 'Pending'),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +15,7 @@ class AllReportsScreen extends StatelessWidget {
       body: FilteredList(
         hint: 'Search reports',
         filters: const ['All', 'Pending', 'Approved', 'Rejected'],
-        items: _reports,
+        items: allReports,
         matches: (r, filter, q) =>
             (filter == 'All' || r.$3 == filter) &&
             '${r.$1} ${r.$2}'.toLowerCase().contains(q),

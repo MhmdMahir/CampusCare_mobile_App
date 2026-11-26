@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'pending_task_detail_screen.dart';
 import 'widgets.dart';
 
@@ -7,17 +9,11 @@ import 'widgets.dart';
 class PendingTasksScreen extends StatelessWidget {
   const PendingTasksScreen({super.key});
 
-  // Sample data from the Figma design. Replace with real data later.
-  static const tasks = [
-    ('T-0086 · Fix pipe leak', 'Kumar · due 19 Nov'),
-    ('T-0083 · Clean aircon filter', 'Kumar · due 17 Nov'),
-  ];
-
   @override
   Widget build(BuildContext context) => ListView(
     padding: EdgeInsets.zero,
     children: [
-      for (final (title, subtitle) in tasks)
+      for (final (title, subtitle) in pendingTasks)
         StatusTile(
           title: title,
           subtitle: subtitle,

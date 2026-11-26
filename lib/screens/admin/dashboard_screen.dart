@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'all_reports_screen.dart';
 import 'all_tasks_screen.dart';
 import 'report_detail_screen.dart';
@@ -8,22 +10,6 @@ import 'widgets.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
-
-  // Sample data from the Figma design. Replace with real data later.
-  static const _stats = [
-    ('12', 'Pending reports'),
-    ('5', 'Tasks to review'),
-    ('48', 'Total reports'),
-    ('31', 'Completed tasks'),
-  ];
-  static const _recentReports = [
-    ('Broken ceiling fan', 'Block D · D201 · Electrical', 'Pending'),
-    ('Leaking pipe in washroom', 'Library · Level 2 · Plumbing', 'Approved'),
-  ];
-  static const _recentTasks = [
-    ('T-0087 · Replace fan motor', 'Ahmad · due 20 Nov', 'In progress'),
-    ('T-0086 · Fix pipe leak', 'Kumar · due 19 Nov', 'Pending review'),
-  ];
 
   void _open(BuildContext context, Widget page) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => page));
@@ -53,7 +39,7 @@ class DashboardScreen extends StatelessWidget {
                 crossAxisSpacing: 12,
                 childAspectRatio: 1.8,
                 children: [
-                  for (final (value, label) in _stats)
+                  for (final (value, label) in dashboardStats)
                     Card.filled(
                       margin: EdgeInsets.zero,
                       child: Padding(
@@ -79,7 +65,7 @@ class DashboardScreen extends StatelessWidget {
                   child: const Text('View all'),
                 ),
               ),
-              for (final (title, subtitle, status) in _recentReports)
+              for (final (title, subtitle, status) in recentReports)
                 ListTile(
                   title: Text(title),
                   subtitle: Text(subtitle),
@@ -101,7 +87,7 @@ class DashboardScreen extends StatelessWidget {
                   child: const Text('View all'),
                 ),
               ),
-              for (final (title, subtitle, status) in _recentTasks)
+              for (final (title, subtitle, status) in recentTasks)
                 ListTile(
                   title: Text(title),
                   subtitle: Text(subtitle),

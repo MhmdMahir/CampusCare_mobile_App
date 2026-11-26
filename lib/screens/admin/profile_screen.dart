@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import '../login_screen.dart';
 import 'widgets.dart';
 
@@ -41,14 +43,11 @@ class ProfileScreen extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList.list(
-              children: const [
-                AvatarHeader('Admin Office', 'admin@tarc.edu.my'),
-                SizedBox(height: 16),
-                DetailRow('Name', 'Admin Office'),
-                DetailRow('Email', 'admin@tarc.edu.my'),
-                DetailRow('Role', 'Admin'),
-                DetailRow('Staff ID', 'A-00012'),
-                DetailRow('Department', 'Facilities Management'),
+              children: [
+                AvatarHeader(adminProfile.name, adminProfile.email),
+                const SizedBox(height: 16),
+                for (final (label, value) in adminProfile.fields)
+                  DetailRow(label, value),
               ],
             ),
           ),

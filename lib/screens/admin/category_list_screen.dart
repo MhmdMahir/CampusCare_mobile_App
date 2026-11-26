@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'category_form_screen.dart';
 import 'widgets.dart';
 
@@ -12,15 +14,7 @@ class CategoryListScreen extends StatefulWidget {
 }
 
 class _CategoryListScreenState extends State<CategoryListScreen> {
-  // Sample data from the Figma design. Replace with real data later.
-  final _categories = [
-    ('Electrical', 'Lights, fans, sockets, projectors'),
-    ('Plumbing', 'Pipes, taps, toilets'),
-    ('Furniture', 'Chairs, tables, whiteboards'),
-    ('Air-cond', 'Aircon units and ventilation'),
-    ('Network', 'Wi-Fi and LAN ports'),
-    ('Cleanliness', 'Spills, rubbish, pests'),
-  ];
+  final _categories = [...categories];
 
   @override
   Widget build(BuildContext context) => ListView(

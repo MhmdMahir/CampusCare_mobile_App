@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'venue_form_screen.dart';
 import 'widgets.dart';
 
@@ -12,13 +14,7 @@ class VenueListScreen extends StatefulWidget {
 }
 
 class _VenueListScreenState extends State<VenueListScreen> {
-  // Sample data from the Figma design. Replace with real data later.
-  final _venues = [
-    ('Block A', 'Floors 1–4 · 32 rooms'),
-    ('Block D', 'Floors 1–3 · 24 rooms'),
-    ('Library', 'Levels 1–4'),
-    ('Cafeteria', 'Ground floor'),
-  ];
+  final _venues = [...venues];
 
   @override
   Widget build(BuildContext context) => ListView(

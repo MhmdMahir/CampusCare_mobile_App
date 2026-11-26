@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'widgets.dart';
 
 class UserDetailScreen extends StatelessWidget {
@@ -11,14 +13,11 @@ class UserDetailScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('User detail')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-        children: const [
-          AvatarHeader('Lim Wei Jie', 'limwj-wm24@student.tarc.edu.my'),
-          SizedBox(height: 16),
-          DetailRow('Role', 'Student'),
-          DetailRow('Student ID', '24WMR09876'),
-          DetailRow('Faculty', 'FOCS'),
-          DetailRow('Joined', '3 Jun 2026'),
-          DetailRow('Reports submitted', '4'),
+        children: [
+          AvatarHeader(sampleUser.name, sampleUser.email),
+          const SizedBox(height: 16),
+          for (final (label, value) in sampleUser.fields)
+            DetailRow(label, value),
         ],
       ),
     );

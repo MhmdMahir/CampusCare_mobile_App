@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'reject_reason_form_screen.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
@@ -12,8 +14,8 @@ class PendingTaskDetailScreen extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Mark task as completed?'),
-        content: const Text(
-          'This closes task T-0086 and report R-0139. The reporter will be notified.',
+        content: Text(
+          'This closes task ${sampleTask.id} and report ${sampleTask.reportId}. The reporter will be notified.',
         ),
         actions: [
           TextButton(

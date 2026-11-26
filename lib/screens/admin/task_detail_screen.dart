@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'widgets.dart';
 
 /// Task detail. View-only from Dashboard; the Review flow passes a title,
@@ -24,23 +26,17 @@ class TaskDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
-          Text('T-0086 · Fix pipe leak', style: text.titleLarge),
+          Text(sampleTask.title, style: text.titleLarge),
           const SizedBox(height: 12),
           DetailRow('Status', status),
-          const DetailRow('Report', 'R-0139 · Leaking pipe'),
-          const DetailRow('Venue', 'Library · Level 2'),
-          const DetailRow('Assigned to', 'Kumar'),
-          const DetailRow('Priority', 'High'),
-          const DetailRow('Due date', '19 Nov 2026'),
+          for (final (label, value) in sampleTask.fields)
+            DetailRow(label, value),
           const SizedBox(height: 12),
           const SectionTitle('Completion proof'),
           const SizedBox(height: 12),
           const PhotoPlaceholder(label: 'Completion photo', height: 150),
           const SizedBox(height: 12),
-          Text(
-            'Replaced the washer and resealed the joint. No more leaking after 30 min test.',
-            style: text.bodyMedium,
-          ),
+          Text(sampleTask.proof, style: text.bodyMedium),
         ],
       ),
     );

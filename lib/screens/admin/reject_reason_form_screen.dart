@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../stub/sample_data.dart';
+
 import 'widgets.dart';
 
 /// Reject form shared by reports and tasks. Use the named constructors.
@@ -7,49 +9,31 @@ class RejectReasonFormScreen extends StatelessWidget {
   const RejectReasonFormScreen({
     super.key,
     required this.title,
-    required this.summaryTitle,
-    required this.summarySubtitle,
+    required this.summary,
     required this.reasons,
     required this.detailsHint,
     required this.helper,
     required this.submitLabel,
   });
 
-  // Reasons are placeholders: the design only shows "Select a reason".
   const RejectReasonFormScreen.report({super.key})
     : title = 'Reject report',
-      summaryTitle = 'R-0142 · Broken ceiling fan',
-      summarySubtitle = 'Block D · D201 · Lim Wei Jie',
-      reasons = const [
-        'Duplicate report',
-        'Not a facility issue',
-        'Not enough detail',
-        'Other',
-      ],
+      summary = rejectReportSummary,
+      reasons = reportRejectReasons,
       detailsHint = 'Explain why this report is rejected',
       helper = 'The reporter will see this reason.',
       submitLabel = 'Submit rejection';
 
   const RejectReasonFormScreen.task({super.key})
     : title = 'Reject task',
-      summaryTitle = 'T-0086 · Fix pipe leak',
-      summarySubtitle = 'Kumar · Library · Level 2',
-      reasons = const [
-        'Issue not fixed',
-        'Work incomplete',
-        'Proof photo unclear',
-        'Other',
-      ],
+      summary = rejectTaskSummary,
+      reasons = taskRejectReasons,
       detailsHint = 'What still needs to be fixed?',
       helper = 'The task goes back to the maintenance staff.',
       submitLabel = 'Send back';
 
-  final String title,
-      summaryTitle,
-      summarySubtitle,
-      detailsHint,
-      helper,
-      submitLabel;
+  final String title, detailsHint, helper, submitLabel;
+  final (String, String) summary; // (title, subtitle)
   final List<String> reasons;
 
   @override
@@ -63,7 +47,7 @@ class RejectReasonFormScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
-          SummaryCard(summaryTitle, summarySubtitle),
+          SummaryCard(summary.$1, summary.$2),
           const SizedBox(height: 18),
           DropdownMenu<String>(
             expandedInsets: EdgeInsets.zero,
