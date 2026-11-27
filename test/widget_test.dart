@@ -168,6 +168,21 @@ void main() {
     expect(tester.getTopLeft(search).dy, top);
   });
 
+  testWidgets('scrolling the dashboard keeps the AI bar in place', (
+    tester,
+  ) async {
+    await _openTab(tester, 'Dashboard');
+    tester.view.physicalSize = const Size(800, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    final bar = find.text('Ask Campus Care AI');
+    final top = tester.getTopLeft(bar).dy;
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(bar).dy, top);
+  });
+
   testWidgets('delete category from edit screen', (tester) async {
     final first = (await SqliteService.instance.categories()).first;
     await _openTab(tester, 'Manage');
