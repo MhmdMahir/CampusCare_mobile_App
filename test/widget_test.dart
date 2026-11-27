@@ -143,6 +143,22 @@ void main() {
     expect(find.text('Security', skipOffstage: false), findsOneWidget);
   });
 
+  testWidgets('delete category from edit screen', (tester) async {
+    final first = (await SqliteService.instance.categories()).first;
+    await _openTab(tester, 'Manage');
+    await tester.tap(find.text(first.name).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete category'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete “${first.name}”?'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    final ids = (await SqliteService.instance.categories()).map((c) => c.id);
+    expect(ids, isNot(contains(first.id)));
+    expect(find.text('Category deleted'), findsOneWidget);
+    expect(find.text('Edit category'), findsNothing);
+  });
+
   testWidgets('all reports filter chips filter the list', (tester) async {
     await tester.pumpWidget(_app(const AllReportsScreen()));
     await tester.pumpAndSettle();

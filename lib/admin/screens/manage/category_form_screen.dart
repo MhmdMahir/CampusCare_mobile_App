@@ -44,11 +44,34 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
     if (mounted) Navigator.pop(context);
   }
 
+  Future<void> _delete() async {
+    final category = widget.category!;
+    final ok = await confirmDelete(
+      context,
+      category.name,
+      'Existing reports keep this category, but new reports can’t use it. This can’t be undone.',
+    );
+    if (!ok || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    await Repos.categories.delete(category.id!);
+    if (!mounted) return;
+    Navigator.pop(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Category deleted')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.category == null ? 'Add category' : 'Edit category'),
+        actions: [
+          if (widget.category != null)
+            IconButton(
+              tooltip: 'Delete category',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _delete,
+            ),
+        ],
       ),
       bottomNavigationBar: BottomActions(
         primary: 'Save category',
