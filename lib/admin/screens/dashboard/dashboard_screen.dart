@@ -67,46 +67,43 @@ class DashboardScreen extends StatelessWidget {
                   reports: await Repos.reports.getAll(limit: 2),
                   tasks: await Repos.tasks.getAll(limit: 2),
                 ),
-                builder: (context, data) => CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Stat tiles: 2 x 2 grid of M3 filled cards
-                          GridView.count(
+                builder: (context, data) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Stat tiles: 2 x 2 grid of M3 filled cards
+                    GridView(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(16),
                             mainAxisSpacing: 12,
                             crossAxisSpacing: 12,
-                            childAspectRatio: 1.8,
-                            children: [
-                              for (final (value, label) in data.stats)
-                                Card.filled(
-                                  margin: EdgeInsets.zero,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          '$value',
-                                          style: text.headlineMedium,
-                                        ),
-                                        Text(label, style: text.bodySmall),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                            ],
+                            mainAxisExtent: 96,
                           ),
-
+                      children: [
+                        for (final (value, label) in data.stats)
+                          Card.filled(
+                            margin: EdgeInsets.zero,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text('$value', style: text.headlineMedium),
+                                  Text(label, style: text.bodySmall),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Expanded(
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
                           ListTile(
                             title: Text(
                               'Recent reports',
@@ -126,7 +123,6 @@ class DashboardScreen extends StatelessWidget {
                               onTap: () =>
                                   push(context, ReportDetailScreen(report: r)),
                             ),
-
                           ListTile(
                             title: Text(
                               'Recent tasks',

@@ -168,19 +168,29 @@ void main() {
     expect(tester.getTopLeft(search).dy, top);
   });
 
-  testWidgets('scrolling the dashboard keeps the AI bar in place', (
-    tester,
-  ) async {
+  testWidgets('dashboard scrolls only the recent lists', (tester) async {
     await _openTab(tester, 'Dashboard');
-    tester.view.physicalSize = const Size(800, 400);
+    tester.view.physicalSize = const Size(800, 450);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpAndSettle();
     final bar = find.text('Ask Campus Care AI');
-    final top = tester.getTopLeft(bar).dy;
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    final tile = find.text('Total reports');
+    final (barY, tileY) = (
+      tester.getTopLeft(bar).dy,
+      tester.getTopLeft(tile).dy,
+    );
+    await tester.drag(find.text('Recent reports'), const Offset(0, -100));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(bar).dy, top);
+    expect(tester.getTopLeft(bar).dy, barY);
+    expect(tester.getTopLeft(tile).dy, tileY);
+    final list = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(list.position.pixels, greaterThan(0));
   });
 
   testWidgets('delete category from edit screen', (tester) async {
