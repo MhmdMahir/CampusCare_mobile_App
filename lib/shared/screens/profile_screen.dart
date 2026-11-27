@@ -44,9 +44,9 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: tabAppBar(context, 'Profile'),
       body: CustomScrollView(
         slivers: [
-          tabAppBar(context, 'Profile'),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverToBoxAdapter(

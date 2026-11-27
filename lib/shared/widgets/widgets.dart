@@ -494,16 +494,12 @@ class VenueMap extends StatelessWidget {
   }
 }
 
-/// Pinned one-row app bar for the top-level tabs, with a large headline title.
-SliverAppBar tabAppBar(
-  BuildContext context,
-  String title, {
-  List<Widget>? actions,
-}) => SliverAppBar(
-  pinned: true,
-  title: Text(title, style: Theme.of(context).textTheme.headlineMedium),
-  actions: actions,
-);
+/// One-row app bar for the top-level tabs, with a large headline title.
+AppBar tabAppBar(BuildContext context, String title, {List<Widget>? actions}) =>
+    AppBar(
+      title: Text(title, style: Theme.of(context).textTheme.headlineMedium),
+      actions: actions,
+    );
 
 /// Default map centre (TAR UMT KL campus) for a new venue.
 const campusCentre = LatLng(3.2155, 101.7265);

@@ -13,6 +13,7 @@ import 'package:campus_care_app/admin/services/account_service.dart';
 import 'package:campus_care_app/shared/models/app_user.dart';
 import 'package:campus_care_app/shared/repositories/repositories.dart';
 import 'package:campus_care_app/shared/repositories/sqlite_repositories.dart';
+import 'package:campus_care_app/shared/widgets/widgets.dart';
 
 Widget _app(Widget home) => MaterialApp(home: home);
 
@@ -154,6 +155,17 @@ void main() {
     expect(pager.page, inExclusiveRange(2, 3));
     await tester.pumpAndSettle();
     expect(pager.page, 3);
+  });
+
+  testWidgets('scrolling a list keeps the search bar in place', (
+    tester,
+  ) async {
+    await _openTab(tester, 'Account');
+    final search = find.byType(SearchBar);
+    final top = tester.getTopLeft(search).dy;
+    await tester.drag(find.byType(StatusTile).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(search).dy, top);
   });
 
   testWidgets('delete category from edit screen', (tester) async {

@@ -28,31 +28,29 @@ class _ManageScreenState extends State<ManageScreen> {
         ),
         child: const Icon(Icons.add),
       ),
-      body: NestedScrollView(
-        headerSliverBuilder: (_, _) => [tabAppBar(context, 'Manage')],
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Categories')),
-                    ButtonSegment(value: true, label: Text('Venues')),
-                  ],
-                  selected: {_venues},
-                  onSelectionChanged: (s) => setState(() => _venues = s.first),
-                ),
+      appBar: tabAppBar(context, 'Manage'),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Categories')),
+                  ButtonSegment(value: true, label: Text('Venues')),
+                ],
+                selected: {_venues},
+                onSelectionChanged: (s) => setState(() => _venues = s.first),
               ),
             ),
-            Expanded(
-              child: _venues
-                  ? const VenueListScreen()
-                  : const CategoryListScreen(),
-            ),
-          ],
-        ),
+          ),
+          Expanded(
+            child: _venues
+                ? const VenueListScreen()
+                : const CategoryListScreen(),
+          ),
+        ],
       ),
     );
   }
