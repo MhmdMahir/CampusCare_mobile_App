@@ -338,8 +338,7 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
     final shown = widget.items
         .where((i) => widget.matches(i, _filter, _query.toLowerCase()))
         .toList();
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
+    return Column(
       children: [
         if (widget.hint != null)
           Padding(
@@ -366,7 +365,14 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
             child: Wrap(spacing: 8, runSpacing: 8, children: chips),
           ),
         const SizedBox(height: 12),
-        for (final item in shown) widget.itemBuilder(context, item),
+        Expanded(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              for (final item in shown) widget.itemBuilder(context, item),
+            ],
+          ),
+        ),
       ],
     );
   }
