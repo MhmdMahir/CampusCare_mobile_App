@@ -16,6 +16,7 @@ class AdminMainPage extends StatefulWidget {
 
 class _AdminMainPageState extends State<AdminMainPage> {
   int _index = 2; // Dashboard is the middle tab and opens first
+  final _pager = PageController(initialPage: 2);
 
   static const _pages = [
     ReviewScreen(),
@@ -26,9 +27,28 @@ class _AdminMainPageState extends State<AdminMainPage> {
   ];
 
   @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
+
+  void _go(int i) {
+    setState(() => _index = i);
+    _pager.animateToPage(
+      i,
+      duration: Durations.medium4,
+      curve: Easing.standard,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
+      body: PageView(
+        controller: _pager,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [for (final page in _pages) _KeepAlive(page)],
+      ),
       bottomNavigationBar: NavigationBarTheme(
         data: NavigationBarTheme.of(context).copyWith(
           iconTheme: WidgetStateProperty.resolveWith(
@@ -43,7 +63,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
         child: NavigationBar(
           labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
           selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
+          onDestinationSelected: _go,
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.assignment_turned_in_outlined),
@@ -68,5 +88,25 @@ class _AdminMainPageState extends State<AdminMainPage> {
         ),
       ),
     );
+  }
+}
+
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive(this.child);
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

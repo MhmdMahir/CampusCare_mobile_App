@@ -143,6 +143,19 @@ void main() {
     expect(find.text('Security', skipOffstage: false), findsOneWidget);
   });
 
+  testWidgets('bottom nav slides horizontally between tabs', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Manage'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(pager.page, inExclusiveRange(2, 3));
+    await tester.pumpAndSettle();
+    expect(pager.page, 3);
+  });
+
   testWidgets('delete category from edit screen', (tester) async {
     final first = (await SqliteService.instance.categories()).first;
     await _openTab(tester, 'Manage');
