@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'upload_csv_screen.dart';
@@ -54,12 +57,19 @@ class CreateAccountScreen extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(40),
             ),
-            // ponytail: no file export yet; wire to share/save when backend exists
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Template download not available yet'),
-              ),
-            ),
+            onPressed: () async {
+              final saved = await FilePicker.saveFile(
+                fileName: 'accounts_template.csv',
+                bytes: utf8.encode(
+                  'id,name,role\n2304512,Tan Mei Ling,student\n',
+                ),
+                mimeType: 'text/csv',
+              );
+              if (saved == null || !context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Template saved')),
+              );
+            },
             child: const Text('Download template'),
           ),
         ],
