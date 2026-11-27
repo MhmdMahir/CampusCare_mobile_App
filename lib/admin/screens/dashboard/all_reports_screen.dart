@@ -18,6 +18,7 @@ class AllReportsScreen extends StatelessWidget {
         load: () => Repos.reports.getAll(),
         builder: (context, reports) => FilteredList<Report>(
           hint: 'Search reports',
+          scrollChips: true,
           filters: ['All', for (final s in ReportStatus.values) s.label],
           items: reports,
           matches: (r, filter, q) =>

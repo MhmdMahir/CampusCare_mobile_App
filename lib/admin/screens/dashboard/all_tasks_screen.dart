@@ -18,6 +18,7 @@ class AllTasksScreen extends StatelessWidget {
         load: () => Repos.tasks.getAll(),
         builder: (context, tasks) => FilteredList<Task>(
           hint: 'Search tasks',
+          scrollChips: true,
           filters: ['All', for (final s in TaskStatus.values) s.label],
           items: tasks,
           matches: (t, filter, q) =>
