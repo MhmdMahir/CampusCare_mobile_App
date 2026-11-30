@@ -22,23 +22,26 @@ class VenueListScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: VenueMap(
             label: 'Tap a venue below to edit it',
-            pins: [for (final v in venues) LatLng(v.latitude, v.longitude)],
+            pins: [
+              for (final v in venues)
+                if (v.latitude != null && v.longitude != null)
+                  LatLng(v.latitude!, v.longitude!),
+            ],
           ),
         ),
         const SizedBox(height: 12),
         for (final v in venues)
           ListTile(
-            title: Text(v.name),
-            subtitle: Text(v.description),
+            title: Text(v.label),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => push(context, VenueFormScreen(venue: v)),
             onLongPress: () async {
               final ok = await confirmDelete(
                 context,
-                v.name,
+                v.label,
                 'Existing reports keep this venue, but new reports can’t select it. This can’t be undone.',
               );
-              if (ok) await Repos.venues.delete(v.id!);
+              if (ok) await Repos.venues.delete(v.id);
             },
           ),
       ],

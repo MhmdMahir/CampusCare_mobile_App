@@ -4,15 +4,19 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:campus_care_app/shared/models/app_notification.dart';
 import 'package:campus_care_app/shared/models/app_user.dart';
 import 'package:campus_care_app/shared/models/category.dart';
+import 'package:campus_care_app/shared/models/model_utils.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
 import 'package:campus_care_app/shared/models/task.dart';
 import 'package:campus_care_app/admin/services/sqlite_service.dart';
+import 'package:campus_care_app/stub/sample_data.dart';
 
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfiNoIsolate;
   late SqliteService db;
+  final wifi = seedReports[1].id;
+  final pipeTask = seedTasks[1].id;
 
   setUp(() async => db = await SqliteService.init(path: inMemoryDatabasePath));
 
@@ -25,7 +29,7 @@ void main() {
     expect(await db.countReports(status: ReportStatus.pending), 3);
     expect(await db.countTasks(status: TaskStatus.pendingReview), 2);
     expect(await db.countTasks(status: TaskStatus.open), 1);
-    final t = (await db.tasks()).firstWhere((t) => t.id == 'T-0086');
+    final t = (await db.tasks()).firstWhere((t) => t.id == pipeTask);
     expect(t.reportTitle, 'Leaking pipe in washroom');
     expect(t.location, 'Library · Level 2');
   });
@@ -36,18 +40,16 @@ void main() {
       const student = 'limwj-wm24@student.tarc.edu.my';
 
       // Student submits → pending, admin notified.
-      final reportId = await db.nextReportId();
-      expect(reportId, 'R-0143');
+      final reportId = newId();
       await db.submitReport(
         Report(
           id: reportId,
+          reporterId: '2409876',
+          categoryId: seedCategories.first.id,
+          venueId: seedVenues.first.id,
           title: 'Broken socket',
-          venue: 'Block A',
-          room: 'A101',
-          category: 'Electrical',
-          reportedBy: 'Lim Wei Jie',
-          submittedAt: DateTime(2026, 11, 26),
           description: 'Socket near the door sparks.',
+          createdAt: DateTime(2026, 11, 26),
         ),
       );
       expect((await db.report(reportId)).status, ReportStatus.pending);
@@ -57,12 +59,13 @@ void main() {
       );
 
       // Admin approves + creates task with nobody assigned → task open, report in progress.
-      final taskId = await db.nextTaskId();
+      final taskId = newId();
       await db.approveReportWithTask(
         Task(
           id: taskId,
-          title: 'Fix socket',
           reportId: reportId,
+          createdBy: '1000012',
+          description: 'Fix socket',
           dueDate: DateTime(2026, 12, 1),
         ),
       );
@@ -77,8 +80,8 @@ void main() {
       expect(await inbox(student), contains(NotificationType.taskCreated));
 
       // Maintenance self-assigns, submits completion → pending review, admin notified.
-      await db.selfAssignTask(taskId, 'Kumar Raj');
-      expect((await load()).status, TaskStatus.inProgress);
+      await db.selfAssignTask(taskId, '1000031');
+      expect((await load()).status, TaskStatus.assigned);
       await db.submitTaskCompletion(taskId, note: 'Replaced the socket.');
       expect((await load()).status, TaskStatus.pendingReview);
       expect(
@@ -106,10 +109,10 @@ void main() {
   );
 
   test('reject report → invalid with reason, reporter notified', () async {
-    await db.rejectReport('R-0141', 'Duplicate report');
-    final r = await db.report('R-0141');
+    await db.rejectReport(wifi, 'Duplicate report');
+    final r = await db.report(wifi);
     expect(r.status, ReportStatus.invalid);
-    expect(r.rejectReason, 'Duplicate report');
+    expect(r.rejectionReason, 'Duplicate report');
     expect(
       await inbox('tanml-wp23@student.tarc.edu.my'),
       contains(NotificationType.reportInvalid),
@@ -119,8 +122,8 @@ void main() {
   test(
     'reject completion → rework, assignee notified, resubmit clears reason',
     () async {
-      await db.rejectTaskCompletion('T-0086', 'Still leaking');
-      var t = (await db.tasks()).firstWhere((t) => t.id == 'T-0086');
+      await db.rejectTaskCompletion(pipeTask, 'Still leaking');
+      var t = (await db.tasks()).firstWhere((t) => t.id == pipeTask);
       expect(t.status, TaskStatus.rework);
       expect(t.rejectReason, 'Still leaking');
       expect(
@@ -129,10 +132,10 @@ void main() {
       );
 
       await db.submitTaskCompletion(
-        'T-0086',
+        pipeTask,
         note: 'Replaced the whole pipe section.',
       );
-      t = (await db.tasks()).firstWhere((t) => t.id == 'T-0086');
+      t = (await db.tasks()).firstWhere((t) => t.id == pipeTask);
       expect(t.status, TaskStatus.pendingReview);
       expect(t.rejectReason, isNull);
     },
@@ -140,7 +143,7 @@ void main() {
 
   test('category insert, update, delete', () async {
     await db.insertCategory(
-      const ReportCategory(name: 'Security', description: 'Locks, CCTV'),
+      ReportCategory(id: newId(), name: 'Security', description: 'Locks, CCTV'),
     );
     final c = (await db.categories()).last;
     expect(c.name, 'Security');
@@ -148,18 +151,20 @@ void main() {
       ReportCategory(id: c.id, name: 'Security', description: 'Locks'),
     );
     expect((await db.categories()).last.description, 'Locks');
-    await db.deleteCategory(c.id!);
+    await db.deleteCategory(c.id);
     expect((await db.categories()).any((x) => x.name == 'Security'), isFalse);
   });
 
   test('insertUsers skips duplicate emails', () async {
     final added = await db.insertUsers([
       const AppUser(
+        userId: '9900002',
         name: 'Ong Jia Hui',
         email: 'ongjh-wm24@student.tarc.edu.my',
         role: UserRole.student,
       ),
       const AppUser(
+        userId: '9900003',
         name: 'Dup',
         email: 'admin@tarc.edu.my',
         role: UserRole.admin,

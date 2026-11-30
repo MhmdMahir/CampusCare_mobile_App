@@ -11,6 +11,7 @@ import 'package:campus_care_app/admin/screens/manage/venue_form_screen.dart';
 import 'package:campus_care_app/admin/services/sqlite_service.dart';
 import 'package:campus_care_app/admin/services/account_service.dart';
 import 'package:campus_care_app/shared/models/app_user.dart';
+import 'package:campus_care_app/stub/sample_data.dart';
 import 'package:campus_care_app/admin/repositories/repositories.dart';
 import 'package:campus_care_app/admin/repositories/sqlite_repositories.dart';
 import 'package:campus_care_app/admin/widgets/widgets.dart';
@@ -47,7 +48,7 @@ void main() {
 
     for (final (tab, expected) in [
       ('Review', 'Broken ceiling fan'),
-      ('Account', 'Lim Wei Jie'),
+      ('Account', 'Admin Office'),
       ('Manage', 'Electrical'),
       ('Profile', '1000012'),
     ]) {
@@ -110,15 +111,15 @@ void main() {
 
     expect(find.text('Reports (2)'), findsOneWidget);
     final tasks = await SqliteService.instance.tasks();
-    expect(tasks.first.id, 'T-0088');
-    expect(tasks.first.assignee, 'Kumar Raj');
+    expect(tasks.first.reportId, seedReports[1].id);
+    expect(tasks.first.assignedTo, '1000031');
   });
 
   testWidgets('mark task completed removes it from review', (tester) async {
     await _openTab(tester, 'Review');
     await tester.tap(find.text('Tasks (2)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('T-0086 · Fix pipe leak'));
+    await tester.tap(find.text('Leaking pipe in washroom'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
@@ -157,9 +158,7 @@ void main() {
     expect(pager.page, 3);
   });
 
-  testWidgets('scrolling a list keeps the search bar in place', (
-    tester,
-  ) async {
+  testWidgets('scrolling a list keeps the search bar in place', (tester) async {
     await _openTab(tester, 'Account');
     final search = find.byType(SearchBar);
     final top = tester.getTopLeft(search).dy;
@@ -194,7 +193,9 @@ void main() {
   });
 
   testWidgets('delete category from edit screen', (tester) async {
-    final first = (await SqliteService.instance.categories()).first;
+    final first = (await SqliteService.instance.categories()).firstWhere(
+      (c) => c.name == 'Cleanliness',
+    );
     await _openTab(tester, 'Manage');
     await tester.tap(find.text(first.name).first);
     await tester.pumpAndSettle();
@@ -256,10 +257,10 @@ void main() {
         const CsvImportResultScreen(
           users: [
             AppUser(
+              userId: '9900001',
               name: 'Ravi Kumar',
               email: '9900001@tarc.edu.my',
               role: UserRole.maintenance,
-              campusId: '9900001',
             ),
           ],
         ),
@@ -276,10 +277,10 @@ void main() {
           key: ValueKey('f'),
           users: [
             AppUser(
+              userId: '9900009',
               name: 'X',
               email: '9900009@tarc.edu.my',
               role: UserRole.student,
-              campusId: '9900009',
             ),
           ],
         ),
@@ -311,7 +312,10 @@ void main() {
   testWidgets('pull down on a list reloads it with a spinner', (tester) async {
     await tester.pumpWidget(_app(const AllReportsScreen()));
     await tester.pumpAndSettle();
-    await SqliteService.instance.rejectReport('R-0141', 'Duplicate report');
+    await SqliteService.instance.rejectReport(
+      seedReports[1].id,
+      'Duplicate report',
+    );
     await tester.fling(
       find.text('Broken ceiling fan'),
       const Offset(0, 400),
@@ -358,11 +362,11 @@ void main() {
     expect(find.text("What's overdue?"), findsNothing);
   });
 
-  testWidgets('user detail shows student id', (tester) async {
+  testWidgets('user detail shows user id', (tester) async {
     await _openTab(tester, 'Account');
-    await tester.tap(find.text('Lim Wei Jie').first);
+    await tester.tap(find.text('Admin Office').first);
     await tester.pumpAndSettle();
     expect(find.text('ID'), findsOneWidget);
-    expect(find.text('2409876'), findsOneWidget);
+    expect(find.text('1000012'), findsOneWidget);
   });
 }

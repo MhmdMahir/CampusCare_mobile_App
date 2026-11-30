@@ -1,39 +1,49 @@
 class Venue {
   const Venue({
-    this.id,
-    required this.name,
-    required this.description,
-    this.latitude = 3.2155,
-    this.longitude = 101.7265,
+    required this.id,
+    required this.building,
+    this.floor,
+    this.roomCode,
+    this.latitude,
+    this.longitude,
   });
 
-  final int? id; // null until saved
-  final String name;
-  final String description;
-  final double latitude;
-  final double longitude;
+  final String id;
+  final String building;
+  final String? floor;
+  final String? roomCode;
+  final double? latitude;
+  final double? longitude;
 
-  /// "3.2155° N, 101.7265° E"
-  String get coordinates =>
-      '${latitude.abs()}° ${latitude >= 0 ? 'N' : 'S'}, ${longitude.abs()}° ${longitude >= 0 ? 'E' : 'W'}';
+  static String labelOf(String building, String? floor, String? roomCode) {
+    final detail = roomCode ?? floor;
+    return detail == null ? building : '$building · $detail';
+  }
+
+  String get label => labelOf(building, floor, roomCode);
+
+  String get coordinates => latitude == null || longitude == null
+      ? 'No coordinates'
+      : '${latitude!.abs()}° ${latitude! >= 0 ? 'N' : 'S'}, ${longitude!.abs()}° ${longitude! >= 0 ? 'E' : 'W'}';
 
   Map<String, Object?> toMap() => {
-    'id': id,
-    'name': name,
-    'description': description,
+    'venue_id': id,
+    'building': building,
+    'floor': floor,
+    'room_code': roomCode,
     'latitude': latitude,
     'longitude': longitude,
   };
 
   factory Venue.fromMap(Map<String, Object?> m) => Venue(
-    id: m['id'] as int?,
-    name: m['name'] as String,
-    description: m['description'] as String,
-    latitude: (m['latitude'] as num).toDouble(),
-    longitude: (m['longitude'] as num).toDouble(),
+    id: m['venue_id'] as String,
+    building: m['building'] as String,
+    floor: m['floor'] as String?,
+    roomCode: m['room_code'] as String?,
+    latitude: (m['latitude'] as num?)?.toDouble(),
+    longitude: (m['longitude'] as num?)?.toDouble(),
   );
 
   @override
-  String toString() =>
-      'Venue{id: $id, name: $name, lat: $latitude, lng: $longitude}';
+  String toString() => 'Venue{id: $id, label: $label}';
 }

@@ -3,128 +3,189 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../shared/models/app_notification.dart';
 import '../../shared/models/app_user.dart';
 import '../../shared/models/category.dart';
+import '../../shared/models/model_utils.dart';
 import '../../shared/models/report.dart';
 import '../../shared/models/report_feedback.dart';
 import '../../shared/models/task.dart';
+import '../../shared/models/task_submission.dart';
 import '../../shared/models/venue.dart';
 import 'repositories.dart';
 
-const supabaseSchema = 'zhenyu-dev-test';
-
-SupabaseQuerySchema get _db => Supabase.instance.client.schema(supabaseSchema);
+SupabaseClient get _db => Supabase.instance.client;
 
 void _changed() => Repos.changes.value++;
 
-Map<String, Object?> _withoutId(Map<String, Object?> m) => {...m}..remove('id');
+String _now() => DateTime.now().toIso8601String();
 
-Future<String> _nextId(String table, String prefix) async {
-  final row = await _db
-      .from(table)
-      .select('id')
-      .order('id', ascending: false)
-      .limit(1)
-      .maybeSingle();
-  final last = row?['id'] as String?;
-  final n = last == null ? 1 : int.parse(last.substring(2)) + 1;
-  return '$prefix-${n.toString().padLeft(4, '0')}';
+String? _venueLabel(Object? venue) {
+  final v = venue as Map<String, dynamic>?;
+  return v == null
+      ? null
+      : Venue.labelOf(
+          v['building'] as String,
+          v['floor'] as String?,
+          v['room_code'] as String?,
+        );
 }
 
-Future<void> _notify(AppNotification n) =>
-    _db.from('notifications').insert(_withoutId(n.toMap()));
+const _reportSelect =
+    '*, reporter:users!reports_reporter_id_fkey(name), categories(name), '
+    'venues(building, floor, room_code)';
 
-Future<String?> _emailOf(String name) async {
-  final row = await _db
+Report _report(Map<String, dynamic> row) => Report.fromMap({
+  ...row,
+  'reporter_name': (row['reporter'] as Map?)?['name'],
+  'category_name': (row['categories'] as Map?)?['name'],
+  'venue_label': _venueLabel(row['venues']),
+});
+
+const _taskSelect =
+    '*, assignee:users!tasks_assigned_to_fkey(name), '
+    'reports(title, venues(building, floor, room_code)), task_submissions(*)';
+
+Task _task(Map<String, dynamic> row) {
+  final report = row['reports'] as Map<String, dynamic>?;
+  return Task.fromMap(
+    {
+      ...row,
+      'report_title': report?['title'],
+      'location': _venueLabel(report?['venues']),
+      'assignee_name': (row['assignee'] as Map?)?['name'],
+    },
+    [
+      for (final s in row['task_submissions'] as List)
+        TaskSubmission.fromMap(Map<String, Object?>.from(s as Map)),
+    ],
+  );
+}
+
+Future<void> _notify(
+  String recipientId,
+  NotificationType type,
+  String message, {
+  String? reportId,
+}) => _db.from('notifications').insert({
+  'recipient_id': recipientId,
+  'report_id': reportId,
+  'type': type.name,
+  'message': message,
+});
+
+Future<void> _notifyRole(
+  UserRole role,
+  NotificationType type,
+  String message, {
+  String? reportId,
+}) async {
+  final rows = await _db
       .from('users')
-      .select('email')
-      .eq('name', name)
-      .limit(1)
-      .maybeSingle();
-  return row?['email'] as String?;
+      .select('user_id')
+      .eq('role', role.name)
+      .eq('is_active', true);
+  if (rows.isEmpty) return;
+  await _db.from('notifications').insert([
+    for (final r in rows)
+      {
+        'recipient_id': r['user_id'],
+        'report_id': reportId,
+        'type': type.name,
+        'message': message,
+      },
+  ]);
 }
 
 Future<void> _notifyReporter(
   String reportId,
   NotificationType type,
-  String message, {
-  String? taskId,
-}) async {
+  String message,
+) async {
   final report = await _db
       .from('reports')
-      .select('reported_by')
-      .eq('id', reportId)
+      .select('reporter_id')
+      .eq('report_id', reportId)
       .single();
-  final email = await _emailOf(report['reported_by'] as String);
-  if (email == null) return;
   await _notify(
-    AppNotification(
-      type: type,
-      recipientEmail: email,
-      message: message,
-      reportId: reportId,
-      taskId: taskId,
-      createdAt: DateTime.now(),
-    ),
+    report['reporter_id'] as String,
+    type,
+    message,
+    reportId: reportId,
   );
 }
 
-Future<void> _setReportStatus(String id, ReportStatus status) =>
-    _db.from('reports').update({'status': status.name}).eq('id', id);
+Future<String> _reportTitle(String reportId) async =>
+    (await _db
+            .from('reports')
+            .select('title')
+            .eq('report_id', reportId)
+            .single())['title']
+        as String;
+
+Future<void> _setReportStatus(
+  String id,
+  ReportStatus status, {
+  String? reason,
+  String? reviewedBy,
+}) => _db
+    .from('reports')
+    .update({
+      'status': status.value,
+      'rejection_reason': ?reason,
+      'reviewed_by': ?reviewedBy,
+      'updated_at': _now(),
+    })
+    .eq('report_id', id);
 
 class SupabaseReportRepository implements ReportRepository {
   const SupabaseReportRepository();
 
   @override
   Future<List<Report>> getAll({ReportStatus? status, int? limit}) async {
-    var q = _db.from('reports').select();
-    if (status != null) q = q.eq('status', status.name);
-    final ordered = q.order('submitted_at', ascending: false);
+    var q = _db.from('reports').select(_reportSelect);
+    if (status != null) q = q.eq('status', status.value);
+    final ordered = q.order('created_at', ascending: false);
     final rows = await (limit == null ? ordered : ordered.limit(limit));
-    return [for (final r in rows) Report.fromMap(r)];
+    return [for (final r in rows) _report(r)];
   }
 
   @override
-  Future<Report> getById(String id) async =>
-      Report.fromMap(await _db.from('reports').select().eq('id', id).single());
+  Future<Report> getById(String id) async => _report(
+    await _db
+        .from('reports')
+        .select(_reportSelect)
+        .eq('report_id', id)
+        .single(),
+  );
 
   @override
   Future<int> count({ReportStatus? status}) async {
     var q = _db.from('reports').count();
-    if (status != null) q = q.eq('status', status.name);
+    if (status != null) q = q.eq('status', status.value);
     return await q;
   }
 
   @override
-  Future<int> countByReporter(String reporterName) =>
-      _db.from('reports').count().eq('reported_by', reporterName);
-
-  @override
-  Future<String> nextId() => _nextId('reports', 'R');
+  Future<int> countByReporter(String reporterId) =>
+      _db.from('reports').count().eq('reporter_id', reporterId);
 
   @override
   Future<void> submit(Report report) async {
     await _db.from('reports').insert(report.toMap());
-    await _notify(
-      AppNotification(
-        type: NotificationType.newReport,
-        recipientRole: UserRole.admin,
-        message: 'New report ${report.id}: ${report.title}',
-        reportId: report.id,
-        createdAt: DateTime.now(),
-      ),
+    await _notifyRole(
+      UserRole.admin,
+      NotificationType.newReport,
+      'New report: ${report.title}',
+      reportId: report.id,
     );
     _changed();
   }
 
   @override
   Future<void> reject(String reportId, String reason) async {
-    await _db
-        .from('reports')
-        .update({'status': ReportStatus.invalid.name, 'reject_reason': reason})
-        .eq('id', reportId);
+    await _setReportStatus(reportId, ReportStatus.invalid, reason: reason);
     await _notifyReporter(
       reportId,
       NotificationType.reportInvalid,
-      'Your report $reportId was rejected: $reason',
+      'Your report was rejected: $reason',
     );
     _changed();
   }
@@ -133,7 +194,7 @@ class SupabaseReportRepository implements ReportRepository {
   Future<void> giveFeedback(ReportFeedback feedback) async {
     await _db
         .from('feedback')
-        .upsert(_withoutId(feedback.toMap()), onConflict: 'report_id');
+        .upsert({...feedback.toMap()}..remove('id'), onConflict: 'report_id');
     _changed();
   }
 
@@ -151,70 +212,55 @@ class SupabaseReportRepository implements ReportRepository {
 class SupabaseTaskRepository implements TaskRepository {
   const SupabaseTaskRepository();
 
-  static Task _fromRow(Map<String, dynamic> row) {
-    final report = row['reports'] as Map<String, dynamic>?;
-    final room = report?['room'] as String?;
-    return Task.fromMap({
-      ...row,
-      'report_title': report?['title'],
-      'location': report == null
-          ? null
-          : '${report['venue']}${room == null ? '' : ' · $room'}',
-    });
-  }
-
   @override
   Future<List<Task>> getAll({TaskStatus? status, int? limit}) async {
-    var q = _db.from('tasks').select('*, reports(title, venue, room)');
-    if (status != null) q = q.eq('status', status.name);
-    final ordered = q.order('id', ascending: false);
+    var q = _db.from('tasks').select(_taskSelect);
+    if (status != null) q = q.eq('status', status.value);
+    final ordered = q.order('created_at', ascending: false);
     final rows = await (limit == null ? ordered : ordered.limit(limit));
-    return [for (final r in rows) _fromRow(r)];
+    return [for (final r in rows) _task(r)];
   }
 
   @override
   Future<int> count({TaskStatus? status}) async {
     var q = _db.from('tasks').count();
-    if (status != null) q = q.eq('status', status.name);
+    if (status != null) q = q.eq('status', status.value);
     return await q;
   }
 
   @override
-  Future<String> nextId() => _nextId('tasks', 'T');
-
-  @override
   Future<void> createFromReport(Task task) async {
-    final status = task.assignee == null
+    final status = task.assignedTo == null
         ? TaskStatus.open
-        : TaskStatus.inProgress;
-    await _db.from('tasks').insert({...task.toMap(), 'status': status.name});
-    await _setReportStatus(task.reportId, ReportStatus.inProgress);
-    await _notify(
-      AppNotification(
-        type: NotificationType.taskCreated,
-        recipientRole: UserRole.maintenance,
-        message: 'New task ${task.id}: ${task.title}',
-        reportId: task.reportId,
-        taskId: task.id,
-        createdAt: DateTime.now(),
-      ),
+        : TaskStatus.assigned;
+    await _db.from('tasks').insert({...task.toMap(), 'status': status.value});
+    await _setReportStatus(
+      task.reportId,
+      ReportStatus.inProgress,
+      reviewedBy: task.createdBy,
+    );
+    final title = await _reportTitle(task.reportId);
+    await _notifyRole(
+      UserRole.maintenance,
+      NotificationType.taskCreated,
+      'New task: $title',
+      reportId: task.reportId,
     );
     await _notifyReporter(
       task.reportId,
       NotificationType.taskCreated,
-      'Your report ${task.reportId} was approved and is being fixed.',
-      taskId: task.id,
+      'Your report "$title" was approved and is being fixed.',
     );
     _changed();
   }
 
   @override
-  Future<void> selfAssign(String taskId, String staffName) async {
+  Future<void> selfAssign(String taskId, String staffId) async {
     await _db
         .from('tasks')
-        .update({'assignee': staffName, 'status': TaskStatus.inProgress.name})
-        .eq('id', taskId)
-        .eq('status', TaskStatus.open.name);
+        .update({'assigned_to': staffId, 'status': TaskStatus.assigned.value})
+        .eq('task_id', taskId)
+        .eq('status', TaskStatus.open.value);
     _changed();
   }
 
@@ -224,43 +270,58 @@ class SupabaseTaskRepository implements TaskRepository {
     required String note,
     String? photoPath,
   }) async {
+    final task = await _db
+        .from('tasks')
+        .select('assigned_to, report_id')
+        .eq('task_id', taskId)
+        .single();
+    final assignee = task['assigned_to'] as String?;
+    if (assignee == null) throw StateError('Task is not assigned');
+    await _db
+        .from('task_submissions')
+        .insert(
+          TaskSubmission(
+            id: newId(),
+            taskId: taskId,
+            submittedBy: assignee,
+            details: note,
+            photoUrl: photoPath,
+            submittedAt: DateTime.now(),
+          ).toMap(),
+        );
     await _db
         .from('tasks')
-        .update({
-          'status': TaskStatus.pendingReview.name,
-          'completion_note': note,
-          'completion_photo_path': photoPath,
-          'submitted_at': DateTime.now().toIso8601String(),
-          'reject_reason': null,
-        })
-        .eq('id', taskId);
-    await _notify(
-      AppNotification(
-        type: NotificationType.completionSubmitted,
-        recipientRole: UserRole.admin,
-        message: 'Task $taskId is waiting for review.',
-        taskId: taskId,
-        createdAt: DateTime.now(),
-      ),
+        .update({'status': TaskStatus.pendingReview.value})
+        .eq('task_id', taskId);
+    await _notifyRole(
+      UserRole.admin,
+      NotificationType.completionSubmitted,
+      'A task is waiting for review.',
+      reportId: task['report_id'] as String,
     );
     _changed();
   }
 
   @override
   Future<void> approveCompletion(String taskId) async {
+    final now = _now();
     final task = await _db
         .from('tasks')
-        .update({'status': TaskStatus.completed.name})
-        .eq('id', taskId)
+        .update({'status': TaskStatus.completed.value, 'completed_at': now})
+        .eq('task_id', taskId)
         .select('report_id')
         .single();
+    await _db
+        .from('task_submissions')
+        .update({'status': SubmissionStatus.approved.name, 'reviewed_at': now})
+        .eq('task_id', taskId)
+        .eq('status', SubmissionStatus.pending.name);
     final reportId = task['report_id'] as String;
     await _setReportStatus(reportId, ReportStatus.resolved);
     await _notifyReporter(
       reportId,
       NotificationType.reportResolved,
-      'Your report $reportId has been resolved.',
-      taskId: taskId,
+      'Your report has been resolved.',
     );
     _changed();
   }
@@ -269,21 +330,28 @@ class SupabaseTaskRepository implements TaskRepository {
   Future<void> rejectCompletion(String taskId, String reason) async {
     final task = await _db
         .from('tasks')
-        .update({'status': TaskStatus.rework.name, 'reject_reason': reason})
-        .eq('id', taskId)
-        .select('assignee')
+        .update({'status': TaskStatus.rework.value})
+        .eq('task_id', taskId)
+        .select('assigned_to, report_id')
         .single();
-    final assignee = task['assignee'] as String?;
-    await _notify(
-      AppNotification(
-        type: NotificationType.taskRework,
-        recipientEmail: assignee == null ? null : await _emailOf(assignee),
-        recipientRole: UserRole.maintenance,
-        message: 'Task $taskId needs rework: $reason',
-        taskId: taskId,
-        createdAt: DateTime.now(),
-      ),
-    );
+    await _db
+        .from('task_submissions')
+        .update({
+          'status': SubmissionStatus.rejected.name,
+          'rejection_reason': reason,
+          'reviewed_at': _now(),
+        })
+        .eq('task_id', taskId)
+        .eq('status', SubmissionStatus.pending.name);
+    final assignee = task['assigned_to'] as String?;
+    if (assignee != null) {
+      await _notify(
+        assignee,
+        NotificationType.taskRework,
+        'A task needs rework: $reason',
+        reportId: task['report_id'] as String,
+      );
+    }
     _changed();
   }
 }
@@ -295,7 +363,7 @@ class SupabaseUserRepository implements UserRepository {
   Future<List<AppUser>> getAll({UserRole? role}) async {
     var q = _db.from('users').select();
     if (role != null) q = q.eq('role', role.name);
-    final rows = await q.order('id');
+    final rows = await q.order('user_id');
     return [for (final r in rows) AppUser.fromMap(r)];
   }
 
@@ -317,13 +385,7 @@ class SupabaseUserRepository implements UserRepository {
       params: {
         'rows': [
           for (final u in users)
-            {
-              'campus_id': u.campusId,
-              'name': u.name,
-              'role': u.role.name,
-              'faculty': u.faculty,
-              'department': u.department,
-            },
+            {'user_id': u.userId, 'name': u.name, 'role': u.role.name},
         ],
       },
     );
@@ -341,13 +403,13 @@ class SupabaseCategoryRepository implements CategoryRepository {
 
   @override
   Future<List<ReportCategory>> getAll() async {
-    final rows = await _db.from('categories').select().order('id');
+    final rows = await _db.from('categories').select().order('name');
     return [for (final r in rows) ReportCategory.fromMap(r)];
   }
 
   @override
   Future<void> insert(ReportCategory category) async {
-    await _db.from('categories').insert(_withoutId(category.toMap()));
+    await _db.from('categories').insert(category.toMap());
     _changed();
   }
 
@@ -355,14 +417,14 @@ class SupabaseCategoryRepository implements CategoryRepository {
   Future<void> update(ReportCategory category) async {
     await _db
         .from('categories')
-        .update(_withoutId(category.toMap()))
-        .eq('id', category.id!);
+        .update(category.toMap())
+        .eq('category_id', category.id);
     _changed();
   }
 
   @override
-  Future<void> delete(int id) async {
-    await _db.from('categories').delete().eq('id', id);
+  Future<void> delete(String id) async {
+    await _db.from('categories').delete().eq('category_id', id);
     _changed();
   }
 }
@@ -372,28 +434,30 @@ class SupabaseVenueRepository implements VenueRepository {
 
   @override
   Future<List<Venue>> getAll() async {
-    final rows = await _db.from('venues').select().order('id');
+    final rows = await _db
+        .from('venues')
+        .select()
+        .order('building')
+        .order('floor')
+        .order('room_code');
     return [for (final r in rows) Venue.fromMap(r)];
   }
 
   @override
   Future<void> insert(Venue venue) async {
-    await _db.from('venues').insert(_withoutId(venue.toMap()));
+    await _db.from('venues').insert(venue.toMap());
     _changed();
   }
 
   @override
   Future<void> update(Venue venue) async {
-    await _db
-        .from('venues')
-        .update(_withoutId(venue.toMap()))
-        .eq('id', venue.id!);
+    await _db.from('venues').update(venue.toMap()).eq('venue_id', venue.id);
     _changed();
   }
 
   @override
-  Future<void> delete(int id) async {
-    await _db.from('venues').delete().eq('id', id);
+  Future<void> delete(String id) async {
+    await _db.from('venues').delete().eq('venue_id', id);
     _changed();
   }
 }
@@ -406,17 +470,17 @@ class SupabaseNotificationRepository implements NotificationRepository {
     final rows = await _db
         .from('notifications')
         .select()
-        .or(
-          'recipient_email.eq."${user.email}",'
-          'and(recipient_email.is.null,recipient_role.eq.${user.role.name})',
-        )
+        .eq('recipient_id', user.userId)
         .order('created_at', ascending: false);
     return [for (final r in rows) AppNotification.fromMap(r)];
   }
 
   @override
-  Future<void> markRead(int id) async {
-    await _db.from('notifications').update({'read': 1}).eq('id', id);
+  Future<void> markRead(String id) async {
+    await _db
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('notification_id', id);
     _changed();
   }
 }

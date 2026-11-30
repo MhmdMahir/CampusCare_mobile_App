@@ -29,11 +29,8 @@ class SqfliteReportRepository implements ReportRepository {
   Future<int> count({ReportStatus? status}) => _db.countReports(status: status);
 
   @override
-  Future<int> countByReporter(String reporterName) =>
-      _db.countReportsBy(reporterName);
-
-  @override
-  Future<String> nextId() => _db.nextReportId();
+  Future<int> countByReporter(String reporterId) =>
+      _db.countReportsBy(reporterId);
 
   @override
   Future<void> submit(Report report) => _db.submitReport(report).then(_bump);
@@ -64,15 +61,12 @@ class SqfliteTaskRepository implements TaskRepository {
   Future<int> count({TaskStatus? status}) => _db.countTasks(status: status);
 
   @override
-  Future<String> nextId() => _db.nextTaskId();
-
-  @override
   Future<void> createFromReport(Task task) =>
       _db.approveReportWithTask(task).then(_bump);
 
   @override
-  Future<void> selfAssign(String taskId, String staffName) =>
-      _db.selfAssignTask(taskId, staffName).then(_bump);
+  Future<void> selfAssign(String taskId, String staffId) =>
+      _db.selfAssignTask(taskId, staffId).then(_bump);
 
   @override
   Future<void> submitCompletion(
@@ -111,7 +105,7 @@ class SqfliteUserRepository implements UserRepository {
       if (await _db.userByEmail(u.email) == null) {
         fresh.add(u);
       } else {
-        skipped.add(u.campusId ?? '');
+        skipped.add(u.userId);
       }
     }
     final created = await _db.insertUsers(fresh);
@@ -136,7 +130,7 @@ class SqfliteCategoryRepository implements CategoryRepository {
       _db.updateCategory(category).then(_bump);
 
   @override
-  Future<void> delete(int id) => _db.deleteCategory(id).then(_bump);
+  Future<void> delete(String id) => _db.deleteCategory(id).then(_bump);
 }
 
 class SqfliteVenueRepository implements VenueRepository {
@@ -154,7 +148,7 @@ class SqfliteVenueRepository implements VenueRepository {
   Future<void> update(Venue venue) => _db.updateVenue(venue).then(_bump);
 
   @override
-  Future<void> delete(int id) => _db.deleteVenue(id).then(_bump);
+  Future<void> delete(String id) => _db.deleteVenue(id).then(_bump);
 }
 
 class SqfliteNotificationRepository implements NotificationRepository {
@@ -167,5 +161,5 @@ class SqfliteNotificationRepository implements NotificationRepository {
       _db.notificationsFor(user);
 
   @override
-  Future<void> markRead(int id) => _db.markNotificationRead(id).then(_bump);
+  Future<void> markRead(String id) => _db.markNotificationRead(id).then(_bump);
 }

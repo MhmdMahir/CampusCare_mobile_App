@@ -61,7 +61,7 @@ class ProfileScreen extends StatelessWidget {
                     DetailRow('Name', me.name),
                     DetailRow('Email', me.email),
                     DetailRow('Role', me.role.label),
-                    if (me.campusId != null) DetailRow('ID', me.campusId!),
+                    DetailRow('ID', me.userId),
                   ],
                 ),
               ),

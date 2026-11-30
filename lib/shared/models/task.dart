@@ -1,17 +1,20 @@
-/// Task lifecycle (swimlane "Maintenance Team" + "System" lanes):
-///   open ──maintenance self-assigns──> inProgress
-///   inProgress ──submits completion──> pendingReview
-///   pendingReview ──admin approves──> completed
-///   pendingReview ──admin rejects──> rework ──redo + resubmit──> pendingReview
-enum TaskStatus {
-  open('Open'),
-  inProgress('In progress'),
-  pendingReview('Pending review'),
-  rework('Rework'),
-  completed('Completed');
+import 'model_utils.dart';
+import 'task_submission.dart';
 
-  const TaskStatus(this.label);
+enum TaskStatus {
+  open('Open', 'open'),
+  assigned('Assigned', 'assigned'),
+  pendingReview('Pending review', 'pending_review'),
+  rework('Rework', 'rework'),
+  overdue('Overdue', 'overdue'),
+  completed('Completed', 'completed');
+
+  const TaskStatus(this.label, this.value);
   final String label;
+  final String value;
+
+  static TaskStatus fromValue(String v) =>
+      values.firstWhere((s) => s.value == v);
 }
 
 enum TaskPriority {
@@ -23,86 +26,88 @@ enum TaskPriority {
   final String label;
 }
 
-/// A maintenance task created when an admin approves a report.
 class Task {
   const Task({
     required this.id,
-    required this.title,
     required this.reportId,
-    this.assignee,
-    required this.dueDate,
+    required this.createdBy,
+    this.assignedTo,
+    this.description,
     this.priority = TaskPriority.medium,
+    required this.dueDate,
     this.status = TaskStatus.open,
-    this.instructions,
-    this.completionNote,
-    this.completionPhotoPath,
-    this.submittedAt,
-    this.rejectReason,
+    this.createdAt,
+    this.completedAt,
     this.reportTitle,
     this.location,
+    this.assigneeName,
+    this.submission,
   });
 
-  final String id; // e.g. T-0086
-  final String title;
+  final String id;
   final String reportId;
-  final String? assignee; // null while open; maintenance staff self-assign
-  final DateTime dueDate;
+  final String createdBy;
+  final String? assignedTo;
+  final String? description;
   final TaskPriority priority;
+  final DateTime dueDate;
   final TaskStatus status;
-  final String? instructions; // from the admin when creating the task
+  final DateTime? createdAt;
+  final DateTime? completedAt;
 
-  // Completion details submitted by maintenance staff.
-  final String? completionNote;
-  final String? completionPhotoPath;
-  final DateTime? submittedAt;
-
-  final String? rejectReason; // why the admin sent it back for rework
-
-  // Read-only, joined from the linked report when loaded from the database.
   final String? reportTitle;
   final String? location;
+  final String? assigneeName;
+  final TaskSubmission? submission;
 
-  /// "T-0086 · Fix pipe leak"
-  String get heading => '$id · $title';
+  String get title => reportTitle ?? description ?? 'Task';
 
-  /// "Kumar Raj" or "Unassigned"
-  String get assigneeLabel => assignee ?? 'Unassigned';
+  String get heading => title;
+
+  String get assigneeLabel =>
+      assignedTo == null ? 'Unassigned' : assigneeName ?? assignedTo!;
+
+  String? get completionNote => submission?.details;
+
+  DateTime? get submittedAt => submission?.submittedAt;
+
+  String? get rejectReason =>
+      status == TaskStatus.rework ? submission?.rejectionReason : null;
 
   Map<String, Object?> toMap() => {
-    'id': id,
-    'title': title,
+    'task_id': id,
     'report_id': reportId,
-    'assignee': assignee,
-    'due_date': dueDate.toIso8601String(),
+    'created_by': createdBy,
+    'assigned_to': assignedTo,
+    'description': description,
     'priority': priority.name,
-    'status': status.name,
-    'instructions': instructions,
-    'completion_note': completionNote,
-    'completion_photo_path': completionPhotoPath,
-    'submitted_at': submittedAt?.toIso8601String(),
-    'reject_reason': rejectReason,
+    'due_date': dueDate.toIso8601String(),
+    'status': status.value,
+    if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+    'completed_at': completedAt?.toIso8601String(),
   };
 
-  factory Task.fromMap(Map<String, Object?> m) => Task(
-    id: m['id'] as String,
-    title: m['title'] as String,
+  factory Task.fromMap(
+    Map<String, Object?> m, [
+    Iterable<TaskSubmission> submissions = const [],
+  ]) => Task(
+    id: m['task_id'] as String,
     reportId: m['report_id'] as String,
-    assignee: m['assignee'] as String?,
-    dueDate: DateTime.parse(m['due_date'] as String),
+    createdBy: m['created_by'] as String,
+    assignedTo: m['assigned_to'] as String?,
+    description: m['description'] as String?,
     priority: TaskPriority.values.byName(m['priority'] as String),
-    status: TaskStatus.values.byName(m['status'] as String),
-    instructions: m['instructions'] as String?,
-    completionNote: m['completion_note'] as String?,
-    completionPhotoPath: m['completion_photo_path'] as String?,
-    submittedAt: m['submitted_at'] == null
-        ? null
-        : DateTime.parse(m['submitted_at'] as String),
-    rejectReason: m['reject_reason'] as String?,
+    dueDate: DateTime.parse(m['due_date'] as String),
+    status: TaskStatus.fromValue(m['status'] as String),
+    createdAt: dbDate(m['created_at']),
+    completedAt: dbDate(m['completed_at']),
     reportTitle: m['report_title'] as String?,
     location: m['location'] as String?,
+    assigneeName: m['assignee_name'] as String?,
+    submission: TaskSubmission.latest(submissions),
   );
 
   @override
   String toString() =>
-      'Task{id: $id, title: $title, assignee: $assignee, status: ${status.name}}';
+      'Task{id: $id, title: $title, assignee: $assignedTo, status: ${status.name}}';
 }

@@ -37,11 +37,11 @@ class TaskDetailScreen extends StatelessWidget {
             DetailRow('Completion submitted', dateTime(task.submittedAt!)),
           if (task.rejectReason != null)
             DetailRow('Sent back because', task.rejectReason!),
-          if (task.instructions != null) ...[
+          if (task.description != null) ...[
             const SizedBox(height: 12),
             const SectionTitle('Instructions'),
             const SizedBox(height: 12),
-            Text(task.instructions!, style: text.bodyMedium),
+            Text(task.description!, style: text.bodyMedium),
           ],
           const SizedBox(height: 12),
           const SectionTitle('Completion proof'),

@@ -20,7 +20,7 @@ class CategoryListScreen extends StatelessWidget {
         for (final c in categories)
           ListTile(
             title: Text(c.name),
-            subtitle: Text(c.description),
+            subtitle: c.description == null ? null : Text(c.description!),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => push(context, CategoryFormScreen(category: c)),
             onLongPress: () async {
@@ -29,7 +29,7 @@ class CategoryListScreen extends StatelessWidget {
                 c.name,
                 'Existing reports keep this category, but new reports can’t use it. This can’t be undone.',
               );
-              if (ok) await Repos.categories.delete(c.id!);
+              if (ok) await Repos.categories.delete(c.id);
             },
           ),
       ],

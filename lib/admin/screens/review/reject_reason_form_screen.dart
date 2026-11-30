@@ -22,7 +22,7 @@ class RejectReasonFormScreen extends StatefulWidget {
 
   RejectReasonFormScreen.report(Report r, {super.key})
     : title = 'Reject report',
-      summary = ('${r.id} · ${r.title}', '${r.location} · ${r.reportedBy}'),
+      summary = (r.title, '${r.location} · ${r.reporterName ?? r.reporterId}'),
       reasons = reportRejectReasons,
       detailsHint = 'Explain why this report is rejected',
       helper = 'The reporter will see this reason.',

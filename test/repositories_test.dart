@@ -8,6 +8,7 @@ import 'package:campus_care_app/admin/screens/dashboard/all_reports_screen.dart'
 import 'package:campus_care_app/shared/models/app_user.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
+import 'package:campus_care_app/stub/sample_data.dart';
 import 'package:campus_care_app/admin/services/sqlite_service.dart';
 
 /// Stand-in for a future SupabaseReportRepository.
@@ -15,13 +16,12 @@ class _FakeReports implements ReportRepository {
   @override
   Future<List<Report>> getAll({ReportStatus? status, int? limit}) async => [
     Report(
-      id: 'R-9000',
+      id: 'fake',
+      reporterId: 'test',
+      categoryId: 'fake',
+      venueId: 'fake',
       title: 'From the fake repo',
-      venue: 'Block Z',
-      category: 'Electrical',
-      reportedBy: 'Test',
-      submittedAt: DateTime(2026),
-      description: '',
+      createdAt: DateTime(2026),
     ),
   ];
 
@@ -40,7 +40,7 @@ void main() {
     void listener() => fired++;
     Repos.changes.addListener(listener);
     addTearDown(() => Repos.changes.removeListener(listener));
-    await Repos.reports.reject('R-0141', 'Duplicate report');
+    await Repos.reports.reject(seedReports[1].id, 'Duplicate report');
     expect(fired, 1);
     await Repos.users.insertAll([]);
     expect(fired, 2);
@@ -49,16 +49,16 @@ void main() {
   test('sqflite_skips_existing', () async {
     final res = await Repos.users.insertAll([
       const AppUser(
+        userId: '9900001',
         name: 'New One',
         email: '9900001@tarc.edu.my',
         role: UserRole.student,
-        campusId: '9900001',
       ),
       const AppUser(
+        userId: '1000012',
         name: 'Dup',
         email: 'admin@tarc.edu.my',
         role: UserRole.admin,
-        campusId: '1000012',
       ),
     ]);
     expect(res.created, 1);
@@ -77,13 +77,13 @@ void main() {
   test('feedback round-trips through the report repository', () async {
     await Repos.reports.giveFeedback(
       ReportFeedback(
-        reportId: 'R-0135',
+        reportId: seedReports[6].id,
         userEmail: 'x@tarc.edu.my',
         rating: 4,
         submittedAt: DateTime(2026),
       ),
     );
-    expect((await Repos.reports.feedbackFor('R-0135'))!.rating, 4);
+    expect((await Repos.reports.feedbackFor(seedReports[6].id))!.rating, 4);
   });
 
   testWidgets('screens use whatever repository is registered', (tester) async {

@@ -49,8 +49,7 @@ abstract interface class ReportRepository {
   Future<List<Report>> getAll({ReportStatus? status, int? limit});
   Future<Report> getById(String id);
   Future<int> count({ReportStatus? status});
-  Future<int> countByReporter(String reporterName);
-  Future<String> nextId();
+  Future<int> countByReporter(String reporterId);
 
   /// Student/Staff: create & submit report → pending, admin notified.
   Future<void> submit(Report report);
@@ -69,13 +68,12 @@ abstract interface class ReportRepository {
 abstract interface class TaskRepository {
   Future<List<Task>> getAll({TaskStatus? status, int? limit});
   Future<int> count({TaskStatus? status});
-  Future<String> nextId();
 
   /// Admin: approve report + create task → task open, report in progress.
   Future<void> createFromReport(Task task);
 
   /// Maintenance: self-assign an open task → in progress.
-  Future<void> selfAssign(String taskId, String staffName);
+  Future<void> selfAssign(String taskId, String staffId);
 
   /// Maintenance: submit (or resubmit after rework) → pending review.
   Future<void> submitCompletion(
@@ -108,7 +106,7 @@ abstract interface class CategoryRepository {
   Future<List<ReportCategory>> getAll();
   Future<void> insert(ReportCategory category);
   Future<void> update(ReportCategory category);
-  Future<void> delete(int id);
+  Future<void> delete(String id);
 }
 
 // ---- Venues ----
@@ -117,7 +115,7 @@ abstract interface class VenueRepository {
   Future<List<Venue>> getAll();
   Future<void> insert(Venue venue);
   Future<void> update(Venue venue);
-  Future<void> delete(int id);
+  Future<void> delete(String id);
 }
 
 // ---- Notifications ----
@@ -125,5 +123,5 @@ abstract interface class VenueRepository {
 /// Read side only: notifications are created by the report/task workflow.
 abstract interface class NotificationRepository {
   Future<List<AppNotification>> getFor(AppUser user);
-  Future<void> markRead(int id);
+  Future<void> markRead(String id);
 }

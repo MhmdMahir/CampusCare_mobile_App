@@ -1,3 +1,5 @@
+import 'model_utils.dart';
+
 enum UserRole {
   student('Student'),
   staff('Staff'),
@@ -8,52 +10,50 @@ enum UserRole {
   final String label;
 }
 
-/// Named AppUser to avoid clashing with auth packages' `User` later.
 class AppUser {
   const AppUser({
-    this.id,
+    required this.userId,
+    this.authId,
     required this.name,
     required this.email,
     required this.role,
-    this.campusId,
-    this.faculty,
-    this.department,
-    this.joinedAt,
+    this.fcmToken,
+    this.isActive = true,
+    this.createdAt,
   });
 
-  final int? id; // null until saved
+  final String userId;
+  final String? authId;
   final String name;
   final String email;
   final UserRole role;
-  final String? campusId; // student ID or staff ID
-  final String? faculty; // students
-  final String? department; // staff, maintenance, admin
-  final DateTime? joinedAt;
+  final String? fcmToken;
+  final bool isActive;
+  final DateTime? createdAt;
 
   Map<String, Object?> toMap() => {
-    'id': id,
+    'user_id': userId,
+    'auth_id': authId,
     'name': name,
     'email': email,
     'role': role.name,
-    'campus_id': campusId,
-    'faculty': faculty,
-    'department': department,
-    'joined_at': joinedAt?.toIso8601String(),
+    'fcm_token': fcmToken,
+    'is_active': isActive ? 1 : 0,
+    if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
   };
 
   factory AppUser.fromMap(Map<String, Object?> m) => AppUser(
-    id: m['id'] as int?,
+    userId: m['user_id'] as String,
+    authId: m['auth_id'] as String?,
     name: m['name'] as String,
     email: m['email'] as String,
     role: UserRole.values.byName(m['role'] as String),
-    campusId: m['campus_id'] as String?,
-    faculty: m['faculty'] as String?,
-    department: m['department'] as String?,
-    joinedAt: m['joined_at'] == null
-        ? null
-        : DateTime.parse(m['joined_at'] as String),
+    fcmToken: m['fcm_token'] as String?,
+    isActive: dbBool(m['is_active']),
+    createdAt: dbDate(m['created_at']),
   );
 
   @override
-  String toString() => 'AppUser{id: $id, name: $name, role: ${role.name}}';
+  String toString() =>
+      'AppUser{userId: $userId, name: $name, role: ${role.name}}';
 }

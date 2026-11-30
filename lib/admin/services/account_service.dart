@@ -56,10 +56,10 @@ List<CsvRow> parseAccountsCsv(String text) {
         error: error,
         user: error == null
             ? AppUser(
+                userId: id,
                 name: name,
                 email: '$id@tarc.edu.my',
                 role: role!,
-                campusId: id,
               )
             : null,
       ),

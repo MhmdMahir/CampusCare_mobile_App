@@ -19,7 +19,7 @@ class UserDetailScreen extends StatelessWidget {
           DetailRow('Name', user.name),
           DetailRow('Email', user.email),
           DetailRow('Role', user.role.label),
-          if (user.campusId != null) DetailRow('ID', user.campusId!),
+          DetailRow('ID', user.userId),
         ],
       ),
     );

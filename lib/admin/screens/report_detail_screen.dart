@@ -31,16 +31,16 @@ class ReportDetailScreen extends StatelessWidget {
           const SizedBox(height: 12),
           DetailRow('Status', report.status.label),
           DetailRow('Report ID', report.id),
-          DetailRow('Category', report.category),
+          DetailRow('Category', report.categoryName ?? '-'),
           DetailRow('Venue', report.location),
-          DetailRow('Reported by', report.reportedBy),
-          DetailRow('Submitted', dateTime(report.submittedAt)),
-          if (report.rejectReason != null)
-            DetailRow('Reject reason', report.rejectReason!),
+          DetailRow('Reported by', report.reporterName ?? report.reporterId),
+          DetailRow('Submitted', dateTime(report.createdAt)),
+          if (report.rejectionReason != null)
+            DetailRow('Reject reason', report.rejectionReason!),
           const SizedBox(height: 12),
           const SectionTitle('Description'),
           const SizedBox(height: 12),
-          Text(report.description, style: text.bodyMedium),
+          Text(report.description ?? '', style: text.bodyMedium),
         ],
       ),
     );

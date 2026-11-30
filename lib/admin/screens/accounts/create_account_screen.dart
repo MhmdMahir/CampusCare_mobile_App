@@ -66,9 +66,9 @@ class CreateAccountScreen extends StatelessWidget {
                 mimeType: 'text/csv',
               );
               if (saved == null || !context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Template saved')),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Template saved')));
             },
             child: const Text('Download template'),
           ),

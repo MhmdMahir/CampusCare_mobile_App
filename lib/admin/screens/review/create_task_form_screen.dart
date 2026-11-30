@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../../repositories/repositories.dart';
 
 import '../../../shared/models/app_user.dart';
+import '../../../shared/models/model_utils.dart';
 import '../../../shared/models/report.dart';
 import '../../../shared/models/task.dart';
+import '../../../shared/services/supabase_auth_service.dart';
+import '../../../stub/sample_data.dart';
 import '../../widgets/widgets.dart';
 
 /// Approve a report by creating a maintenance task for it.
@@ -50,15 +53,18 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
       return setState(() => _showErrors = true);
     }
     final instructions = _instructions.text.trim();
+    final me = await Repos.users.getByEmail(
+      SupabaseAuthService.instance.currentUser?.email ?? adminEmail,
+    );
     await Repos.tasks.createFromReport(
       Task(
-        id: await Repos.tasks.nextId(),
-        title: widget.report.title,
+        id: newId(),
         reportId: widget.report.id,
-        assignee: _assignee,
+        createdBy: me!.userId,
+        assignedTo: _assignee,
         dueDate: _dueDate!,
         priority: _priority,
-        instructions: instructions.isEmpty ? null : instructions,
+        description: instructions.isEmpty ? null : instructions,
       ),
     );
     if (mounted) Navigator.popUntil(context, (r) => r.isFirst);
@@ -76,7 +82,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
-          SummaryCard('${r.id} · ${r.title}', r.subtitle),
+          SummaryCard(r.title, r.subtitle),
           const SizedBox(height: 18),
           DbBuilder(
             load: () => Repos.users.getAll(role: UserRole.maintenance),
@@ -89,7 +95,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
               onSelected: (s) => setState(() => _assignee = s),
               dropdownMenuEntries: [
                 for (final s in staff)
-                  DropdownMenuEntry(value: s.name, label: s.name),
+                  DropdownMenuEntry(value: s.userId, label: s.name),
               ],
             ),
           ),

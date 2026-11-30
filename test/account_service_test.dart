@@ -15,7 +15,7 @@ void main() {
     expect(rows.every((r) => r.isValid), isTrue);
     expect(rows[0].user!.email, '2304512@tarc.edu.my');
     expect(rows[0].user!.role, UserRole.student);
-    expect(rows[0].user!.campusId, '2304512');
+    expect(rows[0].user!.userId, '2304512');
     expect(rows[0].line, 2);
     expect(rows[1].user!.role, UserRole.staff);
   });

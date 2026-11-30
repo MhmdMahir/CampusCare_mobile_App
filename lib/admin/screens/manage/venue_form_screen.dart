@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../repositories/repositories.dart';
 
+import '../../../shared/models/model_utils.dart';
 import '../../../shared/models/venue.dart';
 import '../../widgets/widgets.dart';
 
@@ -16,32 +17,36 @@ class VenueFormScreen extends StatefulWidget {
 }
 
 class _VenueFormScreenState extends State<VenueFormScreen> {
-  late final _name = TextEditingController(text: widget.venue?.name);
-  late final _description = TextEditingController(
-    text: widget.venue?.description,
-  );
+  late final _building = TextEditingController(text: widget.venue?.building);
+  late final _floor = TextEditingController(text: widget.venue?.floor);
+  late final _roomCode = TextEditingController(text: widget.venue?.roomCode);
   late var _lat = widget.venue?.latitude ?? campusCentre.latitude;
   late var _lng = widget.venue?.longitude ?? campusCentre.longitude;
   bool _showErrors = false;
 
   @override
   void dispose() {
-    _name.dispose();
-    _description.dispose();
+    _building.dispose();
+    _floor.dispose();
+    _roomCode.dispose();
     super.dispose();
   }
 
+  String? _blankToNull(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
+
   Future<void> _save() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) return setState(() => _showErrors = true);
+    final building = _building.text.trim();
+    if (building.isEmpty) return setState(() => _showErrors = true);
     final save = widget.venue == null
         ? Repos.venues.insert
         : Repos.venues.update;
     await save(
       Venue(
-        id: widget.venue?.id,
-        name: name,
-        description: _description.text.trim(),
+        id: widget.venue?.id ?? newId(),
+        building: building,
+        floor: _blankToNull(_floor),
+        roomCode: _blankToNull(_roomCode),
         latitude: _lat,
         longitude: _lng,
       ),
@@ -53,8 +58,8 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final preview = Venue(
-      name: '',
-      description: '',
+      id: '',
+      building: '',
       latitude: _lat,
       longitude: _lng,
     );
@@ -70,22 +75,31 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           TextField(
-            controller: _name,
+            controller: _building,
             decoration: InputDecoration(
-              labelText: 'Venue name',
+              labelText: 'Building',
               hintText: 'e.g. Block D',
-              errorText: _showErrors && _name.text.trim().isEmpty
-                  ? 'Enter a name'
+              errorText: _showErrors && _building.text.trim().isEmpty
+                  ? 'Enter a building'
                   : null,
               border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 18),
           TextField(
-            controller: _description,
+            controller: _floor,
             decoration: const InputDecoration(
-              labelText: 'Description',
-              hintText: 'Floors, rooms, landmarks',
+              labelText: 'Floor',
+              hintText: 'e.g. 2',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _roomCode,
+            decoration: const InputDecoration(
+              labelText: 'Room code',
+              hintText: 'e.g. D201',
               border: OutlineInputBorder(),
             ),
           ),
