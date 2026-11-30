@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/repositories/repositories.dart';
+import '../../repositories/repositories.dart';
 
 import '../../../shared/models/task.dart';
 import '../task_detail_screen.dart';
-import '../../../shared/widgets/widgets.dart';
+import '../../widgets/widgets.dart';
 
 class AllTasksScreen extends StatelessWidget {
   const AllTasksScreen({super.key});

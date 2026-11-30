@@ -53,9 +53,9 @@
 ### Task 2: `ImportResult` through the repositories
 
 **Files:**
-- Modify: `lib/shared/repositories/repositories.dart:99-102`
-- Modify: `lib/shared/repositories/supabase_repositories.dart:312-330`
-- Modify: `lib/shared/repositories/sqlite_repositories.dart:107-108`
+- Modify: `../../../lib/admin/repositories`
+- Modify: `../../../lib/admin/repositories`
+- Modify: `../../../lib/admin/repositories`
 - Test: `test/repositories_test.dart`
 
 **Interfaces:**

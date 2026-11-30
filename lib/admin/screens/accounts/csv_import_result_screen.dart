@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/models/app_user.dart';
-import '../../../shared/repositories/repositories.dart';
-import '../../../shared/widgets/widgets.dart';
+import '../../repositories/repositories.dart';
+import '../../widgets/widgets.dart';
 
 enum _Phase { loading, success, failed }
 

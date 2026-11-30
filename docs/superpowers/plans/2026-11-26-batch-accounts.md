@@ -91,7 +91,7 @@ git commit -m "Add import_accounts RPC for batch login creation"
 ### Task 2: Call the RPC from `SupabaseUserRepository.insertAll`
 
 **Files:**
-- Modify: `lib/shared/repositories/supabase_repositories.dart:312-325`
+- Modify: `../../../lib/admin/repositories`
 
 **Interfaces:**
 - Consumes: `import_accounts(rows jsonb) returns integer` from Task 1.

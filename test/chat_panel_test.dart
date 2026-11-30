@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:campus_care_app/shared/widgets/chat_panel.dart';
+import 'package:campus_care_app/admin/widgets/chat_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

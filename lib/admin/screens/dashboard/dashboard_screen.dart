@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/repositories/repositories.dart';
+import '../../repositories/repositories.dart';
 
 import '../../../shared/models/report.dart';
 import '../../../shared/models/task.dart';
@@ -8,8 +8,8 @@ import 'all_reports_screen.dart';
 import 'all_tasks_screen.dart';
 import '../report_detail_screen.dart';
 import '../task_detail_screen.dart';
-import '../../../shared/widgets/chat_panel.dart';
-import '../../../shared/widgets/widgets.dart';
+import '../../widgets/chat_panel.dart';
+import '../../widgets/widgets.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});

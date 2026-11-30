@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/repositories/repositories.dart';
+import '../../repositories/repositories.dart';
 
 import '../../../shared/models/category.dart';
-import '../../../shared/widgets/widgets.dart';
+import '../../widgets/widgets.dart';
 
 /// Add a category, or edit [category] when given.
 class CategoryFormScreen extends StatefulWidget {

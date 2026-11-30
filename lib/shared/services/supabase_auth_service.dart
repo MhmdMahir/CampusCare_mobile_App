@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../repositories/repositories.dart';
+import '../../admin/repositories/repositories.dart';
 
 /// Email + password sign-in through Supabase Auth.
 class SupabaseAuthService {

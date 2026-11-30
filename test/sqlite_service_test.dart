@@ -7,7 +7,7 @@ import 'package:campus_care_app/shared/models/category.dart';
 import 'package:campus_care_app/shared/models/report.dart';
 import 'package:campus_care_app/shared/models/report_feedback.dart';
 import 'package:campus_care_app/shared/models/task.dart';
-import 'package:campus_care_app/shared/services/sqlite_service.dart';
+import 'package:campus_care_app/admin/services/sqlite_service.dart';
 
 void main() {
   sqfliteFfiInit();

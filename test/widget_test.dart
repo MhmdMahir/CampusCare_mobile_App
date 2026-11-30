@@ -8,12 +8,12 @@ import 'package:campus_care_app/admin/screens/dashboard/all_reports_screen.dart'
 import 'package:campus_care_app/admin/screens/accounts/csv_preview_screen.dart';
 import 'package:campus_care_app/admin/screens/accounts/csv_import_result_screen.dart';
 import 'package:campus_care_app/admin/screens/manage/venue_form_screen.dart';
-import 'package:campus_care_app/shared/services/sqlite_service.dart';
+import 'package:campus_care_app/admin/services/sqlite_service.dart';
 import 'package:campus_care_app/admin/services/account_service.dart';
 import 'package:campus_care_app/shared/models/app_user.dart';
-import 'package:campus_care_app/shared/repositories/repositories.dart';
-import 'package:campus_care_app/shared/repositories/sqlite_repositories.dart';
-import 'package:campus_care_app/shared/widgets/widgets.dart';
+import 'package:campus_care_app/admin/repositories/repositories.dart';
+import 'package:campus_care_app/admin/repositories/sqlite_repositories.dart';
+import 'package:campus_care_app/admin/widgets/widgets.dart';
 
 Widget _app(Widget home) => MaterialApp(home: home);
 

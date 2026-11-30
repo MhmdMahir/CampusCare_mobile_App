@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/account_service.dart';
 import 'csv_import_result_screen.dart';
-import '../../../shared/widgets/widgets.dart';
+import '../../widgets/widgets.dart';
 
 class CsvPreviewScreen extends StatelessWidget {
   const CsvPreviewScreen({super.key, required this.rows});
