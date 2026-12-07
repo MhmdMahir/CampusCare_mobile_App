@@ -9,6 +9,10 @@ String? _blankToNull(String? s) {
 }
 
 abstract final class ManageService {
+  static Future<List<ReportCategory>> categories() => Repos.categories.getAll();
+
+  static Future<List<Venue>> venues() => Repos.venues.getAll();
+
   static Future<void> saveCategory({
     ReportCategory? existing,
     required String name,

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../repositories/repositories.dart';
-
 import '../../services/manage_service.dart';
 import 'venue_form_screen.dart';
 import '../../widgets/widgets.dart';
@@ -14,7 +12,7 @@ class VenueListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DbBuilder(
     pullToRefresh: true,
-    load: () => Repos.venues.getAll(),
+    load: ManageService.venues,
     builder: (context, venues) => ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 88), // clear the FAB

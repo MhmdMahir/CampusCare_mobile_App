@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/repositories.dart';
-
 import '../../services/manage_service.dart';
 import 'category_form_screen.dart';
 import '../../widgets/widgets.dart';
@@ -13,7 +11,7 @@ class CategoryListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DbBuilder(
     pullToRefresh: true,
-    load: () => Repos.categories.getAll(),
+    load: ManageService.categories,
     builder: (context, categories) => ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 88), // clear the FAB
