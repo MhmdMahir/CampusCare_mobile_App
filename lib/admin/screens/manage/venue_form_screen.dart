@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../repositories/repositories.dart';
-
-import '../../../shared/models/model_utils.dart';
 import '../../../shared/models/venue.dart';
+import '../../services/manage_service.dart';
 import '../../widgets/widgets.dart';
 
 /// Add a venue, or edit [venue] when given.
@@ -32,24 +30,16 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
     super.dispose();
   }
 
-  String? _blankToNull(TextEditingController c) =>
-      c.text.trim().isEmpty ? null : c.text.trim();
-
   Future<void> _save() async {
     final building = _building.text.trim();
     if (building.isEmpty) return setState(() => _showErrors = true);
-    final save = widget.venue == null
-        ? Repos.venues.insert
-        : Repos.venues.update;
-    await save(
-      Venue(
-        id: widget.venue?.id ?? newId(),
-        building: building,
-        floor: _blankToNull(_floor),
-        roomCode: _blankToNull(_roomCode),
-        latitude: _lat,
-        longitude: _lng,
-      ),
+    await ManageService.saveVenue(
+      existing: widget.venue,
+      building: building,
+      floor: _floor.text,
+      roomCode: _roomCode.text,
+      latitude: _lat,
+      longitude: _lng,
     );
     if (mounted) Navigator.pop(context);
   }

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/repositories.dart';
-
 import '../../../shared/models/category.dart';
-import '../../../shared/models/model_utils.dart';
+import '../../services/manage_service.dart';
 import '../../widgets/widgets.dart';
 
 /// Add a category, or edit [category] when given.
@@ -32,16 +30,10 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) return setState(() => _showErrors = true);
-    final save = widget.category == null
-        ? Repos.categories.insert
-        : Repos.categories.update;
-    final description = _description.text.trim();
-    await save(
-      ReportCategory(
-        id: widget.category?.id ?? newId(),
-        name: name,
-        description: description.isEmpty ? null : description,
-      ),
+    await ManageService.saveCategory(
+      existing: widget.category,
+      name: name,
+      description: _description.text,
     );
     if (mounted) Navigator.pop(context);
   }
@@ -55,7 +47,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
     );
     if (!ok || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    await Repos.categories.delete(category.id);
+    await ManageService.deleteCategory(category.id);
     if (!mounted) return;
     Navigator.pop(context);
     messenger.showSnackBar(const SnackBar(content: Text('Category deleted')));

@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../repositories/repositories.dart';
 
+import '../../services/manage_service.dart';
 import 'venue_form_screen.dart';
 import '../../widgets/widgets.dart';
 
@@ -41,7 +42,7 @@ class VenueListScreen extends StatelessWidget {
                 v.label,
                 'Existing reports keep this venue, but new reports can’t select it. This can’t be undone.',
               );
-              if (ok) await Repos.venues.delete(v.id);
+              if (ok) await ManageService.deleteVenue(v.id);
             },
           ),
       ],

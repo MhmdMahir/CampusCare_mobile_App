@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../repositories/repositories.dart';
 
+import '../../services/manage_service.dart';
 import 'category_form_screen.dart';
 import '../../widgets/widgets.dart';
 
@@ -29,7 +30,7 @@ class CategoryListScreen extends StatelessWidget {
                 c.name,
                 'Existing reports keep this category, but new reports can’t use it. This can’t be undone.',
               );
-              if (ok) await Repos.categories.delete(c.id);
+              if (ok) await ManageService.deleteCategory(c.id);
             },
           ),
       ],
