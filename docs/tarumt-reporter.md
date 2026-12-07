@@ -28,8 +28,8 @@ flutter pub get
 
 The default build opens in demo mode. Choose **Continue as demo student** or **Continue as demo staff**. Each role has its own reports and feedback saved on the device. Demo reports include pending, in-progress, rejected and resolved examples. New demo submissions stay pending.
 
-1. On **Home**, choose **Create a report** or use the **New report** navigation action. Open **Campus Issue Map** from the toolbar to search for a campus venue, pan or zoom, use **Fit entire campus**, or tap a location and choose **Report here**.
-2. Enter a category and short title. Select a campus venue or use the map picker, then add a floor or room if you know it. Enter a description and optionally select up to three JPG or PNG photos of up to 1 MiB each.
+1. On **Home**, choose **Create a report** or use the **New report** navigation action. Open **Campus Issue Map** from the toolbar to search for a campus venue, pan or zoom, use **Fit entire campus**, or open the report form from the map. In demo mode, **Report here** also preselects the map pin.
+2. Enter a category and short title. In shared mode, select an assigned campus, block, floor and room or area. Demo mode uses the bundled campus venues and map picker. Enter a description and optionally select up to three JPG or PNG photos of up to 1 MiB each.
 3. **Review report** lets you check and edit the details. **Submit report** creates a pending report and opens the confirmation screen with its reference. Choose **View report** to track it or **Back to home**.
 4. **My reports** supports text search and status filters. Map pins show a venue summary, a searchable list of reports at that location, and report details. **Show on campus map** in a report’s progress screen returns to the report’s location.
 5. Pending and in-progress reports have a progress timeline. Rejected reports show the administrator’s reason. Resolved reports show the outcome and offer one optional star rating and comment.
@@ -39,17 +39,17 @@ The [Material 3 Reporter Figma canvas](https://www.figma.com/design/TRfyhBgQhBf2
 
 ## Campus map
 
-The map uses real latitude and longitude with `flutter_map`. The bundled vector snapshot includes mapped roads, walking paths, building footprints, sports facilities and 81 named locations. This keeps the map available offline without an API key. The camera centre stays inside the campus polygon, and the map masks surrounding areas outside it. Report pin placement uses the same boundary, with an additional database check in shared mode.
+The map uses real latitude and longitude with `flutter_map`. The bundled vector snapshot includes mapped roads, walking paths, building footprints, sports facilities and 81 named locations. This keeps the map available offline without an API key. The camera centre stays inside the campus polygon, and the map masks surrounding areas outside it. The map shows reports whose saved coordinates fall inside that boundary. Shared reports at other campuses remain available in **My reports**.
 
 The boundary follows [OpenStreetMap way 421754739](https://www.openstreetmap.org/way/421754739), the mapped TAR UMT Kuala Lumpur campus. Detail and boundaries follow the available OpenStreetMap coverage at the time of the snapshot. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
-To refresh the snapshot, fetch [the campus bounding box](https://www.openstreetmap.org/api/0.6/map?bbox=101.7245,3.2129,101.7362,3.2189) as `campus.osm`, then run `python3 tool/import_tarumt_map.py campus.osm assets/tarumt/campus.geojson`. If the boundary changes, update the polygon constraint in the deployed database as well.
+To refresh the snapshot, fetch [the campus bounding box](https://www.openstreetmap.org/api/0.6/map?bbox=101.7245,3.2129,101.7362,3.2189) as `campus.osm`, then run `python3 tool/import_tarumt_map.py campus.osm assets/tarumt/campus.geojson`. If the boundary changes, update the historical map-report constraint in the database as well.
 
 ## Shared reporting setup
 
 Use this mode when the campus wants issued student and staff accounts and a shared report queue.
 
-1. Create a Supabase project and apply [the schema](../backend/schema.sql) once in its SQL Editor. For photo attachments, also apply [the photo migration](../backend/migrations/001_report_photos.sql). Existing deployments can apply just the photo migration. Text-only reports still work with the original schema.
+1. For a new Supabase project, apply [the base schema](../backend/schema.sql), [photo migration 001](../backend/migrations/001_report_photos.sql), then [assigned location migration 002](../backend/migrations/002_reporter_assigned_locations.sql) in the SQL Editor. For an existing project, apply the missing migrations in order before distributing this app build.
 2. Create or invite users through **Authentication → Users**. Add a row in `public.reporter_profiles` for each issued user. The role comes from that table.
 
    ```sql
@@ -58,7 +58,8 @@ Use this mode when the campus wants issued student and staff accounts and a shar
    -- Use 'staff' for a staff reporter.
    ```
 
-3. Run the app with the project URL and **publishable** API key. In Android Studio, set the same two flags under **Run → Edit Configurations → Additional run args**.
+3. Assign one or more campus locations to each reporter using the setup below.
+4. Run the app with the project URL and **publishable** API key. In Android Studio, set the same two flags under **Run → Edit Configurations → Additional run args**.
 
    ```sh
    flutter run \
@@ -66,9 +67,43 @@ Use this mode when the campus wants issued student and staff accounts and a shar
      --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
    ```
 
-4. Sign in with an issued account. Sign-in lasts for the active app session. If the token expires, sign out and sign in again.
+5. Sign in with an issued account. Sign-in lasts for the active app session. If the token expires, sign out and sign in again.
 
 Reports and updates are scoped to the signed-in reporter by database row-level security. Submission creates the pending record and its first history entry in one transaction. A repeated submission with the same ID keeps the existing report. The database restricts feedback to the owning reporter after resolution.
+
+### Assign campus locations
+
+The reporter module reads assignments from Supabase. An admin provisions campuses, locations and per-reporter assignments through the SQL Editor or a trusted server. Add multiple rows to assign multiple reporting locations. Remove the assignment row to revoke access to that location for future reports. Existing reports retain the location label and coordinates recorded at submission.
+
+```mermaid
+erDiagram
+    AUTH_USERS ||--o| REPORTER_PROFILES : has
+    REPORTER_PROFILES ||--o{ REPORTER_LOCATION_ASSIGNMENTS : receives
+    REPORTER_CAMPUSES ||--o{ REPORTER_LOCATIONS : contains
+    REPORTER_LOCATIONS ||--o{ REPORTER_LOCATION_ASSIGNMENTS : permits
+    REPORTER_LOCATIONS o|--o{ CAMPUS_REPORTS : locates
+    REPORTER_PROFILES ||--o{ CAMPUS_REPORTS : submits
+    CAMPUS_REPORTS ||--o{ REPORT_UPDATES : tracks
+    CAMPUS_REPORTS ||--o{ REPORT_PHOTOS : attaches
+    CAMPUS_REPORTS ||--o| REPORT_FEEDBACK : receives
+```
+
+```sql
+with campus as (
+  insert into public.reporter_campuses (name)
+  values ('TARUMT Main Campus')
+  returning id
+), location as (
+  insert into public.reporter_locations (campus_id, block, floor, room, latitude, longitude)
+  select id, 'Block D', 'Level 2', 'D201', 3.217, 101.731
+  from campus
+  returning id
+)
+insert into public.reporter_location_assignments (reporter_id, location_id)
+select 'REPORTER_UUID'::uuid, id from location;
+```
+
+Use the venue's actual coordinates when provisioning a location. For existing catalog entries, insert the reporter and location IDs directly into `reporter_location_assignments`. Shared submissions use the assigned location ID, and the database supplies the label and coordinates.
 
 ### Password recovery and photos
 

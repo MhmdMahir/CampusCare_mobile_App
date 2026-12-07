@@ -1,10 +1,12 @@
 import 'dart:io';
 
-import 'package:campus_care_app/campus_reports.dart';
+import 'package:campus_care_app/reporter/models/assigned_location.dart';
+import 'package:campus_care_app/reporter/models/campus_reports.dart';
 import 'package:campus_care_app/main.dart';
-import 'package:campus_care_app/reporter_design.dart';
-import 'package:campus_care_app/reporter_repository.dart';
-import 'package:campus_care_app/tarumt_campus.dart';
+import 'package:campus_care_app/reporter/widgets/reporter_design.dart';
+import 'package:campus_care_app/reporter/services/reporter_repository.dart';
+import 'package:campus_care_app/reporter/views/report_form.dart';
+import 'package:campus_care_app/reporter/models/tarumt_campus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -183,6 +185,69 @@ void main() {
     expect(find.text('Give feedback'), findsNothing);
   });
 
+  testWidgets('Shared report wizard refreshes a revoked assignment', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = _AssignedLocationRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: reporterTheme(),
+        home: ReportForm(campus: campus, repository: repository),
+      ),
+    );
+    Future<void> tapText(String text, {bool last = false}) async {
+      final matches = find.text(text);
+      final button = last ? matches.last : matches;
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await tapText('Electrical');
+    await tester.enterText(find.byType(TextFormField), 'Broken light');
+    await tapText('Continue to location');
+    final continueButton = find.widgetWithText(
+      FilledButton,
+      'Continue to details',
+    );
+    expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
+    expect(find.byTooltip('Choose on map'), findsNothing);
+    Future<void> chooseCampus(String name) async {
+      final dropdown = find.byType(DropdownButton<String>).first;
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tapText(name, last: true);
+    }
+
+    await chooseCampus('Main Campus');
+    expect(find.text('D201 · Main Campus'), findsOneWidget);
+    // Change campuses through the selected campus control to reset its dependent fields.
+    await chooseCampus('Branch Campus');
+    expect(find.text('D201 · Main Campus'), findsNothing);
+    expect(find.text('A001 · Branch Campus'), findsOneWidget);
+    await tapText('Continue to details');
+    await tester.enterText(
+      find.byType(TextFormField),
+      'The entrance light is out.',
+    );
+    await tapText('Review report');
+    await tapText('Submit report');
+    expect(find.text('Select location'), findsOneWidget);
+    expect(find.textContaining('no longer assigned'), findsOneWidget);
+    expect(find.text('D201 · Main Campus'), findsOneWidget);
+    await tapText('Continue to details');
+    expect(find.text('The entrance light is out.'), findsOneWidget);
+    await tapText('Review report');
+    await tapText('Submit report');
+    expect(find.text('Report submitted'), findsOneWidget);
+    final saved = (await repository.reports()).single.draft;
+    expect(saved.locationId, 'main-room');
+    expect(saved.point, const LatLng(3.217, 101.731));
+  });
+
   testWidgets(
     'Resolved feedback and rejected reasons are reachable from reports',
     (tester) async {
@@ -255,6 +320,9 @@ class _MemoryRepository implements ReporterRepository {
   bool get isDemo => true;
 
   @override
+  Future<List<AssignedLocation>> assignedLocations() async => const [];
+
+  @override
   Future<Reporter> signIn({
     String email = '',
     String password = '',
@@ -293,4 +361,45 @@ class _MemoryRepository implements ReporterRepository {
 
   @override
   void signOut() {}
+}
+
+class _AssignedLocationRepository extends _MemoryRepository {
+  static const _main = AssignedLocation(
+    id: 'main-room',
+    campusId: 'main',
+    campus: 'Main Campus',
+    block: 'Block D',
+    floor: 'Level 2',
+    room: 'D201',
+    point: LatLng(3.217, 101.731),
+  );
+  static const _branch = AssignedLocation(
+    id: 'branch-room',
+    campusId: 'branch',
+    campus: 'Branch Campus',
+    block: 'Block A',
+    floor: 'Ground',
+    room: 'A001',
+    point: LatLng(5.4, 100.3),
+  );
+  bool _branchRevoked = false;
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<List<AssignedLocation>> assignedLocations() async => [
+    _main,
+    if (!_branchRevoked) _branch,
+  ];
+
+  @override
+  Future<void> submit(ReportDraft draft) async {
+    if (draft.locationId == _branch.id) {
+      _branchRevoked = true;
+      throw const LocationAssignmentException();
+    }
+    expect(draft.locationId, _main.id);
+    await super.submit(draft);
+  }
 }

@@ -35,6 +35,7 @@ class ReportDraft {
     required this.title,
     required this.details,
     this.photos = const [],
+    this.locationId,
   });
 
   final String id;
@@ -44,6 +45,7 @@ class ReportDraft {
   final String title;
   final String details;
   final List<String> photos;
+  final String? locationId;
 
   factory ReportDraft.fromJson(Map<String, dynamic> json) => ReportDraft(
     id: json['id'] as String,
@@ -54,12 +56,14 @@ class ReportDraft {
       (json['longitude'] as num).toDouble(),
     ),
     title: json['title'] as String,
+    locationId: json['location_id'] as String?,
     details: json['details'] as String,
     photos: (json['photos'] as List?)?.cast<String>() ?? const [],
   );
 
   Map<String, Object> toJson() => {
     'id': id,
+    'location_id': ?locationId,
     'category': category,
     'venue': venue,
     'latitude': point.latitude,

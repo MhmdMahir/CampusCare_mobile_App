@@ -4,12 +4,20 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import 'campus_reports.dart';
-import 'tarumt_campus.dart';
+import '../models/assigned_location.dart';
+import '../models/campus_reports.dart';
+import '../models/tarumt_campus.dart';
 
 class ReporterException implements Exception {
   const ReporterException(this.message);
   final String message;
+}
+
+class LocationAssignmentException extends ReporterException {
+  const LocationAssignmentException()
+    : super(
+        'This location is no longer assigned to you. Choose from the updated list.',
+      );
 }
 
 abstract interface class ReporterRepository {
@@ -20,6 +28,7 @@ abstract interface class ReporterRepository {
     ReporterRole demoRole = ReporterRole.student,
   });
   Future<List<CampusReport>> reports();
+  Future<List<AssignedLocation>> assignedLocations();
   Future<void> submit(ReportDraft draft);
   Future<List<String>> photosFor(CampusReport report);
   Future<void> giveFeedback(String reportId, ResolutionFeedback feedback);
@@ -36,6 +45,9 @@ class DemoReporterRepository implements ReporterRepository {
 
   @override
   bool get isDemo => true;
+
+  @override
+  Future<List<AssignedLocation>> assignedLocations() async => const [];
 
   @override
   Future<Reporter> signIn({
@@ -264,13 +276,27 @@ class SharedReporterRepository implements ReporterRepository {
   }
 
   @override
+  Future<List<AssignedLocation>> assignedLocations() async {
+    final rows =
+        await _request(
+              '/rest/v1/rpc/my_reporter_locations',
+              fallback: 'Could not load assigned locations. Try again.',
+            )
+            as List;
+    return rows
+        .cast<Map<String, dynamic>>()
+        .map(AssignedLocation.fromJson)
+        .toList();
+  }
+
+  @override
   Future<List<CampusReport>> reports() async {
     final rows =
         await _request(
               '/rest/v1/campus_reports',
               query: {
                 'select':
-                    'id,category,venue,latitude,longitude,title,details,report_updates(status,created_at,note),report_feedback(rating,comment)',
+                    'id,location_id,category,venue,latitude,longitude,title,details,report_updates(status,created_at,note),report_feedback(rating,comment)',
                 'order': 'created_at.desc,id.desc',
               },
             )
@@ -287,7 +313,16 @@ class SharedReporterRepository implements ReporterRepository {
       draft.photos.isEmpty
           ? '/rest/v1/rpc/submit_campus_report'
           : '/rest/v1/rpc/submit_campus_report_with_photos',
-      body: {'report': draft.toJson()},
+      body: {
+        'report': {
+          'id': draft.id,
+          'location_id': draft.locationId,
+          'category': draft.category,
+          'title': draft.title,
+          'details': draft.details,
+          if (draft.photos.isNotEmpty) 'photos': draft.photos,
+        },
+      },
       fallback: draft.photos.isEmpty
           ? 'Could not submit the report. Try again.'
           : 'Could not submit photos. Check your connection and that the shared server has the photo migration.',
@@ -382,6 +417,10 @@ class SharedReporterRepository implements ReporterRepository {
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (path.startsWith('/rest/v1/rpc/submit_campus_report') &&
+          response.body.contains('"CC001"')) {
+        throw const LocationAssignmentException();
+      }
       throw ReporterException(fallback);
     }
     return response.body.isEmpty ? null : jsonDecode(response.body);

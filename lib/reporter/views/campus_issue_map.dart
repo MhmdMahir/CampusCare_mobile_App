@@ -3,9 +3,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'campus_reports.dart';
-import 'reporter_design.dart';
-import 'tarumt_campus.dart';
+import '../models/campus_reports.dart';
+import '../models/tarumt_campus.dart';
+import '../widgets/reporter_design.dart';
 
 class CampusIssueMap extends StatefulWidget {
   const CampusIssueMap({
@@ -15,6 +15,7 @@ class CampusIssueMap extends StatefulWidget {
     this.initialPoint,
     this.pickOnly = false,
     this.onReportHere,
+    this.canReportAtPin = true,
     this.onOpenReport,
   });
 
@@ -23,6 +24,7 @@ class CampusIssueMap extends StatefulWidget {
   final LatLng? initialPoint;
   final bool pickOnly;
   final void Function(LatLng?, CampusVenue?)? onReportHere;
+  final bool canReportAtPin;
   final ValueChanged<CampusReport>? onOpenReport;
 
   @override
@@ -462,7 +464,11 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
               else
                 FilledButton(
                   onPressed: () => widget.onReportHere?.call(_point, _venue),
-                  child: Text(_point == null ? 'New report' : 'Report here'),
+                  child: Text(
+                    _point == null || !widget.canReportAtPin
+                        ? 'New report'
+                        : 'Report here',
+                  ),
                 ),
             ],
           ),

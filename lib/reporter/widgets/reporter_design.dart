@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import 'campus_reports.dart';
+import '../models/campus_reports.dart';
 
 const reporterPrimary = Color(0xff4c5fc1);
 const reporterSurface = Color(0xfff8f9ff);
@@ -54,17 +54,24 @@ ThemeData reporterTheme() {
       filled: true,
       fillColor: Colors.white,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     ),
     chipTheme: const ChipThemeData(shape: StadiumBorder()),
-    navigationBarTheme: const NavigationBarThemeData(
+    navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
-      height: 70,
+      height: 74,
       indicatorColor: reporterTint,
-      labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 10)),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 10,
+          color: states.contains(WidgetState.selected)
+              ? reporterPrimary
+              : reporterMuted,
+        ),
+      ),
     ),
     dividerColor: reporterOutline,
   );
@@ -104,16 +111,18 @@ class ReporterCard extends StatelessWidget {
     this.color = Colors.white,
     this.onTap,
     this.padding = const EdgeInsets.all(15),
+    this.radius = 17,
   });
   final Widget child;
   final Color color;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
+  final double radius;
 
   @override
   Widget build(BuildContext context) => Material(
     color: color,
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(radius),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -244,5 +253,21 @@ class ReportPhotoStrip extends StatelessWidget {
     width: 100,
     height: 96,
     child: Icon(Icons.broken_image_outlined),
+  );
+}
+
+class ReporterField extends StatelessWidget {
+  const ReporterField(this.label, this.field, {super.key});
+  final String label;
+  final Widget field;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 6,
+    children: [
+      Text(label, style: reporterCaption.copyWith(fontWeight: FontWeight.w600)),
+      field,
+    ],
   );
 }

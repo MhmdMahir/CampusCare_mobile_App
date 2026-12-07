@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'campus_reports.dart';
-import 'reporter_design.dart';
-import 'reporter_repository.dart';
+import '../models/campus_reports.dart';
+import '../services/reporter_repository.dart';
+import '../widgets/reporter_design.dart';
 
 enum ReportDetailAction { reports, map }
 
@@ -26,10 +26,12 @@ class ReportDetail extends StatefulWidget {
     required this.report,
     required this.repository,
     this.fromMap = false,
+    this.hasCampusMap = true,
   });
   final CampusReport report;
   final ReporterRepository repository;
   final bool fromMap;
+  final bool hasCampusMap;
 
   @override
   State<ReportDetail> createState() => _ReportDetailState();
@@ -202,6 +204,7 @@ class _ReportDetailState extends State<ReportDetail> {
                       builder: (_) => ReportDetail(
                         report: _report,
                         repository: widget.repository,
+                        hasCampusMap: widget.hasCampusMap,
                       ),
                     ),
                   );
@@ -356,14 +359,15 @@ class _ReportDetailState extends State<ReportDetail> {
         Text(_report.draft.category, style: reporterCaption),
         Text(_report.draft.details),
         _attachments(),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => Navigator.pop(context, ReportDetailAction.map),
-            icon: const Icon(Icons.place_outlined),
-            label: const Text('Show on campus map'),
+        if (widget.hasCampusMap)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => Navigator.pop(context, ReportDetailAction.map),
+              icon: const Icon(Icons.place_outlined),
+              label: const Text('Show on campus map'),
+            ),
           ),
-        ),
       ],
     ),
   );

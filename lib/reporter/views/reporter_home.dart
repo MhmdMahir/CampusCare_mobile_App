@@ -1,15 +1,14 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../models/campus_reports.dart';
+import '../models/tarumt_campus.dart';
+import '../services/reporter_repository.dart';
+import '../view_models/reporter_home_view_model.dart';
+import '../widgets/reporter_design.dart';
 import 'campus_issue_map.dart';
-import 'campus_reports.dart';
 import 'report_detail.dart';
 import 'report_form.dart';
-import 'reporter_design.dart';
-import 'reporter_repository.dart';
-import 'tarumt_campus.dart';
 
 class ReporterHome extends StatefulWidget {
   const ReporterHome({
@@ -30,14 +29,8 @@ class ReporterHome extends StatefulWidget {
 }
 
 class _ReporterHomeState extends State<ReporterHome> {
-  final _reports = ValueNotifier<List<CampusReport>>([]);
   final _search = TextEditingController();
-  ReportStatus? _filter;
-  String? _error;
-  int _tab = 0;
-  int _request = 0;
-  bool _initialLoading = true;
-  Timer? _poll;
+  late final ReporterHomeViewModel _model;
 
   String get _role =>
       widget.reporter.role == ReporterRole.student ? 'Student' : 'Staff';
@@ -45,49 +38,24 @@ class _ReporterHomeState extends State<ReporterHome> {
   @override
   void initState() {
     super.initState();
-    _refresh();
-    if (!widget.repository.isDemo) {
-      _poll = Timer.periodic(const Duration(seconds: 30), (_) {
-        if (WidgetsBinding.instance.lifecycleState ==
-            AppLifecycleState.resumed) {
-          _refresh();
-        }
-      });
-    }
+    _model = ReporterHomeViewModel(widget.repository)
+      ..addListener(_onModelChanged);
   }
+
+  void _onModelChanged() => setState(() {});
 
   @override
   void dispose() {
-    _poll?.cancel();
-    _reports.dispose();
+    _model.dispose();
     _search.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    final request = ++_request;
-    try {
-      final reports = await widget.repository.reports();
-      if (!mounted || request != _request) return;
-      setState(() {
-        _reports.value = reports;
-        _error = null;
-        _initialLoading = false;
-      });
-    } catch (error) {
-      if (!mounted || request != _request) return;
-      setState(() {
-        _initialLoading = false;
-        _error = error is ReporterException
-            ? error.message
-            : 'Could not refresh reports. Try again.';
-      });
-    }
-  }
+  Future<void> _refresh() => _model.refresh();
 
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();
-    setState(() => _tab = index);
+    _model.selectTab(index);
   }
 
   Future<ReportSubmission?> _newReport([
@@ -106,23 +74,9 @@ class _ReporterHomeState extends State<ReporterHome> {
       ),
     );
     if (!mounted || result == null) return null;
-    final draft = result.draft;
-    setState(() {
-      if (!_reports.value.any((report) => report.draft.id == draft.id)) {
-        _reports.value = [
-          CampusReport(draft, [
-            (status: ReportStatus.pending, date: DateTime.now(), note: null),
-          ]),
-          ..._reports.value,
-        ];
-      }
-      if (result.destination == ReportDetailAction.reports) {
-        _filter = null;
-        _search.clear();
-      }
-      _tab = result.destination == ReportDetailAction.reports ? 1 : 0;
-    });
-    _refresh();
+    final openReports = result.destination == ReportDetailAction.reports;
+    if (openReports) _search.clear();
+    _model.reportSubmitted(result.draft, openReports: openReports);
     return result;
   }
 
@@ -136,6 +90,7 @@ class _ReporterHomeState extends State<ReporterHome> {
         report: report,
         repository: widget.repository,
         fromMap: fromMap,
+        hasCampusMap: widget.campus.contains(report.draft.point),
       ),
     ),
   );
@@ -177,17 +132,20 @@ class _ReporterHomeState extends State<ReporterHome> {
               ],
             ),
             body: SafeArea(
-              child: ValueListenableBuilder(
-                valueListenable: _reports,
-                builder: (_, reports, _) => ValueListenableBuilder(
+              child: ListenableBuilder(
+                listenable: _model,
+                builder: (_, _) => ValueListenableBuilder(
                   valueListenable: mapKey,
                   builder: (_, version, _) => CampusIssueMap(
                     key: ValueKey(version),
                     campus: widget.campus,
                     initialPoint: point,
-                    reports: reports,
+                    reports: _model.reports,
+                    canReportAtPin: widget.repository.isDemo,
                     onReportHere: (location, venue) async {
-                      final submitted = await _newReport(location, venue);
+                      final submitted = widget.repository.isDemo
+                          ? await _newReport(location, venue)
+                          : await _newReport();
                       if (!mapContext.mounted || submitted == null) return;
                       if (submitted.destination == ReportDetailAction.map) {
                         point = submitted.draft.point;
@@ -240,9 +198,10 @@ class _ReporterHomeState extends State<ReporterHome> {
             onBack: () => Navigator.maybePop(context),
           ),
           body: SafeArea(
-            child: ValueListenableBuilder(
-              valueListenable: _reports,
-              builder: (_, reports, _) {
+            child: ListenableBuilder(
+              listenable: _model,
+              builder: (_, _) {
+                final reports = _model.reports;
                 final activity = [
                   for (final report in reports)
                     for (final update in report.updates)
@@ -352,7 +311,8 @@ class _ReporterHomeState extends State<ReporterHome> {
       children: [
         ReporterCard(
           color: reporterPrimary,
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          radius: 22,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
@@ -360,7 +320,7 @@ class _ReporterHomeState extends State<ReporterHome> {
               const Text(
                 'Something needs fixing?',
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: 21,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
                 ),
@@ -378,8 +338,7 @@ class _ReporterHomeState extends State<ReporterHome> {
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: reporterPrimary,
-                  minimumSize: const Size(0, 34),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(178, 30),
                 ),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Create a report'),
@@ -397,12 +356,12 @@ class _ReporterHomeState extends State<ReporterHome> {
             ),
           ],
         ),
-        if (_initialLoading) const LinearProgressIndicator(),
-        if (!_initialLoading && _reports.value.isEmpty)
+        if (_model.initialLoading) const LinearProgressIndicator(),
+        if (!_model.initialLoading && _model.reports.isEmpty)
           const ReporterCard(
             child: Text('Your submitted reports will appear here.'),
           ),
-        for (final report in _reports.value.take(2))
+        for (final report in _model.reports.take(2))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _reportCard(report, compact: true),
@@ -434,10 +393,10 @@ class _ReporterHomeState extends State<ReporterHome> {
   );
 
   Widget _myReports() {
-    final query = _search.text.trim().toLowerCase();
-    final visible = _reports.value.where((report) {
+    final query = _model.query;
+    final visible = _model.reports.where((report) {
       final draft = report.draft;
-      return (_filter == null || _filter == report.status) &&
+      return (_model.filter == null || _model.filter == report.status) &&
           [
             draft.title,
             draft.venue,
@@ -453,7 +412,7 @@ class _ReporterHomeState extends State<ReporterHome> {
         children: [
           TextField(
             controller: _search,
-            onChanged: (_) => setState(() {}),
+            onChanged: _model.search,
             decoration: InputDecoration(
               hintText: 'Search your reports',
               prefixIcon: const Icon(Icons.search),
@@ -461,7 +420,10 @@ class _ReporterHomeState extends State<ReporterHome> {
                   ? null
                   : IconButton(
                       tooltip: 'Clear search',
-                      onPressed: () => setState(_search.clear),
+                      onPressed: () {
+                        _search.clear();
+                        _model.search('');
+                      },
                       icon: const Icon(Icons.close),
                     ),
               border: const OutlineInputBorder(
@@ -485,15 +447,15 @@ class _ReporterHomeState extends State<ReporterHome> {
                 ])
                   ChoiceChip(
                     label: Text(status?.label ?? 'All'),
-                    selected: status == _filter,
-                    onSelected: (_) => setState(() => _filter = status),
+                    selected: status == _model.filter,
+                    onSelected: (_) => _model.selectFilter(status),
                     backgroundColor: status == null
                         ? reporterTint
                         : statusColors(status).$1,
                     selectedColor: reporterPrimary,
                     labelStyle: TextStyle(
                       fontSize: 11,
-                      color: status == _filter
+                      color: status == _model.filter
                           ? Colors.white
                           : status == null
                           ? reporterPrimary
@@ -507,8 +469,8 @@ class _ReporterHomeState extends State<ReporterHome> {
             ),
           ),
           const SizedBox(height: 10),
-          if (_initialLoading) const LinearProgressIndicator(),
-          if (!_initialLoading && visible.isEmpty)
+          if (_model.initialLoading) const LinearProgressIndicator(),
+          if (!_model.initialLoading && visible.isEmpty)
             const ReporterCard(child: Text('No matching reports')),
           for (final report in visible)
             Padding(
@@ -634,7 +596,7 @@ class _ReporterHomeState extends State<ReporterHome> {
 
   @override
   Widget build(BuildContext context) {
-    final (title, subtitle) = switch (_tab) {
+    final (title, subtitle) = switch (_model.tab) {
       1 => ('My reports', 'Track all the issues you reported'),
       3 => ('My profile', 'Account and notification preferences'),
       _ => ('CampusCare', 'Welcome, $_role'),
@@ -644,13 +606,13 @@ class _ReporterHomeState extends State<ReporterHome> {
         title,
         subtitle,
         actions: [
-          if (_tab != 3)
+          if (_model.tab != 3)
             IconButton(
               tooltip: 'Campus Issue Map',
               icon: const Icon(Icons.map_outlined),
               onPressed: _showMap,
             ),
-          if (_tab != 3)
+          if (_model.tab != 3)
             IconButton(
               tooltip: 'Notifications',
               icon: const Icon(Icons.notifications_outlined),
@@ -662,7 +624,7 @@ class _ReporterHomeState extends State<ReporterHome> {
         bottom: false,
         child: Column(
           children: [
-            if (_error case final error?)
+            if (_model.error case final error?)
               MaterialBanner(
                 content: Text(error),
                 actions: [
@@ -671,7 +633,7 @@ class _ReporterHomeState extends State<ReporterHome> {
               ),
             Expanded(
               child: IndexedStack(
-                index: _tab == 3 ? 2 : _tab,
+                index: _model.tab == 3 ? 2 : _model.tab,
                 sizing: StackFit.expand,
                 children: [_home(), _myReports(), _profile()],
               ),
@@ -679,27 +641,36 @@ class _ReporterHomeState extends State<ReporterHome> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) {
-          if (index == 2) {
-            _createFromTabs();
-          } else {
-            _selectTab(index);
-          }
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(
-            icon: Icon(Icons.list_alt_outlined),
-            label: 'Reports',
-          ),
-          NavigationDestination(icon: Icon(Icons.add), label: 'New report'),
-          NavigationDestination(
-            icon: Icon(Icons.account_circle_outlined),
-            label: 'Profile',
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: reporterOutline)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _model.tab,
+          onDestinationSelected: (index) {
+            if (index == 2) {
+              _createFromTabs();
+            } else {
+              _selectTab(index);
+            }
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.list_alt_outlined),
+              label: 'Reports',
+            ),
+            NavigationDestination(icon: Icon(Icons.add), label: 'New report'),
+            NavigationDestination(
+              icon: Icon(Icons.account_circle_outlined),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

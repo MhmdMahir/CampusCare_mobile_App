@@ -1,23 +1,19 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:uuid/uuid.dart';
 
+import '../models/campus_reports.dart';
+import '../models/tarumt_campus.dart';
+import '../services/reporter_repository.dart';
+import '../view_models/report_form_view_model.dart';
+import '../widgets/reporter_design.dart';
+import 'assigned_location_fields.dart';
 import 'campus_issue_map.dart';
-import 'campus_reports.dart';
 import 'report_detail.dart';
-import 'reporter_design.dart';
-import 'reporter_repository.dart';
-import 'tarumt_campus.dart';
 
 typedef ReportSubmission = ({
   ReportDraft draft,
   ReportDetailAction? destination,
 });
-
-enum _ReportStep { issue, location, details, review, submitted }
 
 class ReportForm extends StatefulWidget {
   const ReportForm({
@@ -43,21 +39,25 @@ class _ReportFormState extends State<ReportForm> {
   final _details = TextEditingController();
   final _customVenue = TextEditingController();
   final _room = TextEditingController();
-  final _id = const Uuid().v4();
-  final _photos = <String>[];
-  _ReportStep _step = _ReportStep.issue;
-  String? _category;
+  late final ReportFormViewModel _model;
+  ReportStep get _step => _model.step;
+  bool get _saving => _model.saving;
+  bool get _picking => _model.pickingPhotos;
+  String? get _category => _model.category;
+  String? get _error => _model.error;
+  List<String> get _photos => _model.photos;
+  CampusReport? get _submitted => _model.submitted;
   String? _floor;
   CampusVenue? _venue;
   LatLng? _point;
-  String? _error;
-  bool _saving = false;
-  bool _picking = false;
-  CampusReport? _submitted;
+
+  void _onModelChanged() => setState(() {});
 
   @override
   void initState() {
     super.initState();
+    _model = ReportFormViewModel(widget.repository)
+      ..addListener(_onModelChanged);
     _venue = widget.initialVenue;
     _point = widget.initialPoint ?? _venue?.point;
   }
@@ -68,6 +68,7 @@ class _ReportFormState extends State<ReportForm> {
     _details.dispose();
     _customVenue.dispose();
     _room.dispose();
+    _model.dispose();
     super.dispose();
   }
 
@@ -76,23 +77,25 @@ class _ReportFormState extends State<ReportForm> {
 
   String get _venueName => _venue?.name ?? _customVenue.text.trim();
 
-  String get _location => [
-    _venueName,
-    ?_floor,
-    if (_room.text.trim().isNotEmpty) _room.text.trim(),
-  ].where((part) => part.isNotEmpty).join(' · ');
+  String get _location =>
+      _model.location?.label ??
+      [
+        _venueName,
+        ?_floor,
+        if (_room.text.trim().isNotEmpty) _room.text.trim(),
+      ].where((part) => part.isNotEmpty).join(' · ');
 
-  void _go(_ReportStep step) {
+  void _go(ReportStep step) {
     FocusScope.of(context).unfocus();
-    setState(() {
-      _step = step;
-      _error = null;
-    });
+    _model.go(step);
+    if (step == ReportStep.location && !widget.repository.isDemo) {
+      _model.loadLocations();
+    }
   }
 
   void _back() {
     if (_saving) return;
-    if (_step == _ReportStep.issue || _step == _ReportStep.submitted) {
+    if (_step == ReportStep.issue || _step == ReportStep.submitted) {
       Navigator.pop(
         context,
         _submitted == null
@@ -103,26 +106,32 @@ class _ReportFormState extends State<ReportForm> {
               ),
       );
     } else {
-      _go(_ReportStep.values[_step.index - 1]);
+      _go(ReportStep.values[_step.index - 1]);
     }
   }
 
   void _next() {
     if (!_form.currentState!.validate()) return;
-    if (_step == _ReportStep.location &&
-        (_point == null || !widget.campus.contains(_point!))) {
-      setState(
-        () => _error = 'Select a venue or choose a location on the campus map.',
-      );
-      return;
+    if (_step == ReportStep.location) {
+      if (!widget.repository.isDemo && _model.location == null) {
+        _model.showError(
+          'Select a location assigned by your campus administrator.',
+        );
+        return;
+      }
+      if (widget.repository.isDemo &&
+          (_point == null || !widget.campus.contains(_point!))) {
+        _model.showError(
+          'Select a venue or choose a location on the campus map.',
+        );
+        return;
+      }
+      if (_location.runes.length > 120) {
+        _model.showError('Use a shorter location name or room description.');
+        return;
+      }
     }
-    if (_step == _ReportStep.location && _location.length > 120) {
-      setState(
-        () => _error = 'Use a shorter location name or room description.',
-      );
-      return;
-    }
-    _go(_ReportStep.values[_step.index + 1]);
+    _go(ReportStep.values[_step.index + 1]);
   }
 
   Future<void> _chooseVenue() async {
@@ -136,7 +145,6 @@ class _ReportFormState extends State<ReportForm> {
       setState(() {
         _venue = selected;
         _point = selected.point;
-        _error = null;
       });
     }
   }
@@ -165,95 +173,26 @@ class _ReportFormState extends State<ReportForm> {
       setState(() {
         _point = selected.point;
         _venue = selected.venue;
-        _error = null;
       });
     }
   }
 
-  Future<void> _addPhotos() async {
-    setState(() {
-      _picking = true;
-      _error = null;
-    });
-    try {
-      final selected = await ImagePicker().pickMultiImage(
-        limit: 3 - _photos.length,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 80,
-        requestFullMetadata: false,
-      );
-      final accepted = <String>[];
-      var skipped = false;
-      for (final file in selected.take(3 - _photos.length)) {
-        if (await file.length() > 1048576) {
-          skipped = true;
-          continue;
-        }
-        final bytes = await file.readAsBytes();
-        final encoded = base64Encode(bytes);
-        if (bytes.length < 12 ||
-            !(encoded.startsWith('/9j/') ||
-                encoded.startsWith('iVBORw0KGgo'))) {
-          skipped = true;
-          continue;
-        }
-        accepted.add(encoded);
-      }
-      if (mounted) {
-        setState(() {
-          _photos.addAll(accepted);
-          if (skipped) _error = 'Choose JPG or PNG photos up to 1 MB each.';
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Could not open photos. Try again.');
-    } finally {
-      if (mounted) setState(() => _picking = false);
-    }
-  }
-
-  Future<void> _submit() async {
-    if (_saving) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    final draft = ReportDraft(
-      id: _id,
-      category: _category!,
-      venue: _location,
-      point: _point!,
-      title: _title.text.trim(),
-      details: _details.text.trim(),
-      photos: List.unmodifiable(_photos),
-    );
-    try {
-      await widget.repository.submit(draft);
-      if (!mounted) return;
-      _submitted = CampusReport(draft, [
-        (status: ReportStatus.pending, date: DateTime.now(), note: null),
-      ]);
-      _go(_ReportStep.submitted);
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _error = error is ReporterException
-              ? error.message
-              : 'Could not save the report. Try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
+  Future<void> _submit() => _model.submit(
+    title: _title.text,
+    details: _details.text,
+    venue: _location,
+    point: _point,
+  );
 
   Future<void> _viewReport() async {
     final destination = await Navigator.push<ReportDetailAction>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            ReportDetail(report: _submitted!, repository: widget.repository),
+        builder: (_) => ReportDetail(
+          report: _submitted!,
+          repository: widget.repository,
+          hasCampusMap: widget.campus.contains(_submitted!.draft.point),
+        ),
       ),
     );
     if (mounted && destination != null) {
@@ -274,7 +213,7 @@ class _ReportFormState extends State<ReportForm> {
       secondary,
       secondaryCallback,
     ) = switch (_step) {
-      _ReportStep.issue => (
+      ReportStep.issue => (
         'Create report',
         'Step 1 of 3 · Issue information',
         'Continue to location',
@@ -282,7 +221,7 @@ class _ReportFormState extends State<ReportForm> {
         null,
         null,
       ),
-      _ReportStep.location => (
+      ReportStep.location => (
         'Select location',
         'Step 2 of 3 · Where is the issue?',
         'Continue to details',
@@ -290,7 +229,7 @@ class _ReportFormState extends State<ReportForm> {
         null,
         null,
       ),
-      _ReportStep.details => (
+      ReportStep.details => (
         'Report details',
         'Step 3 of 3 · Description and photo',
         'Review report',
@@ -298,15 +237,15 @@ class _ReportFormState extends State<ReportForm> {
         null,
         null,
       ),
-      _ReportStep.review => (
+      ReportStep.review => (
         'Review your report',
         'Confirm the details before submitting',
         _saving ? 'Submitting…' : 'Submit report',
         _submit,
         'Edit details',
-        () => _go(_ReportStep.details),
+        () => _go(ReportStep.details),
       ),
-      _ReportStep.submitted => (
+      ReportStep.submitted => (
         'Report submitted',
         'Your report has been received',
         'View report',
@@ -316,16 +255,19 @@ class _ReportFormState extends State<ReportForm> {
       ),
     };
     final content = switch (_step) {
-      _ReportStep.issue => _issue(),
-      _ReportStep.location => _locationFields(),
-      _ReportStep.details => _description(),
-      _ReportStep.review => _review(),
-      _ReportStep.submitted => _receipt(),
+      ReportStep.issue => _issue(),
+      ReportStep.location =>
+        widget.repository.isDemo
+            ? _locationFields()
+            : [AssignedLocationFields(model: _model)],
+      ReportStep.details => _description(),
+      ReportStep.review => _review(),
+      ReportStep.submitted => _receipt(),
     };
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return PopScope(
-      canPop: !_saving && _step == _ReportStep.issue,
+      canPop: !_saving && _step == ReportStep.issue,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
@@ -366,7 +308,14 @@ class _ReportFormState extends State<ReportForm> {
                         SizedBox(height: keyboard ? 16 : 27),
                         const Spacer(),
                         FilledButton(
-                          onPressed: _saving || _picking ? null : callback,
+                          onPressed:
+                              _saving ||
+                                  _picking ||
+                                  (_step == ReportStep.location &&
+                                      !widget.repository.isDemo &&
+                                      _model.location == null)
+                              ? null
+                              : callback,
                           child: Text(action),
                         ),
                         if (secondary != null)
@@ -389,7 +338,7 @@ class _ReportFormState extends State<ReportForm> {
   List<Widget> _issue() => [
     const Text('What needs attention?', style: reporterTitle),
     const SizedBox(height: 30),
-    _Field(
+    ReporterField(
       'Issue category',
       DropdownButtonFormField<String>(
         key: ValueKey(_category),
@@ -400,12 +349,12 @@ class _ReportFormState extends State<ReportForm> {
           for (final category in reportCategories)
             DropdownMenuItem(value: category, child: Text(category)),
         ],
-        onChanged: (category) => setState(() => _category = category),
+        onChanged: _model.selectCategory,
         validator: _required,
       ),
     ),
     const SizedBox(height: 18),
-    _Field(
+    ReporterField(
       'Report title',
       TextFormField(
         controller: _title,
@@ -436,8 +385,7 @@ class _ReportFormState extends State<ReportForm> {
             visualDensity: VisualDensity.compact,
             side: BorderSide.none,
             showCheckmark: false,
-            onSelected: (_) =>
-                setState(() => _category = reportCategories[index]),
+            onSelected: (_) => _model.selectCategory(reportCategories[index]),
           ),
       ],
     ),
@@ -461,7 +409,7 @@ class _ReportFormState extends State<ReportForm> {
   ];
 
   List<Widget> _locationFields() => [
-    const _Field(
+    const ReporterField(
       'Campus',
       InputDecorator(
         decoration: InputDecoration(),
@@ -469,7 +417,7 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
     const SizedBox(height: 16),
-    _Field(
+    ReporterField(
       'Block / venue',
       ReporterCard(
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -497,7 +445,7 @@ class _ReportFormState extends State<ReportForm> {
     ),
     if (_point != null && _venue == null) ...[
       const SizedBox(height: 16),
-      _Field(
+      ReporterField(
         'Venue or location name',
         TextFormField(
           controller: _customVenue,
@@ -512,7 +460,7 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ],
     const SizedBox(height: 16),
-    _Field(
+    ReporterField(
       'Floor',
       DropdownButtonFormField<String>(
         initialValue: _floor,
@@ -532,7 +480,7 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
     const SizedBox(height: 16),
-    _Field(
+    ReporterField(
       'Room / area',
       TextFormField(
         controller: _room,
@@ -566,11 +514,12 @@ class _ReportFormState extends State<ReportForm> {
   List<Widget> _description() => [
     const Text('Tell us what happened', style: reporterTitle),
     const SizedBox(height: 24),
-    _Field(
+    ReporterField(
       'Description *',
       TextFormField(
         controller: _details,
-        minLines: 6,
+        style: const TextStyle(fontSize: 14, height: 1.35),
+        minLines: 7,
         maxLines: 9,
         maxLength: 2000,
         decoration: const InputDecoration(
@@ -580,7 +529,7 @@ class _ReportFormState extends State<ReportForm> {
         validator: _required,
       ),
     ),
-    const SizedBox(height: 24),
+    const SizedBox(height: 34),
     const Text(
       'Attach photos (optional)',
       style: TextStyle(fontWeight: FontWeight.w600),
@@ -589,14 +538,14 @@ class _ReportFormState extends State<ReportForm> {
     if (_photos.isNotEmpty) ...[
       ReportPhotoStrip(
         photos: _photos,
-        onRemove: (index) => setState(() => _photos.removeAt(index)),
+        onRemove: _picking ? null : _model.removePhoto,
       ),
       const SizedBox(height: 12),
     ],
     if (_photos.length < 3)
       ReporterCard(
         color: reporterTint,
-        onTap: _picking ? null : _addPhotos,
+        onTap: _picking ? null : _model.addPhotos,
         child: SizedBox(
           width: double.infinity,
           child: Column(
@@ -724,7 +673,7 @@ class _ReportFormState extends State<ReportForm> {
               children: [
                 const Text('REPORT ID', style: reporterCaption),
                 const SizedBox(height: 6),
-                Text(reportReference(_id), style: reporterTitle),
+                Text(reportReference(_model.id), style: reporterTitle),
               ],
             ),
           ),
@@ -733,22 +682,6 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
   ];
-}
-
-class _Field extends StatelessWidget {
-  const _Field(this.label, this.field);
-  final String label;
-  final Widget field;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 6,
-    children: [
-      Text(label, style: reporterCaption),
-      field,
-    ],
-  );
 }
 
 class _VenuePicker extends StatefulWidget {

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:campus_care_app/campus_reports.dart';
-import 'package:campus_care_app/reporter_repository.dart';
+import 'package:campus_care_app/reporter/models/campus_reports.dart';
+import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,7 +12,8 @@ void main() {
     const draft = ReportDraft(
       id: 'report-id',
       category: 'Electrical and lighting',
-      venue: 'Library',
+      venue: 'Block D · Level 2 · D201 · TARUMT Main Campus',
+      locationId: 'location-id',
       point: LatLng(3.217, 101.731),
       title: 'Light is out',
       details: 'Ground floor entrance',
@@ -36,6 +37,21 @@ void main() {
         ),
         '/rest/v1/reporter_profiles' => http.Response(
           '[{"role":"staff"}]',
+          200,
+        ),
+        '/rest/v1/rpc/my_reporter_locations' => http.Response(
+          jsonEncode([
+            {
+              'id': 'location-id',
+              'campus_id': 'campus-id',
+              'campus': 'TARUMT Main Campus',
+              'block': 'Block D',
+              'floor': 'Level 2',
+              'room': 'D201',
+              'latitude': 3.217,
+              'longitude': 101.731,
+            },
+          ]),
           200,
         ),
         '/rest/v1/rpc/submit_campus_report' => _submit(request, draft),
@@ -75,6 +91,9 @@ void main() {
       password: 'example',
     );
     expect(session.role, ReporterRole.staff);
+    final location = (await repository.assignedLocations()).single;
+    expect(location.point.latitude, draft.point.latitude);
+    expect(location.label, draft.venue);
     await repository.submit(draft);
     final report = (await repository.reports()).single;
     expect(report.status, ReportStatus.resolved);
@@ -83,6 +102,7 @@ void main() {
     expect(requests, [
       '/auth/v1/token',
       '/rest/v1/reporter_profiles',
+      '/rest/v1/rpc/my_reporter_locations',
       '/rest/v1/rpc/submit_campus_report',
       '/rest/v1/campus_reports',
     ]);
@@ -131,6 +151,14 @@ void main() {
 }
 
 http.Response _submit(http.Request request, ReportDraft draft) {
-  expect(jsonDecode(request.body), {'report': draft.toJson()});
+  expect(jsonDecode(request.body), {
+    'report': {
+      'id': draft.id,
+      'location_id': draft.locationId,
+      'category': draft.category,
+      'title': draft.title,
+      'details': draft.details,
+    },
+  });
   return http.Response('', 204);
 }
