@@ -2,12 +2,45 @@ import 'dart:convert';
 
 import 'package:campus_care_app/reporter/models/campus_reports.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
+import 'package:campus_care_app/reporter/services/supabase_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 
 void main() {
+  test('Storage policy rejection retains the useful status and code', () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"statusCode":"403","error":"AccessDenied","message":"details"}',
+        400,
+      ),
+    );
+    addTearDown(client.close);
+    final api = SupabaseApi(
+      'https://example.invalid',
+      'sb_publishable_test',
+      client: client,
+    );
+    await expectLater(
+      api.uploadReportPhoto(
+        'report-photos/user/test.png',
+        [1, 2, 3],
+        'image/png',
+        'test-token',
+      ),
+      throwsA(
+        isA<ReporterApiException>()
+            .having((error) => error.status, 'status', 403)
+            .having(
+              (error) => error.message,
+              'message',
+              contains('HTTP 403, AccessDenied'),
+            ),
+      ),
+    );
+  });
+
   test(
     'Direct table mode uses the Auth-linked profile and live venue catalog',
     () async {

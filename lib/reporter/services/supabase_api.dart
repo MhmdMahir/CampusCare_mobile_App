@@ -62,30 +62,44 @@ class SupabaseApi {
           ..bodyBytes = bytes;
     final response = await _send(request);
     if (response.statusCode >= 200 && response.statusCode < 300) return;
-    if (response.statusCode == 400 || response.statusCode == 409) {
-      final Object? payload;
-      try {
-        payload = jsonDecode(response.body);
-      } on FormatException {
-        throw ReporterApiException(
-          'Could not upload the report photo.',
-          response.statusCode,
-          null,
-        );
-      }
-      // A retry can encounter the same object after an interrupted report insert.
-      if (payload is Map &&
-          [payload['error'], payload['code']].any(
-            (code) => code == 'Duplicate' || code == 'ResourceAlreadyExists',
-          )) {
-        return;
-      }
+    Object? payload;
+    try {
+      payload = jsonDecode(response.body);
+    } on FormatException {
+      // Proxies can return non-JSON errors.
     }
-    throw ReporterApiException(
-      'Could not upload the report photo. Check access to the private report-photos bucket.',
-      response.statusCode,
-      null,
-    );
+    final details = payload is Map ? payload : const {};
+    final code = [details['code'], details['error']]
+        .whereType<String>()
+        .where(
+          (value) => RegExp(r'^[A-Za-z][A-Za-z0-9_]{0,63}$').hasMatch(value),
+        )
+        .firstOrNull;
+    final status =
+        int.tryParse('${details['statusCode']}') ?? response.statusCode;
+
+    // A retry can encounter the same object after an interrupted report insert.
+    if ((status == 400 || status == 409) &&
+        (code == 'Duplicate' ||
+            code == 'ResourceAlreadyExists' ||
+            code == 'KeyAlreadyExists')) {
+      return;
+    }
+    final reason = switch ((status, code)) {
+      (_, 'NoSuchBucket' || 'BucketNotFound') =>
+        'The report-photos bucket could not be found or accessed.',
+      (401, _) => 'Your Storage session expired.',
+      (403, _) || (_, 'AccessDenied' || 'Unauthorized') =>
+        'Storage denied this account permission to upload.',
+      (413, _) ||
+      (_, 'EntityTooLarge') => 'The image exceeds the Storage upload limit.',
+      (415, _) ||
+      (_, 'InvalidMimeType') => 'The bucket rejected this image type.',
+      (429, _) => 'Storage is rate limiting uploads. Try again shortly.',
+      _ => 'The photo upload was rejected.',
+    };
+    final diagnostic = code == null ? 'HTTP $status' : 'HTTP $status, $code';
+    throw ReporterApiException('$reason ($diagnostic)', status, code);
   }
 
   Future<String> readReportPhoto(String reference, String token) async {
