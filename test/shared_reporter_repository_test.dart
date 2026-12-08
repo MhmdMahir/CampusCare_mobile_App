@@ -11,6 +11,10 @@ void main() {
   test(
     'Direct table mode uses the Auth-linked profile and live venue catalog',
     () async {
+      const photo =
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQIHWP4DwABAgEAHZsowQAAAABJRU5ErkJggg==';
+      const reference = 'report-photos/auth-user/report-id.png';
+      var uploads = 0;
       final posts = <Map<String, dynamic>>[];
       final client = MockClient((request) async {
         final query = request.url.queryParameters;
@@ -40,6 +44,20 @@ void main() {
             body = [
               {'category_id': 'category-id', 'name': 'Furniture'},
             ];
+          case '/storage/v1/object/$reference':
+            expect(request.method, 'POST');
+            expect(request.headers['authorization'], 'Bearer user-token');
+            expect(request.headers['content-type'], 'image/png');
+            expect(request.headers['x-upsert'], 'false');
+            expect(request.bodyBytes, base64Decode(photo));
+            uploads++;
+            return uploads == 1
+                ? http.Response('{}', 200)
+                : http.Response('{"error":"Duplicate"}', 400);
+          case '/storage/v1/object/authenticated/$reference':
+            expect(request.method, 'GET');
+            expect(request.headers['authorization'], 'Bearer user-token');
+            return http.Response.bytes(base64Decode(photo), 200);
           case '/rest/v1/reports':
             if (request.method == 'POST') {
               expect(query['on_conflict'], 'report_id');
@@ -59,6 +77,7 @@ void main() {
                 'category_id': 'category-id',
                 'title': 'Broken chair',
                 'description': 'Loose leg',
+                'photo_url': reference,
                 'status': 'in_progress',
                 'created_at': '2026-12-08T00:00:00Z',
                 'categories': {'name': 'Furniture'},
@@ -94,19 +113,23 @@ void main() {
       expect(venue.point, isNull);
       expect(await repo.campusMaps(), isEmpty);
       expect(await repo.categories(), {'category-id': 'Furniture'});
-      await repo.submit(
-        ReportDraft(
-          id: 'report-id',
-          category: 'Furniture',
-          categoryId: 'category-id',
-          venue: venue.label,
-          locationId: venue.id,
-          point: venue.point,
-          title: 'Broken chair',
-          details: 'Loose leg',
-        ),
+      final draft = ReportDraft(
+        id: 'report-id',
+        category: 'Furniture',
+        categoryId: 'category-id',
+        venue: venue.label,
+        locationId: venue.id,
+        point: venue.point,
+        title: 'Broken chair',
+        details: 'Loose leg',
+        photos: [photo],
       );
-      expect(posts.single, {
+      await repo.submit(draft);
+      await repo.submit(draft);
+      expect(uploads, 2);
+      expect(posts, hasLength(2));
+      expect(posts.first, posts.last);
+      expect(posts.first, {
         'report_id': 'report-id',
         'reporter_id': '2414240',
         'venue_id': 'venue-id',
@@ -114,11 +137,13 @@ void main() {
         'title': 'Broken chair',
         'description': 'Loose leg',
         'status': 'pending',
+        'photo_url': reference,
       });
       final report = await repo.report('report-id');
       expect(report.status, ReportStatus.inProgress);
       expect(report.draft.venue, contains('A102'));
       expect(report.draft.point, isNull);
+      expect(await repo.photosFor(report), [photo]);
     },
   );
 

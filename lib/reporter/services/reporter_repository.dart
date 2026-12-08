@@ -368,7 +368,7 @@ class SharedReporterRepository
       '/rest/v1/reports',
       query: {
         'select':
-            'report_id,category_id,venue_id,title,description,status,created_at,updated_at,rejection_reason,categories(name),venues(venue_id,building,floor,room_code,latitude,longitude)',
+            'report_id,category_id,venue_id,title,description,status,created_at,updated_at,rejection_reason,photo_url,categories(name),venues(venue_id,building,floor,room_code,latitude,longitude)',
         'reporter_id': 'eq.$owner',
         if (id != null) 'report_id': 'eq.$id',
         'order': 'created_at.desc,report_id.desc',
@@ -391,6 +391,7 @@ class SharedReporterRepository
         'longitude': location?.point?.longitude,
         'title': row['title'],
         'details': row['description'] ?? '',
+        'photo_url': row['photo_url'],
         'report_updates': [
           {
             'status': status,
@@ -418,12 +419,13 @@ class SharedReporterRepository
   @override
   Future<void> submit(ReportDraft draft) async {
     if (directTables) {
-      if (draft.photos.isNotEmpty) {
-        throw const ReporterException(
-          'Photo uploads are unavailable for this database.',
-        );
-      }
       final owner = await _directOwner();
+      final current = session!;
+      String? photoReference;
+      if (draft.photos.isNotEmpty) {
+        photoReference = await _uploadDirectPhoto(draft, current);
+        if (!identical(session, current)) throw const ReporterSessionExpired();
+      }
       await _api.request(
         '/rest/v1/reports',
         token: _token,
@@ -437,6 +439,7 @@ class SharedReporterRepository
           'title': draft.title,
           'description': draft.details,
           'status': 'pending',
+          'photo_url': ?photoReference,
         },
         fallback:
             'Could not submit the report with your current database permissions.',
@@ -468,10 +471,49 @@ class SharedReporterRepository
     );
   }
 
+  // A report keeps its stable ID through sync retries and owns one private object.
+  String _directPhotoPrefix(String authId, String reportId) =>
+      'report-photos/$authId/$reportId';
+
+  Future<String> _uploadDirectPhoto(
+    ReportDraft draft,
+    SupabaseReporterSession current,
+  ) async {
+    if (draft.photos.length != 1) {
+      throw const ReporterException('Attach at most one report photo.');
+    }
+    final encoded = draft.photos.single;
+    final isJpeg = encoded.startsWith('/9j/');
+    if (!isJpeg && !encoded.startsWith('iVBORw0KGgo')) {
+      throw const ReporterException('Choose a JPG or PNG photo.');
+    }
+    final bytes = base64Decode(encoded);
+    if (bytes.length < 12 || bytes.length > 1048576) {
+      throw const ReporterException('Choose a photo up to 1 MB.');
+    }
+    final prefix = _directPhotoPrefix(current.reporter.id, draft.id);
+    final path = isJpeg ? '$prefix.jpg' : '$prefix.png';
+    await _api.uploadReportPhoto(
+      path,
+      bytes,
+      isJpeg ? 'image/jpeg' : 'image/png',
+      current.accessToken,
+    );
+    return path;
+  }
+
   @override
   Future<List<String>> photosFor(CampusReport report) async {
-    if (directTables) return const [];
     if (report.draft.photos.isNotEmpty) return report.draft.photos;
+    if (directTables) {
+      final current = session ?? (throw const ReporterSessionExpired());
+      final prefix = _directPhotoPrefix(current.reporter.id, report.draft.id);
+      final path = report.draft.photoReference;
+      if (path == null || (path != '$prefix.jpg' && path != '$prefix.png')) {
+        return const [];
+      }
+      return [await _api.readReportPhoto(path, current.accessToken)];
+    }
     final rows =
         await _api.request(
               normalized

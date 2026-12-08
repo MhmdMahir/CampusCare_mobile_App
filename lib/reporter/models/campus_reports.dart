@@ -37,6 +37,7 @@ class ReportDraft {
     this.photos = const [],
     this.locationId,
     this.categoryId,
+    this.photoReference,
   });
 
   final String id;
@@ -48,11 +49,13 @@ class ReportDraft {
   final List<String> photos;
   final String? locationId;
   final String? categoryId;
+  final String? photoReference;
 
   factory ReportDraft.fromJson(Map<String, dynamic> json) => ReportDraft(
     id: json['id'] as String,
     category: json['category'] as String,
     categoryId: json['category_id'] as String?,
+    photoReference: json['photo_url'] as String?,
     venue: json['venue'] as String,
     point: reportCoordinates(json),
     title: json['title'] as String,
@@ -66,6 +69,7 @@ class ReportDraft {
     'location_id': ?locationId,
     'category': category,
     'category_id': ?categoryId,
+    'photo_url': ?photoReference,
     'venue': venue,
     'latitude': ?point?.latitude,
     'longitude': ?point?.longitude,

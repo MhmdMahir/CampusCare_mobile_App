@@ -252,20 +252,38 @@ class ReportFormViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  int get photoLimit =>
+      _repository is OfflineReporterRepository && _repository.directTables
+      ? 1
+      : 3;
+
   Future<void> addPhotos() async {
-    if (pickingPhotos || _photos.length >= 3) return;
+    if (pickingPhotos || _photos.length >= photoLimit) return;
     pickingPhotos = true;
     error = null;
     notifyListeners();
-    final limit = 3 - _photos.length;
+    final limit = photoLimit - _photos.length;
     try {
-      final selected = await ImagePicker().pickMultiImage(
-        limit: limit,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 80,
-        requestFullMetadata: false,
-      );
+      final picker = ImagePicker();
+      final List<XFile> selected;
+      if (limit == 1) {
+        final photo = await picker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1600,
+          maxHeight: 1600,
+          imageQuality: 80,
+          requestFullMetadata: false,
+        );
+        selected = [?photo];
+      } else {
+        selected = await picker.pickMultiImage(
+          limit: limit,
+          maxWidth: 1600,
+          maxHeight: 1600,
+          imageQuality: 80,
+          requestFullMetadata: false,
+        );
+      }
       for (final file in selected.take(limit)) {
         if (await file.length() <= 1048576) {
           final bytes = await file.readAsBytes();

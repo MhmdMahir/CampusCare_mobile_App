@@ -245,10 +245,8 @@ class OfflineReporterRepository
 
   @override
   Future<void> submit(ReportDraft draft) async {
-    if (directTables && draft.photos.isNotEmpty) {
-      throw const ReporterException(
-        'Photo uploads are unavailable for this database.',
-      );
+    if (directTables && draft.photos.length > 1) {
+      throw const ReporterException('Attach at most one report photo.');
     }
     if (draft.locationId == null ||
         draft.category.trim().isEmpty ||

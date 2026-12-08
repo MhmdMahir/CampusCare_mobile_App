@@ -28,6 +28,87 @@ class SupabaseApi {
   final String _key;
   final http.Client _client;
 
+  Future<http.Response> _send(http.Request request) async {
+    try {
+      return await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const ReporterNetworkException();
+    } on http.ClientException {
+      throw const ReporterNetworkException();
+    }
+  }
+
+  Future<void> uploadReportPhoto(
+    String reference,
+    List<int> bytes,
+    String mimeType,
+    String token,
+  ) async {
+    final request =
+        http.Request(
+            'POST',
+            project.replace(path: '/storage/v1/object/$reference'),
+          )
+          ..followRedirects = false
+          ..headers.addAll({
+            'apikey': _key,
+            'Authorization': 'Bearer $token',
+            'Content-Type': mimeType,
+            'x-upsert': 'false',
+          })
+          ..bodyBytes = bytes;
+    final response = await _send(request);
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    if (response.statusCode == 400 || response.statusCode == 409) {
+      final Object? payload;
+      try {
+        payload = jsonDecode(response.body);
+      } on FormatException {
+        throw ReporterApiException(
+          'Could not upload the report photo.',
+          response.statusCode,
+          null,
+        );
+      }
+      // A retry can encounter the same object after an interrupted report insert.
+      if (payload is Map &&
+          [payload['error'], payload['code']].any(
+            (code) => code == 'Duplicate' || code == 'ResourceAlreadyExists',
+          )) {
+        return;
+      }
+    }
+    throw ReporterApiException(
+      'Could not upload the report photo. Check access to the private report-photos bucket.',
+      response.statusCode,
+      null,
+    );
+  }
+
+  Future<String> readReportPhoto(String reference, String token) async {
+    final request =
+        http.Request(
+            'GET',
+            project.replace(
+              path: '/storage/v1/object/authenticated/$reference',
+            ),
+          )
+          ..followRedirects = false
+          ..headers.addAll({'apikey': _key, 'Authorization': 'Bearer $token'});
+    final response = await _send(request);
+    if (response.statusCode != 200) {
+      throw ReporterApiException(
+        'Could not load the private report photo.',
+        response.statusCode,
+        null,
+      );
+    }
+    return base64Encode(response.bodyBytes);
+  }
+
   static bool _isPublicKey(String key) {
     final parts = key.split('.');
     if (parts.length != 3) return key.startsWith('sb_publishable_');
@@ -63,17 +144,7 @@ class SupabaseApi {
     });
     if (body != null) request.body = jsonEncode(body);
 
-    final http.Response response;
-    try {
-      response = await _client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 20));
-    } on TimeoutException {
-      throw const ReporterNetworkException();
-    } on http.ClientException {
-      throw const ReporterNetworkException();
-    }
+    final response = await _send(request);
     if (missingIsEmpty && response.statusCode == 404) return null;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String? code;
