@@ -210,12 +210,18 @@ class SharedReporterRepository
     String publishableKey, {
     http.Client? client,
     this.normalized = false,
+    this.directTables = false,
   }) : _api = SupabaseApi(projectUrl, publishableKey, client: client);
 
   final SupabaseApi _api;
   final bool normalized;
+  final bool directTables;
   Uri get project => _api.project;
-  late final auth = SupabaseReporterAuth(_api, normalized: normalized);
+  late final auth = SupabaseReporterAuth(
+    _api,
+    normalized: normalized,
+    directTables: directTables,
+  );
   SupabaseReporterSession? session;
 
   @override
@@ -259,21 +265,43 @@ class SharedReporterRepository
   }
 
   @override
-  Future<List<AssignedLocation>> assignedLocations() async => (await _list(
-    normalized
-        ? '/rest/v1/rpc/cc_reporter_locations'
-        : '/rest/v1/rpc/my_reporter_locations',
-    fallback: 'Could not load assigned locations.',
-  )).map(AssignedLocation.fromJson).toList();
+  Future<List<AssignedLocation>> assignedLocations() async {
+    if (directTables) {
+      final rows = await _list(
+        '/rest/v1/venues',
+        query: {
+          'select': 'venue_id,building,floor,room_code,latitude,longitude',
+          'order': 'building,floor,room_code,venue_id',
+        },
+      );
+      return rows.map(_catalogLocation).toList();
+    }
+    return (await _list(
+      normalized
+          ? '/rest/v1/rpc/cc_reporter_locations'
+          : '/rest/v1/rpc/my_reporter_locations',
+      fallback: 'Could not load assigned locations.',
+    )).map(AssignedLocation.fromJson).toList();
+  }
 
-  Future<List<Map<String, dynamic>>> campusMaps() => _list(
-    normalized
-        ? '/rest/v1/rpc/cc_reporter_campuses'
-        : '/rest/v1/rpc/my_reporter_campuses',
-    fallback: 'Could not load campus maps.',
-  );
+  Future<List<Map<String, dynamic>>> campusMaps() async => directTables
+      ? const []
+      : _list(
+          normalized
+              ? '/rest/v1/rpc/cc_reporter_campuses'
+              : '/rest/v1/rpc/my_reporter_campuses',
+          fallback: 'Could not load campus maps.',
+        );
 
-  Future<Map<String, String>> categories() async => normalized
+  Future<Map<String, String>> categories() async => directTables
+      ? {
+          for (final row in await _list(
+            '/rest/v1/categories',
+            query: {'select': 'category_id,name', 'order': 'name,category_id'},
+          ))
+            row['category_id'].toString(): row['name'] as String,
+        }
+      : normalized
       ? {
           for (final row in await _list('/rest/v1/rpc/cc_reporter_categories'))
             row['id'] as String: row['name'] as String,
@@ -285,14 +313,28 @@ class SharedReporterRepository
       'report_updates(status,created_at,note),report_feedback(rating,comment,created_at)';
 
   @override
-  Future<List<CampusReport>> reports() async => (await _list(
-    normalized ? '/rest/v1/rpc/cc_reporter_reports' : '/rest/v1/campus_reports',
-    query: normalized
-        ? const {}
-        : {'select': _reportSelect, 'order': 'created_at.desc,id.desc'},
-  )).map(CampusReport.fromJson).toList();
+  Future<List<CampusReport>> reports() async {
+    if (directTables) return _directReports();
+    return (await _list(
+      normalized
+          ? '/rest/v1/rpc/cc_reporter_reports'
+          : '/rest/v1/campus_reports',
+      query: normalized
+          ? const {}
+          : {'select': _reportSelect, 'order': 'created_at.desc,id.desc'},
+    )).map(CampusReport.fromJson).toList();
+  }
 
   Future<CampusReport> report(String id) async {
+    if (directTables) {
+      final reports = await _directReports(id);
+      if (reports.isEmpty) {
+        throw const ReporterException(
+          'The server has not returned the report yet.',
+        );
+      }
+      return reports.single;
+    }
     final rows = await _list(
       normalized
           ? '/rest/v1/rpc/cc_reporter_reports'
@@ -309,11 +351,98 @@ class SharedReporterRepository
     return CampusReport.fromJson(rows.single);
   }
 
+  AssignedLocation _catalogLocation(Map<String, dynamic> row) =>
+      AssignedLocation(
+        id: row['venue_id'].toString(),
+        campusId: 'venue-catalog',
+        campus: 'Venue catalog',
+        block: row['building'] as String,
+        floor: row['floor']?.toString() ?? 'Unspecified floor',
+        room: row['room_code']?.toString() ?? 'General area',
+        point: reportCoordinates(row),
+      );
+
+  Future<List<CampusReport>> _directReports([String? id]) async {
+    final owner = await _directOwner();
+    final rows = await _list(
+      '/rest/v1/reports',
+      query: {
+        'select':
+            'report_id,category_id,venue_id,title,description,status,created_at,updated_at,rejection_reason,categories(name),venues(venue_id,building,floor,room_code,latitude,longitude)',
+        'reporter_id': 'eq.$owner',
+        if (id != null) 'report_id': 'eq.$id',
+        'order': 'created_at.desc,report_id.desc',
+      },
+    );
+    return rows.map((row) {
+      final venue = row['venues'] as Map<String, dynamic>?;
+      final location = venue == null ? null : _catalogLocation(venue);
+      final status = row['status'] == 'in_progress'
+          ? 'inProgress'
+          : row['status'];
+      return CampusReport.fromJson({
+        'id': row['report_id'],
+        'category_id': row['category_id']?.toString(),
+        'category':
+            (row['categories'] as Map?)?['name'] ?? 'Category unavailable',
+        'location_id': row['venue_id']?.toString(),
+        'venue': location?.label ?? 'Venue unavailable',
+        'latitude': location?.point?.latitude,
+        'longitude': location?.point?.longitude,
+        'title': row['title'],
+        'details': row['description'] ?? '',
+        'report_updates': [
+          {
+            'status': status,
+            'created_at': row['updated_at'] ?? row['created_at'],
+            'note': row['rejection_reason'],
+          },
+        ],
+      });
+    }).toList();
+  }
+
+  Future<Object> _directOwner() async {
+    final current = session ?? (throw const ReporterSessionExpired());
+    final profile = await auth.directProfile(
+      current.reporter.id,
+      current.accessToken,
+    );
+    if (!identical(session, current)) throw const ReporterSessionExpired();
+    return profile['user_id'] as Object;
+  }
+
   String get _token =>
       session?.accessToken ?? (throw const ReporterSessionExpired());
 
   @override
   Future<void> submit(ReportDraft draft) async {
+    if (directTables) {
+      if (draft.photos.isNotEmpty) {
+        throw const ReporterException(
+          'Photo uploads are unavailable for this database.',
+        );
+      }
+      final owner = await _directOwner();
+      await _api.request(
+        '/rest/v1/reports',
+        token: _token,
+        query: {'on_conflict': 'report_id'},
+        prefer: 'resolution=ignore-duplicates,return=minimal',
+        body: {
+          'report_id': draft.id,
+          'reporter_id': owner,
+          'category_id': draft.categoryId,
+          'venue_id': draft.locationId,
+          'title': draft.title,
+          'description': draft.details,
+          'status': 'pending',
+        },
+        fallback:
+            'Could not submit the report with your current database permissions.',
+      );
+      return;
+    }
     await _api.request(
       normalized
           ? '/rest/v1/rpc/cc_submit_report'
@@ -341,6 +470,7 @@ class SharedReporterRepository
 
   @override
   Future<List<String>> photosFor(CampusReport report) async {
+    if (directTables) return const [];
     if (report.draft.photos.isNotEmpty) return report.draft.photos;
     final rows =
         await _api.request(
@@ -377,6 +507,11 @@ class SharedReporterRepository
     String reportId,
     ResolutionFeedback feedback,
   ) async {
+    if (directTables) {
+      throw const ReporterException(
+        'Feedback is unavailable for this database.',
+      );
+    }
     await _api.request(
       normalized
           ? '/rest/v1/rpc/cc_submit_feedback'

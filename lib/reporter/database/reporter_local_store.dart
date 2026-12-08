@@ -18,10 +18,16 @@ class ReporterLocalStore {
   final LocalRecordCodec _codec;
 
   static Future<({ReporterLocalStore database, ReporterSessionStore sessions})>
-  open(Uri project, {required bool legacy}) async {
+  open(Uri project, {required bool legacy, bool directTables = false}) async {
     final namespace = sha256
         .convert(
-          utf8.encode(legacy ? project.origin : "${project.origin}/shared"),
+          utf8.encode(
+            directTables
+                ? "${project.origin}/direct"
+                : legacy
+                ? project.origin
+                : "${project.origin}/shared",
+          ),
         )
         .toString()
         .substring(0, 24);

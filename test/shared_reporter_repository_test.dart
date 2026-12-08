@@ -8,6 +8,120 @@ import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 
 void main() {
+  test(
+    'Direct table mode uses the Auth-linked profile and live venue catalog',
+    () async {
+      final posts = <Map<String, dynamic>>[];
+      final client = MockClient((request) async {
+        final query = request.url.queryParameters;
+        Object body;
+        switch (request.url.path) {
+          case '/auth/v1/token':
+            body = {
+              'access_token': 'user-token',
+              'user': {'id': 'auth-user'},
+            };
+          case '/rest/v1/users':
+            expect(query['auth_id'], 'eq.auth-user');
+            expect(request.headers['authorization'], 'Bearer user-token');
+            body = [
+              {'user_id': '2414240', 'role': 'student', 'is_active': true},
+            ];
+          case '/rest/v1/venues':
+            body = [
+              {
+                'venue_id': 'venue-id',
+                'building': 'Block A',
+                'floor': '1',
+                'room_code': 'A102',
+              },
+            ];
+          case '/rest/v1/categories':
+            body = [
+              {'category_id': 'category-id', 'name': 'Furniture'},
+            ];
+          case '/rest/v1/reports':
+            if (request.method == 'POST') {
+              expect(query['on_conflict'], 'report_id');
+              expect(
+                request.headers['prefer'],
+                contains('resolution=ignore-duplicates'),
+              );
+              posts.add(jsonDecode(request.body) as Map<String, dynamic>);
+              return http.Response('', 204);
+            }
+            expect(query['reporter_id'], 'eq.2414240');
+            expect(query['report_id'], 'eq.report-id');
+            body = [
+              {
+                'report_id': 'report-id',
+                'venue_id': 'venue-id',
+                'category_id': 'category-id',
+                'title': 'Broken chair',
+                'description': 'Loose leg',
+                'status': 'in_progress',
+                'created_at': '2026-12-08T00:00:00Z',
+                'categories': {'name': 'Furniture'},
+                'venues': {
+                  'venue_id': 'venue-id',
+                  'building': 'Block A',
+                  'floor': '1',
+                  'room_code': 'A102',
+                },
+              },
+            ];
+          default:
+            fail('Unexpected request ${request.url.path}');
+        }
+        return http.Response(jsonEncode(body), 200);
+      });
+      addTearDown(client.close);
+      final repo = SharedReporterRepository(
+        'https://example.invalid',
+        'sb_publishable_test',
+        client: client,
+        normalized: true,
+        directTables: true,
+      );
+      expect(
+        (await repo.signIn(
+          email: 'student@example.invalid',
+          password: 'test',
+        )).id,
+        'auth-user',
+      );
+      final venue = (await repo.assignedLocations()).single;
+      expect(venue.point, isNull);
+      expect(await repo.campusMaps(), isEmpty);
+      expect(await repo.categories(), {'category-id': 'Furniture'});
+      await repo.submit(
+        ReportDraft(
+          id: 'report-id',
+          category: 'Furniture',
+          categoryId: 'category-id',
+          venue: venue.label,
+          locationId: venue.id,
+          point: venue.point,
+          title: 'Broken chair',
+          details: 'Loose leg',
+        ),
+      );
+      expect(posts.single, {
+        'report_id': 'report-id',
+        'reporter_id': '2414240',
+        'venue_id': 'venue-id',
+        'category_id': 'category-id',
+        'title': 'Broken chair',
+        'description': 'Loose leg',
+        'status': 'pending',
+      });
+      final report = await repo.report('report-id');
+      expect(report.status, ReportStatus.inProgress);
+      expect(report.draft.venue, contains('A102'));
+      expect(report.draft.point, isNull);
+    },
+  );
+
   test('Shared mode signs in and uses the reporter API contracts', () async {
     const draft = ReportDraft(
       id: 'report-id',

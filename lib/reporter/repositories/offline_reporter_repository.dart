@@ -64,6 +64,7 @@ class OfflineReporterRepository
 
   @override
   bool get isDemo => false;
+  bool get directTables => _cloud.directTables;
 
   ({int generation, ReporterLocalAccount local}) get _active {
     final reporter = account.value;
@@ -224,6 +225,11 @@ class OfflineReporterRepository
 
   @override
   Future<void> submit(ReportDraft draft) async {
+    if (directTables && draft.photos.isNotEmpty) {
+      throw const ReporterException(
+        'Photo uploads are unavailable for this database.',
+      );
+    }
     if (draft.locationId == null ||
         draft.category.trim().isEmpty ||
         draft.title.trim().isEmpty ||
@@ -253,6 +259,11 @@ class OfflineReporterRepository
     String reportId,
     ResolutionFeedback feedback,
   ) async {
+    if (directTables) {
+      throw const ReporterException(
+        'Feedback is unavailable for this database.',
+      );
+    }
     if (feedback.rating < 1 ||
         feedback.rating > 5 ||
         feedback.comment.runes.length > 1000) {

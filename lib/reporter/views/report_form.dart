@@ -600,44 +600,54 @@ class _ReportFormState extends State<ReportForm> {
         validator: _required,
       ),
     ),
-    const SizedBox(height: 34),
-    const Text(
-      'Attach photos (optional)',
-      style: TextStyle(fontWeight: FontWeight.w600),
-    ),
-    const SizedBox(height: 10),
-    if (_photos.isNotEmpty) ...[
-      ReportPhotoStrip(
-        photos: _photos,
-        onRemove: _picking ? null : _model.removePhoto,
+    if (widget.repository case OfflineReporterRepository(directTables: true))
+      const Padding(
+        padding: EdgeInsets.only(top: 24),
+        child: Text(
+          'Photo uploads are unavailable for this database.',
+          style: reporterCaption,
+        ),
+      )
+    else ...[
+      const SizedBox(height: 34),
+      const Text(
+        'Attach photos (optional)',
+        style: TextStyle(fontWeight: FontWeight.w600),
       ),
-      const SizedBox(height: 12),
-    ],
-    if (_photos.length < 3)
-      ReporterCard(
-        color: reporterTint,
-        onTap: _picking ? null : _model.addPhotos,
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            children: [
-              const Icon(Icons.add, size: 34, color: reporterPrimary),
-              Text(
-                _picking ? 'Opening photos…' : 'Add photos',
-                style: const TextStyle(
-                  color: reporterPrimary,
-                  fontWeight: FontWeight.w600,
+      const SizedBox(height: 10),
+      if (_photos.isNotEmpty) ...[
+        ReportPhotoStrip(
+          photos: _photos,
+          onRemove: _picking ? null : _model.removePhoto,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (_photos.length < 3)
+        ReporterCard(
+          color: reporterTint,
+          onTap: _picking ? null : _model.addPhotos,
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              children: [
+                const Icon(Icons.add, size: 34, color: reporterPrimary),
+                Text(
+                  _picking ? 'Opening photos…' : 'Add photos',
+                  style: const TextStyle(
+                    color: reporterPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'JPG or PNG · Up to 3 images · 1 MB each',
-                style: reporterCaption,
-              ),
-            ],
+                const SizedBox(height: 6),
+                const Text(
+                  'JPG or PNG · Up to 3 images · 1 MB each',
+                  style: reporterCaption,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+    ],
     const SizedBox(height: 20),
     const Text(
       'Add enough detail for the maintenance team to understand the problem.',

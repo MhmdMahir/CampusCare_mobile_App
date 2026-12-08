@@ -355,6 +355,13 @@ class _ReportDetailState extends State<ReportDetail> {
           ],
         ),
       )
+    else if (widget.repository case OfflineReporterRepository(
+      directTables: true,
+    ))
+      const Text(
+        'Feedback is unavailable for this database.',
+        style: reporterCaption,
+      )
     else ...[
       FilledButton(onPressed: _feedback, child: const Text('Give feedback')),
       TextButton(

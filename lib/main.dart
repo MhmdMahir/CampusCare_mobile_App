@@ -52,8 +52,21 @@ class _CampusStartupState extends State<_CampusStartup> {
       );
     }
     const legacy = bool.fromEnvironment('CAMPUSCARE_LEGACY_REPORTER_SCHEMA');
-    final cloud = SharedReporterRepository(project, key, normalized: !legacy);
-    final local = await ReporterLocalStore.open(cloud.project, legacy: legacy);
+    const direct = bool.fromEnvironment('CAMPUSCARE_DIRECT_SHARED_SCHEMA');
+    if (legacy && direct) {
+      throw const ReporterException('Choose one database mode.');
+    }
+    final cloud = SharedReporterRepository(
+      project,
+      key,
+      normalized: !legacy,
+      directTables: direct,
+    );
+    final local = await ReporterLocalStore.open(
+      cloud.project,
+      legacy: legacy,
+      directTables: direct,
+    );
     final connectivity = Connectivity();
     Stream<bool> networkChanges() async* {
       try {

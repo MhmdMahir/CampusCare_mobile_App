@@ -38,7 +38,12 @@ class SupabaseReporterSession {
 }
 
 class SupabaseReporterAuth {
-  SupabaseReporterAuth(this._api, {required this.normalized});
+  SupabaseReporterAuth(
+    this._api, {
+    required this.normalized,
+    this.directTables = false,
+  });
+  final bool directTables;
   final bool normalized;
   final SupabaseApi _api;
 
@@ -84,7 +89,35 @@ class SupabaseReporterAuth {
     );
   }
 
+  Future<Map<String, dynamic>> directProfile(String id, String token) async {
+    final rows =
+        await _api.request(
+              '/rest/v1/users',
+              token: token,
+              query: {'select': 'user_id,role,is_active', 'auth_id': 'eq.$id'},
+              fallback:
+                  'Could not read your CampusCare profile from the users table.',
+            )
+            as List;
+    if (rows.length != 1) throw const ReporterAccessRevoked();
+    final row = rows.single as Map<String, dynamic>;
+    if (row['is_active'] != true ||
+        !['student', 'staff'].contains(row['role']) ||
+        row['user_id'] == null) {
+      throw const ReporterAccessRevoked();
+    }
+    return row;
+  }
+
   Future<Reporter> _reporter(String id, String email, String token) async {
+    if (directTables) {
+      final profile = await directProfile(id, token);
+      return (
+        id: id,
+        email: email,
+        role: ReporterRole.values.byName(profile['role'] as String),
+      );
+    }
     final profiles =
         await _api.request(
               normalized
