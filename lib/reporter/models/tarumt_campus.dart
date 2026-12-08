@@ -85,6 +85,13 @@ class TarumtCampus {
   final List<CampusVenue> venues;
   final LatLngBounds bounds;
 
+  TarumtCampus withVenues(Iterable<CampusVenue> locations) => TarumtCampus._(
+    boundary,
+    areas,
+    paths,
+    locations.where((venue) => contains(venue.point)).toList(),
+  );
+
   CampusVenue? venue(String? id) =>
       venues.where((venue) => venue.id == id).firstOrNull;
 

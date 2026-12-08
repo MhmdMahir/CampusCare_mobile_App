@@ -252,6 +252,16 @@ class _ReporterHomeState extends State<ReporterHome> {
                             }),
                           ),
                         ),
+                      if (widget.repository case OfflineReporterRepository(
+                        directTables: true,
+                      ))
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: Text(
+                            'Reference map. Venues appear as pins when they have saved coordinates.',
+                            style: reporterCaption,
+                          ),
+                        ),
                       Expanded(
                         child: () {
                           if (selected?.map case final map?) {

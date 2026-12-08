@@ -29,6 +29,19 @@ void main() {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQIHWP4DwABAgEAHZsowQAAAABJRU5ErkJggg==';
 
   test(
+    'Reference map keeps campus geometry and only supplied in-bounds venues',
+    () {
+      final reference = campus.withVenues([
+        (id: 'outside', name: 'Outside', point: const LatLng(0, 0)),
+        (id: 'saved', name: 'Saved venue', point: campus.bounds.center),
+      ]);
+      expect(reference.boundary, campus.boundary);
+      expect(reference.venues.map((venue) => venue.id), ['saved']);
+      expect(campus.withVenues([]).venues, isEmpty);
+    },
+  );
+
+  test(
     'Demo reports persist, enforce campus bounds and separate accounts',
     () async {
       final documents = await Directory.systemTemp.createTemp('tarumt_test');

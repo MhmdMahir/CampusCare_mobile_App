@@ -8,6 +8,7 @@ import '../models/assigned_location.dart';
 import '../models/campus_reports.dart';
 import '../models/pending_operation.dart';
 import '../models/reporter_campus_map.dart';
+import '../models/tarumt_campus.dart';
 import '../services/reporter_repository.dart';
 
 typedef ReporterSyncStatus = ({
@@ -177,9 +178,28 @@ class OfflineReporterRepository
     );
   }
 
+  late final _referenceMap = TarumtCampus.load();
+
   Future<List<ReporterCampusMap>> campusMaps() async {
     final active = _active;
     final locations = await active.local.locations() ?? const [];
+    if (directTables) {
+      final map = await _referenceMap;
+      if (!_current(active.generation)) return const [];
+      return [
+        ReporterCampusMap(
+          'tarumt-reference',
+          'TAR UMT Kuala Lumpur · Reference map',
+          map.withVenues([
+            for (final venue in locations)
+              if (venue.point case final point?)
+                (id: venue.id, name: venue.label, point: point),
+          ]),
+          locations,
+          attribution: '© OpenStreetMap contributors',
+        ),
+      ];
+    }
     final rows = await active.local.mapRows() ?? const [];
     if (!_current(active.generation)) return const [];
     final byId = {
