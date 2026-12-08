@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -8,18 +9,46 @@ import 'package:uuid/uuid.dart';
 import '../models/assigned_location.dart';
 import '../models/campus_reports.dart';
 import '../services/reporter_repository.dart';
+import '../repositories/offline_reporter_repository.dart';
 
 enum ReportStep { issue, location, details, review, submitted }
 
 class ReportFormViewModel extends ChangeNotifier {
-  ReportFormViewModel(this._repository);
+  ReportFormViewModel(this._repository) {
+    if (_repository is! OfflineReporterRepository) {
+      categories = {for (final name in reportCategories) name: name};
+    }
+  }
 
   final ReporterRepository _repository;
-  final id = const Uuid().v4();
+  String id = const Uuid().v4();
+  String title = '';
+  String details = '';
+  String? draftError;
   final _photos = <String>[];
   List<String> get photos => List.unmodifiable(_photos);
   ReportStep step = ReportStep.issue;
   String? category;
+  Map<String, String> categories = const {};
+  String? categoryError;
+  String? get categoryLabel => categories[category];
+
+  Future<void> loadCategories() async {
+    if (_repository is! OfflineReporterRepository) return;
+    try {
+      categories = await _repository.categories();
+      categoryError = categories.isEmpty
+          ? 'No report categories are available. Ask your campus administrator.'
+          : null;
+    } catch (failure) {
+      categoryError = failure is ReporterException
+          ? failure.message
+          : 'Could not load report categories.';
+    }
+    if (!categories.containsKey(category)) category = null;
+    if (!_disposed) notifyListeners();
+  }
+
   String? error;
   bool saving = false;
   bool pickingPhotos = false;
@@ -57,14 +86,96 @@ class ReportFormViewModel extends ChangeNotifier {
   AssignedLocation? get location =>
       _floorLocations.where((location) => location.room == room).firstOrNull;
 
+  Future<void> restore() async {
+    if (_repository is! OfflineReporterRepository) return;
+    await loadCategories();
+    try {
+      final draft = await _repository.draft();
+      if (_disposed || draft == null) return;
+      id = draft['id'] as String;
+      category = draft['category'] as String?;
+      title = draft['title'] as String;
+      details = draft['details'] as String;
+      campusId = draft['campus_id'] as String?;
+      block = draft['block'] as String?;
+      floor = draft['floor'] as String?;
+      room = draft['room'] as String?;
+      _photos.addAll((draft['photos'] as List).cast<String>());
+      step = ReportStep.values.byName(draft['step'] as String);
+      if (!categories.containsKey(category)) {
+        category = null;
+        step = ReportStep.issue;
+      }
+      if (step != ReportStep.issue) {
+        final previousChoice = (campusId, block, floor, room);
+        await loadLocations();
+        if (location == null ||
+            previousChoice != (campusId, block, floor, room)) {
+          step = ReportStep.location;
+        }
+      }
+    } catch (_) {
+      if (!_disposed) draftError = 'Could not open your saved draft.';
+    }
+  }
+
+  void updateTitle(String value) {
+    title = value;
+    unawaited(persist());
+  }
+
+  void updateDetails(String value) {
+    details = value;
+    unawaited(persist());
+  }
+
+  Future<void> persist() async {
+    if (_disposed ||
+        _repository is! OfflineReporterRepository ||
+        step == ReportStep.submitted ||
+        saving) {
+      return;
+    }
+    if (title.trim().isEmpty &&
+        category == null &&
+        details.trim().isEmpty &&
+        _photos.isEmpty) {
+      return;
+    }
+    try {
+      await _repository.saveDraft({
+        'id': id,
+        'title': title,
+        'details': details,
+        'category': ?category,
+        'step': step.name,
+        'campus_id': ?campusId,
+        'block': ?block,
+        'floor': ?floor,
+        'room': ?room,
+        'photos': photos,
+      });
+      if (!_disposed && draftError != null) {
+        draftError = null;
+        notifyListeners();
+      }
+    } catch (_) {
+      if (_disposed || draftError != null) return;
+      draftError = 'Could not save your draft on this device.';
+      notifyListeners();
+    }
+  }
+
   void go(ReportStep value) {
     step = value;
     error = null;
+    unawaited(persist());
     notifyListeners();
   }
 
   void selectCategory(String? value) {
     category = value;
+    unawaited(persist());
     notifyListeners();
   }
 
@@ -130,12 +241,14 @@ class ReportFormViewModel extends ChangeNotifier {
 
   void _locationChanged() {
     _selectDefaults();
+    unawaited(persist());
     error = null;
     notifyListeners();
   }
 
   void removePhoto(int index) {
     _photos.removeAt(index);
+    unawaited(persist());
     notifyListeners();
   }
 
@@ -170,6 +283,7 @@ class ReportFormViewModel extends ChangeNotifier {
       error = 'Could not open photos. Try again.';
     } finally {
       pickingPhotos = false;
+      unawaited(persist());
       if (!_disposed) notifyListeners();
     }
   }
@@ -188,14 +302,15 @@ class ReportFormViewModel extends ChangeNotifier {
       return;
     }
     final reportPoint = assigned?.point ?? point;
-    if (reportPoint == null) {
+    if (reportPoint == null && _repository.isDemo) {
       go(ReportStep.location);
       showError('Choose where the issue occurred.');
       return;
     }
     final draft = ReportDraft(
       id: id,
-      category: category!,
+      category: categoryLabel!,
+      categoryId: category,
       venue: assigned?.label ?? venue,
       point: reportPoint,
       title: title.trim(),

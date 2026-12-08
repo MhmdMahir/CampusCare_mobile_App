@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
+import 'reporter/database/reporter_local_store.dart';
+import 'reporter/repositories/offline_reporter_repository.dart';
 import 'reporter/views/reporter_app.dart';
 import 'reporter/widgets/reporter_design.dart';
 import 'reporter/services/reporter_repository.dart';
@@ -29,17 +34,57 @@ class _CampusStartup extends StatefulWidget {
 }
 
 class _CampusStartupState extends State<_CampusStartup> {
-  late Future<({TarumtCampus campus, ReporterRepository repository})> _startup =
-      _load();
+  late Future<({TarumtCampus? campus, ReporterRepository repository})>
+  _startup = _load();
 
-  Future<({TarumtCampus campus, ReporterRepository repository})> _load() async {
-    final campus = await TarumtCampus.load();
+  Future<({TarumtCampus? campus, ReporterRepository repository})>
+  _load() async {
+    const demo = bool.fromEnvironment('CAMPUSCARE_DEMO');
+    if (demo) {
+      final campus = await TarumtCampus.load();
+      return (campus: campus, repository: DemoReporterRepository(campus));
+    }
     const project = String.fromEnvironment('SUPABASE_URL');
     const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
-    final repository = project.isEmpty && key.isEmpty
-        ? DemoReporterRepository(campus)
-        : SharedReporterRepository(project, key);
-    return (campus: campus, repository: repository);
+    if (project.isEmpty || key.isEmpty) {
+      throw const ReporterException(
+        'Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to start CampusCare.',
+      );
+    }
+    const legacy = bool.fromEnvironment('CAMPUSCARE_LEGACY_REPORTER_SCHEMA');
+    final cloud = SharedReporterRepository(project, key, normalized: !legacy);
+    final local = await ReporterLocalStore.open(cloud.project, legacy: legacy);
+    final connectivity = Connectivity();
+    Stream<bool> networkChanges() async* {
+      try {
+        yield _connected(await connectivity.checkConnectivity());
+      } catch (_) {
+        // HTTP requests also detect unavailability when no network monitor is installed.
+        yield true;
+      }
+      yield* connectivity.onConnectivityChanged.map(_connected);
+    }
+
+    final repository = OfflineReporterRepository(
+      cloud,
+      local.database,
+      local.sessions,
+      networkChanges(),
+    );
+    _offline = repository;
+    if (!mounted) unawaited(repository.close());
+    return (campus: null, repository: repository);
+  }
+
+  OfflineReporterRepository? _offline;
+
+  bool _connected(List<ConnectivityResult> results) =>
+      results.any((result) => result != ConnectivityResult.none);
+
+  @override
+  void dispose() {
+    if (_offline case final repository?) unawaited(repository.close());
+    super.dispose();
   }
 
   @override
@@ -59,7 +104,8 @@ class _CampusStartupState extends State<_CampusStartup> {
                     children: [
                       Text(switch (snapshot.error) {
                         ReporterException(:final message) => message,
-                        _ => 'Could not load the TAR UMT campus map.',
+                        _ =>
+                          'Could not open CampusCare’s local storage. Try again.',
                       }),
                       TextButton(
                         onPressed: () => setState(() => _startup = _load()),

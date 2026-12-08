@@ -22,7 +22,7 @@ void main() {
     final client = MockClient((request) async {
       final path = request.url.path;
       requests.add(path);
-      expect(request.headers['apikey'], 'publishable-key');
+      expect(request.headers['apikey'], 'sb_publishable_test');
       if (path != '/auth/v1/token') {
         expect(request.headers['authorization'], 'Bearer user-token');
       }
@@ -83,7 +83,7 @@ void main() {
 
     final repository = SharedReporterRepository(
       'https://campus.example.invalid',
-      'publishable-key',
+      'sb_publishable_test',
       client: client,
     );
     final session = await repository.signIn(
@@ -92,7 +92,7 @@ void main() {
     );
     expect(session.role, ReporterRole.staff);
     final location = (await repository.assignedLocations()).single;
-    expect(location.point.latitude, draft.point.latitude);
+    expect(location.point!.latitude, draft.point!.latitude);
     expect(location.label, draft.venue);
     await repository.submit(draft);
     final report = (await repository.reports()).single;
@@ -136,7 +136,7 @@ void main() {
       addTearDown(client.close);
       final repository = SharedReporterRepository(
         'https://campus.example.invalid',
-        'publishable-key',
+        'sb_publishable_test',
         client: client,
       );
       await repository.requestPasswordReset('student@example.invalid');

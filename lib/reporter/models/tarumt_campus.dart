@@ -18,38 +18,65 @@ class TarumtCampus {
   static Future<TarumtCampus> load() async =>
       TarumtCampus.fromGeoJson(await rootBundle.loadString(campusAsset));
 
-  factory TarumtCampus.fromGeoJson(String source) {
-    final data = jsonDecode(source) as Map<String, dynamic>;
+  factory TarumtCampus.fromGeoJson(String source) =>
+      TarumtCampus.fromFeatures(jsonDecode(source) as Map<String, dynamic>);
+
+  factory TarumtCampus.fromFeatures(
+    Map<String, dynamic> data, {
+    List<CampusVenue>? assignedVenues,
+  }) {
     final areas = <CampusShape>[];
     final paths = <CampusShape>[];
     final venues = <CampusVenue>[];
-    late List<LatLng> boundary;
+    List<LatLng>? boundary;
 
-    for (final feature in data['features'] as List<dynamic>) {
-      final properties = feature['properties'];
-      final geometry = feature['geometry'];
-      final coordinates = geometry['coordinates'] as List<dynamic>;
-      final kind = properties['kind'] as String;
-      switch (geometry['type']) {
-        case 'Point':
-          venues.add((
-            id: properties['id'] as String,
-            name: properties['name'] as String,
-            point: _point(coordinates),
-          ));
-        case 'LineString':
-          paths.add((kind: kind, points: coordinates.map(_point).toList()));
-        case 'Polygon':
-          final points = (coordinates.first as List).map(_point).toList();
-          if (kind == 'boundary') {
-            boundary = points;
-          } else {
-            areas.add((kind: kind, points: points));
-          }
+    try {
+      if (data['type'] != 'FeatureCollection') {
+        throw const FormatException('Expected GeoJSON');
       }
+      for (final feature in data['features'] as List) {
+        final properties = feature['properties'] as Map;
+        final geometry = feature['geometry'] as Map;
+        final coordinates = geometry['coordinates'] as List;
+        final kind = properties['kind'] as String? ?? '';
+        switch (geometry['type']) {
+          case 'Point':
+            if (assignedVenues == null) {
+              venues.add((
+                id: properties['id'] as String,
+                name: properties['name'] as String,
+                point: _point(coordinates),
+              ));
+            }
+          case 'LineString':
+            paths.add((kind: kind, points: coordinates.map(_point).toList()));
+          case 'Polygon':
+            final points = (coordinates.first as List).map(_point).toList();
+            if (kind == 'boundary') {
+              if (boundary != null || points.toSet().length < 3) {
+                throw const FormatException(
+                  'Expected one campus boundary with at least three points',
+                );
+              }
+              boundary = points.first == points.last
+                  ? points
+                  : [...points, points.first];
+            } else {
+              areas.add((kind: kind, points: points));
+            }
+        }
+      }
+    } on TypeError {
+      throw const FormatException('Invalid campus map feature');
+    } on StateError {
+      throw const FormatException('Missing campus map geometry');
+    } on RangeError {
+      throw const FormatException('Incomplete campus map coordinates');
     }
-
-    return TarumtCampus._(boundary, areas, paths, venues);
+    if (boundary == null) {
+      throw const FormatException('Missing campus boundary');
+    }
+    return TarumtCampus._(boundary, areas, paths, assignedVenues ?? venues);
   }
 
   final List<LatLng> boundary;
@@ -61,10 +88,17 @@ class TarumtCampus {
   CampusVenue? venue(String? id) =>
       venues.where((venue) => venue.id == id).firstOrNull;
 
-  static LatLng _point(dynamic coordinates) => LatLng(
-    (coordinates[1] as num).toDouble(),
-    (coordinates[0] as num).toDouble(),
-  );
+  static LatLng _point(dynamic coordinates) {
+    final latitude = (coordinates[1] as num).toDouble();
+    final longitude = (coordinates[0] as num).toDouble();
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude.abs() > 90 ||
+        longitude.abs() > 180) {
+      throw const FormatException('Invalid campus coordinate');
+    }
+    return LatLng(latitude, longitude);
+  }
 
   bool contains(LatLng point) {
     if (!point.latitude.isFinite || !point.longitude.isFinite) return false;

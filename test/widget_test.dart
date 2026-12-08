@@ -12,6 +12,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +102,53 @@ void main() {
       );
     },
   );
+
+  testWidgets('Registration validates credentials and returns to sign-in', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var signups = 0;
+    final client = MockClient((request) async {
+      expect(request.url.path, '/auth/v1/signup');
+      expect(request.body, contains('reporter@example.invalid'));
+      signups++;
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: reporterTheme(),
+        home: ReporterApp(
+          repository: SharedReporterRepository(
+            'https://example.invalid',
+            'sb_publishable_test',
+            client: client,
+          ),
+        ),
+      ),
+    );
+    Future<void> tap(String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Create an account');
+    expect(find.text('Create account'), findsOneWidget);
+    await tap('Register');
+    expect(find.text('Enter a valid campus email.'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'reporter@example.invalid');
+    await tester.enterText(fields.at(1), 'test-password');
+    await tester.enterText(fields.at(2), 'test-password');
+    await tap('Register');
+    expect(signups, 1);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.textContaining('Registration requested.'), findsOneWidget);
+  });
 
   testWidgets('Signs in, submits a venue report and opens it from the map', (
     tester,

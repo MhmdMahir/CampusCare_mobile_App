@@ -1,50 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
 import '../models/tarumt_campus.dart';
+import '../repositories/offline_reporter_repository.dart';
 import '../services/reporter_repository.dart';
 import '../view_models/reporter_session_view_model.dart';
 import '../widgets/reporter_design.dart';
 import 'reporter_home.dart';
+import 'registration_page.dart';
 
-class ReporterApp extends StatefulWidget {
-  const ReporterApp({
-    super.key,
-    required this.campus,
-    required this.repository,
-  });
+class ReporterApp extends StatelessWidget {
+  const ReporterApp({super.key, this.campus, required this.repository});
 
-  final TarumtCampus campus;
+  final TarumtCampus? campus;
   final ReporterRepository repository;
 
   @override
-  State<ReporterApp> createState() => _ReporterAppState();
+  Widget build(BuildContext context) => ChangeNotifierProvider(
+    create: (_) => ReporterSessionViewModel(repository),
+    child: Consumer<ReporterSessionViewModel>(
+      builder: (context, model, _) {
+        if (model.restoring) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Restoring session',
+              ),
+            ),
+          );
+        }
+        if (model.reporter case final reporter?) {
+          final home = ReporterHome(
+            key: ValueKey(reporter.id),
+            campus: campus,
+            repository: repository,
+            reporter: reporter,
+            onSignOut: model.signOut,
+          );
+          if (repository is OfflineReporterRepository) {
+            return _ReporterNavigator(key: ValueKey(reporter.id), home: home);
+          }
+          return home;
+        }
+        return _ReporterSignIn(repository: repository, model: model);
+      },
+    ),
+  );
 }
 
-class _ReporterAppState extends State<ReporterApp> {
-  late final _model = ReporterSessionViewModel(widget.repository);
+class _ReporterNavigator extends StatefulWidget {
+  const _ReporterNavigator({super.key, required this.home});
+  final ReporterHome home;
 
   @override
-  void dispose() {
-    _model.dispose();
-    super.dispose();
-  }
+  State<_ReporterNavigator> createState() => _ReporterNavigatorState();
+}
+
+class _ReporterNavigatorState extends State<_ReporterNavigator> {
+  final _navigator = GlobalKey<NavigatorState>();
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _model,
-    builder: (context, _) {
-      if (_model.reporter case final reporter?) {
-        return ReporterHome(
-          key: ValueKey(reporter.id),
-          campus: widget.campus,
-          repository: widget.repository,
-          reporter: reporter,
-          onSignOut: _model.signOut,
-        );
-      }
-      return _ReporterSignIn(repository: widget.repository, model: _model);
-    },
+  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) => _navigator.currentState?.pop(result),
+    child: Navigator(
+      key: _navigator,
+      onGenerateRoute: (_) =>
+          MaterialPageRoute<void>(builder: (_) => widget.home),
+    ),
   );
 }
 
@@ -73,7 +96,7 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
   Future<void> _signIn([ReporterRole role = ReporterRole.student]) =>
       widget.model.signIn(_email.text, _password.text, role);
 
-  void _forgotPassword(SharedReporterRepository repository) {
+  void _forgotPassword(ReporterAccountActions repository) {
     Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -192,13 +215,15 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
                       ],
                     ),
                   ),
-                  if (repository is SharedReporterRepository)
+                  if (repository is ReporterAccountActions)
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: _loading
                             ? null
-                            : () => _forgotPassword(repository),
+                            : () => _forgotPassword(
+                                repository as ReporterAccountActions,
+                              ),
                         child: const Text('Forgot password?'),
                       ),
                     ),
@@ -207,6 +232,34 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
                     onPressed: _loading ? null : _signIn,
                     child: Text(_loading ? 'Signing in…' : 'Sign in'),
                   ),
+                  if (repository is ReporterAccountActions)
+                    TextButton(
+                      onPressed: _loading
+                          ? null
+                          : () async {
+                              final registered = await Navigator.push<bool>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => RegistrationPage(
+                                    accounts:
+                                        repository as ReporterAccountActions,
+                                    initialEmail: _email.text.trim(),
+                                  ),
+                                ),
+                              );
+                              if (!context.mounted || registered != true) {
+                                return;
+                              }
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Registration requested. Follow any confirmation email and ask your campus administrator to enable your profile.',
+                                  ),
+                                ),
+                              );
+                            },
+                      child: const Text('Create an account'),
+                    ),
                 ],
                 if (_error case final error?) ...[
                   const SizedBox(height: 10),
@@ -237,7 +290,7 @@ class _PasswordRecovery extends StatefulWidget {
     required this.repository,
     required this.initialEmail,
   });
-  final SharedReporterRepository repository;
+  final ReporterAccountActions repository;
   final String initialEmail;
 
   @override

@@ -21,6 +21,8 @@ samples, guidance on mobile development, and a full API reference.
 
 See the [campus map and reporter guide](docs/tarumt-reporter.md) for the feature-branch setup, Android Studio steps, reporting workflow and shared database setup.
 
+See the [reporter offline integration guide](docs/reporter-offline-integration.md) for configuration, account setup, database operations, sync, and verification.
+
 ## Onboarding: just cloned the repo?
 
 ### 1. Install prerequisites
@@ -54,7 +56,7 @@ Start an emulator/simulator or plug in a device, then:
 
 ```sh
 flutter devices   # confirm a device is listed
-flutter run
+flutter run --dart-define=CAMPUSCARE_DEMO=true
 ```
 
 Hot reload: press `r` in the terminal. Hot restart: `R`. Quit: `q`.
