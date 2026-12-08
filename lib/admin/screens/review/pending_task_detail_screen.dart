@@ -33,7 +33,13 @@ class PendingTaskDetailScreen extends StatelessWidget {
     );
     if (ok != true) return;
     await Repos.tasks.approveCompletion(task.id);
-    if (context.mounted) Navigator.pop(context);
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger.showSnackBar(
+        const SnackBar(content: Text('Task Approved.')
+        )
+    );
   }
 
   @override

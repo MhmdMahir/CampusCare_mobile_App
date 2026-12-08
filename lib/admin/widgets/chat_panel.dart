@@ -5,7 +5,7 @@ import '../../admin/services/chatbot_service.dart';
 class ChatPanel extends StatefulWidget {
   const ChatPanel({super.key, this.send});
 
-  final Future<String> Function(String)? send;
+  final Future<ChatReply> Function(String)? send;
 
   @override
   State<ChatPanel> createState() => _ChatPanelState();
@@ -19,7 +19,8 @@ class _ChatPanelState extends State<ChatPanel> {
   ];
 
   final _input = TextEditingController();
-  final _messages = <({bool fromUser, String text})>[];
+  final _messages =
+      <({bool fromUser, String text, List<Map<String, dynamic>> widgets})>[];
   bool _waiting = false;
 
   @override
@@ -33,13 +34,17 @@ class _ChatPanelState extends State<ChatPanel> {
     if (text.isEmpty || _waiting) return;
     _input.clear();
     setState(() {
-      _messages.add((fromUser: true, text: text));
+      _messages.add((fromUser: true, text: text, widgets: const []));
       _waiting = true;
     });
     final reply = await (widget.send ?? ChatService().send)(text);
     if (!mounted) return;
     setState(() {
-      _messages.add((fromUser: false, text: reply));
+      _messages.add((
+        fromUser: false,
+        text: reply.text,
+        widgets: reply.widgets,
+      ));
       _waiting = false;
     });
   }
@@ -107,8 +112,10 @@ class _ChatPanelState extends State<ChatPanel> {
                         reverse: true,
                         padding: const EdgeInsets.all(16),
                         children: [
-                          for (final m in _messages.reversed)
+                          for (final m in _messages.reversed) ...[
+                            for (final w in m.widgets.reversed) _card(w),
                             _bubble(m.fromUser, m.text, scheme),
+                          ],
                         ],
                       ),
               ),
@@ -151,6 +158,49 @@ class _ChatPanelState extends State<ChatPanel> {
         ),
       ),
     );
+  }
+
+  String _day(Object? iso) => '$iso'.split('T').first;
+
+  Widget _card(Map<String, dynamic> w) {
+    switch (w['type']) {
+      case 'task_card':
+        return Card(
+          child: ListTile(
+            title: Text('${w['title']}'),
+            subtitle: Text(
+              '${w['assignee'] ?? 'Unassigned'} · due ${_day(w['due_date'])}',
+            ),
+            trailing: Text('${w['status']}'),
+          ),
+        );
+      case 'report_card':
+        return Card(
+          child: ListTile(
+            title: Text('${w['title']}'),
+            subtitle: Text('${w['venue']} ${w['room'] ?? ''}'.trim()),
+            trailing: Text('${w['status']}'),
+          ),
+        );
+      case 'venue_card':
+        return Card(
+          child: ListTile(
+            title: Text('${w['name']}'),
+            subtitle: Text('${w['description'] ?? ''}'),
+          ),
+        );
+      case 'workload_row':
+        return Card(
+          child: ListTile(
+            title: Text('${w['assignee']}'),
+            subtitle: Text(
+              '${w['overdue']} overdue · ${w['inProgress']} in progress',
+            ),
+          ),
+        );
+      default:
+        return const SizedBox.shrink();
+    }
   }
 
   Widget _bubble(bool fromUser, String text, ColorScheme scheme) => Align(

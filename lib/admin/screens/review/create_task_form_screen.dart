@@ -67,7 +67,12 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
         description: instructions.isEmpty ? null : instructions,
       ),
     );
-    if (mounted) Navigator.popUntil(context, (r) => r.isFirst);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.popUntil(context, (r) => r.isFirst);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Task Created.'))
+    );
   }
 
   @override
@@ -83,22 +88,6 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           SummaryCard(r.title, r.subtitle),
-          const SizedBox(height: 18),
-          DbBuilder(
-            load: () => Repos.users.getAll(role: UserRole.maintenance),
-            builder: (context, staff) => DropdownMenu<String>(
-              expandedInsets: EdgeInsets.zero,
-              label: const Text('Assign to'),
-              hintText: 'Select maintenance staff',
-              helperText:
-                  'Optional. Leave empty to let maintenance staff self-assign.',
-              onSelected: (s) => setState(() => _assignee = s),
-              dropdownMenuEntries: [
-                for (final s in staff)
-                  DropdownMenuEntry(value: s.userId, label: s.name),
-              ],
-            ),
-          ),
           const SizedBox(height: 18),
           DropdownMenu<TaskPriority>(
             expandedInsets: EdgeInsets.zero,
