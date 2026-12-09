@@ -13,6 +13,7 @@ The Admin (`zhenyu`) and Maintenance (`huixin`) branches target the supplied Sup
    flutter run \
      --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
      --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLIC_KEY
+      --dart-define=CAMPUSCARE_DIRECT_SHARED_SCHEMA=true
    ```
 
    Demo mode is a separate, explicit launch option with local sample reports and the bundled map, primarily for native devices.
