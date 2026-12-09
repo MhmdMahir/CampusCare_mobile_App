@@ -4,7 +4,7 @@ import '../repositories/repositories.dart';
 
 import '../../stub/sample_data.dart';
 
-import 'login_screen.dart';
+import '../../shared/screens/login_screen.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import '../widgets/widgets.dart';
 

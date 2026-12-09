@@ -10,8 +10,8 @@ class SupabaseAuthService {
   // Paste from Supabase dashboard → Project Settings → API keys.
   // Publishable key only: it ships inside the app anyway, and RLS protects
   // the data. NEVER put the secret (sb_secret_ / service_role) key here.
-  static const _url = 'https://gxuddxxqlkqkujnatpqi.supabase.co';
-  static const _key = 'sb_publishable_4Y0ysiNXHCqLlHxnEfWZiA_zwm7pWgs';
+  static const url = 'https://gxuddxxqlkqkujnatpqi.supabase.co';
+  static const publishableKey = 'sb_publishable_4Y0ysiNXHCqLlHxnEfWZiA_zwm7pWgs';
 
   static bool _ready = false;
 
@@ -21,8 +21,8 @@ class SupabaseAuthService {
 
   /// Call once in main() before runApp. Restores a saved session if there is one.
   static Future<void> init() async {
-    if (_url.isEmpty || _key.isEmpty) return;
-    await Supabase.initialize(url: _url, publishableKey: _key);
+    if (url.isEmpty || publishableKey.isEmpty) return;
+    await Supabase.initialize(url: url, publishableKey: publishableKey);
     _ready = true;
     if (instance.isSignedIn) Repos.useSupabase();
   }
