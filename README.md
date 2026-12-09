@@ -17,13 +17,17 @@ For help getting started with Flutter development, view the
 samples, guidance on mobile development, and a full API reference.
 # CampusCare_mobile_App
 
+## TAR UMT KL Campus reporting
+
+See the [campus map and reporter guide](docs/tarumt-reporter.md) for the feature-branch setup, Android Studio steps, reporting workflow and shared database setup.
+
 ## Onboarding: just cloned the repo?
 
 ### 1. Install prerequisites
 
 | Tool | Version | Check |
 |------|---------|-------|
-| Flutter SDK | stable, Dart `^3.13.7` (we use Flutter 3.47.x) | `flutter --version` |
+| Flutter SDK | stable, Dart `^3.12.0` (we use Flutter 3.47.x) | `flutter --version` |
 | Android Studio (Android SDK + emulator) | latest | `flutter doctor` |
 | Xcode + CocoaPods (macOS only, for iOS) | latest | `flutter doctor` |
 
