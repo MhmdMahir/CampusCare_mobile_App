@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
 import '../services/reporter_repository.dart';
+import '../view_models/report_detail_view_model.dart';
+import '../repositories/offline_reporter_repository.dart';
+import '../models/pending_operation.dart';
 import '../widgets/reporter_design.dart';
 
 enum ReportDetailAction { reports, map }
@@ -38,58 +42,46 @@ class ReportDetail extends StatefulWidget {
 }
 
 class _ReportDetailState extends State<ReportDetail> {
-  late CampusReport _report = widget.report;
-  late Future<List<String>> _photos = widget.repository.photosFor(_report);
+  late final _model = ReportDetailViewModel(widget.repository, widget.report);
+  CampusReport get _report => _model.report;
+  Future<void> _refresh() => _model.refresh();
 
-  Future<void> _refresh() async {
-    try {
-      final reports = await widget.repository.reports();
-      final updated = reports
-          .where((item) => item.draft.id == _report.draft.id)
-          .firstOrNull;
-      if (mounted && updated != null) {
-        setState(() {
-          _report = updated;
-          _photos = widget.repository.photosFor(updated);
-        });
-      }
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error is ReporterException
-                ? error.message
-                : 'Could not refresh this report.',
-          ),
-        ),
-      );
-    }
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
   }
 
   Future<void> _feedback() async {
-    final feedback = await Navigator.push<ResolutionFeedback>(
+    final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => _FeedbackPage(
-          onSave: (value) =>
-              widget.repository.giveFeedback(_report.draft.id, value),
+        builder: (_) => _FeedbackPage(onSave: _model.saveFeedback),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    final queued = widget.repository is OfflineReporterRepository;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          queued
+              ? 'Feedback saved. It will sync when connected.'
+              : 'Feedback submitted.',
         ),
       ),
     );
-    if (!mounted || feedback == null) return;
-    setState(
-      () => _report = CampusReport(
-        _report.draft,
-        _report.updates,
-        feedback: feedback,
-      ),
-    );
-    await _refresh();
+    await _model.feedbackSaved();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ChangeNotifierProvider.value(
+    value: _model,
+    child: Consumer<ReportDetailViewModel>(
+      builder: (context, _, _) => _screen(context),
+    ),
+  );
+
+  Widget _screen(BuildContext context) {
     if (widget.fromMap) return _mapDetails(context);
     final reference = reportReference(_report.draft.id);
     final (title, subtitle) = switch (_report.status) {
@@ -125,6 +117,26 @@ class _ReportDetailState extends State<ReportDetail> {
             padding: const EdgeInsets.fromLTRB(16, 23, 16, 28),
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
+              if (_model.error case final error?)
+                Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              for (final operation in _model.pending)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: ReporterCard(
+                    color: reporterTint,
+                    child: Text(
+                      operation.error == null
+                          ? (operation.kind == SyncOperationKind.report
+                                ? 'Report saved on this device · Waiting to sync'
+                                : 'Feedback saved on this device · Waiting to sync')
+                          : '${operation.error} Open Synchronization from Home to retry or discard.',
+                      style: reporterCaption,
+                    ),
+                  ),
+                ),
               ...content,
               const SizedBox(height: 14),
               _reportInformation(),
@@ -337,9 +349,18 @@ class _ReportDetailState extends State<ReportDetail> {
           children: [
             const Text('Your feedback', style: reporterTitle),
             Text('${feedback.rating} of 5'),
+            if (_report.feedbackAt case final submitted?)
+              Text(reportDate(context, submitted), style: reporterCaption),
             if (feedback.comment.isNotEmpty) Text(feedback.comment),
           ],
         ),
+      )
+    else if (widget.repository case OfflineReporterRepository(
+      directTables: true,
+    ))
+      const Text(
+        'Feedback is unavailable for this database.',
+        style: reporterCaption,
       )
     else ...[
       FilledButton(onPressed: _feedback, child: const Text('Give feedback')),
@@ -373,15 +394,14 @@ class _ReportDetailState extends State<ReportDetail> {
   );
 
   Widget _attachments({bool placeholder = false}) => FutureBuilder(
-    future: _photos,
+    future: _model.photos,
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return const LinearProgressIndicator();
       }
       if (snapshot.hasError) {
         return TextButton.icon(
-          onPressed: () =>
-              setState(() => _photos = widget.repository.photosFor(_report)),
+          onPressed: () => _model.retryPhotos(),
           icon: const Icon(Icons.refresh),
           label: const Text('Retry loading photos'),
         );
@@ -490,44 +510,27 @@ class _FeedbackPage extends StatefulWidget {
 
 class _FeedbackPageState extends State<_FeedbackPage> {
   final _comment = TextEditingController();
-  int _rating = 0;
-  bool _saving = false;
-  String? _error;
-
   @override
   void dispose() {
     _comment.dispose();
     super.dispose();
   }
 
-  Future<void> _save() async {
-    final value = (rating: _rating, comment: _comment.text.trim());
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await widget.onSave(value);
-      if (mounted) Navigator.pop(context, value);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = error is ReporterException
-            ? error.message
-            : 'Could not save feedback. Try again.';
-      });
-    }
-  }
-
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
+  Widget build(BuildContext context) => ChangeNotifierProvider(
+    create: (_) => FeedbackViewModel(widget.onSave),
+    child: Consumer<FeedbackViewModel>(
+      builder: (context, model, _) => _form(context, model),
+    ),
+  );
+
+  Widget _form(BuildContext context, FeedbackViewModel model) => PopScope(
+    canPop: !model.saving,
     child: Scaffold(
       appBar: reporterHeader(
         'Report feedback',
         'Optional · Help us improve',
-        onBack: _saving ? null : () => Navigator.maybePop(context),
+        onBack: model.saving ? null : () => Navigator.maybePop(context),
       ),
       body: SafeArea(
         child: ListView(
@@ -551,12 +554,14 @@ class _FeedbackPageState extends State<_FeedbackPage> {
                         Expanded(
                           child: IconButton(
                             tooltip: 'Rate $star of 5',
-                            onPressed: _saving
+                            onPressed: model.saving
                                 ? null
-                                : () => setState(() => _rating = star),
+                                : () => model.selectRating(star),
                             color: reporterPrimary,
                             icon: Icon(
-                              star <= _rating ? Icons.star : Icons.star_border,
+                              star <= model.rating
+                                  ? Icons.star
+                                  : Icons.star_border,
                               size: 28,
                             ),
                           ),
@@ -574,7 +579,7 @@ class _FeedbackPageState extends State<_FeedbackPage> {
             const SizedBox(height: 12),
             TextField(
               controller: _comment,
-              enabled: !_saving,
+              enabled: !model.saving,
               minLines: 5,
               maxLines: 7,
               maxLength: 1000,
@@ -587,18 +592,25 @@ class _FeedbackPageState extends State<_FeedbackPage> {
               'Your feedback helps improve campus facilities and maintenance services.',
               style: reporterCaption,
             ),
-            if (_error case final error?)
+            if (model.error case final error?)
               Text(
                 error,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: _rating == 0 || _saving ? null : _save,
-              child: Text(_saving ? 'Saving…' : 'Submit feedback'),
+              onPressed: model.rating == 0 || model.saving
+                  ? null
+                  : () async {
+                      final saved = await model.submit(_comment.text);
+                      if (context.mounted && saved) {
+                        Navigator.pop(context, true);
+                      }
+                    },
+              child: Text(model.saving ? 'Saving…' : 'Submit feedback'),
             ),
             TextButton(
-              onPressed: _saving ? null : () => Navigator.pop(context),
+              onPressed: model.saving ? null : () => Navigator.pop(context),
               child: const Text('Skip feedback'),
             ),
           ],

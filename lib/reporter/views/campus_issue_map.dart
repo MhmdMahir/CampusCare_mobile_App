@@ -16,6 +16,7 @@ class CampusIssueMap extends StatefulWidget {
     this.pickOnly = false,
     this.onReportHere,
     this.canReportAtPin = true,
+    this.attribution = '© OpenStreetMap contributors',
     this.onOpenReport,
   });
 
@@ -25,6 +26,7 @@ class CampusIssueMap extends StatefulWidget {
   final bool pickOnly;
   final void Function(LatLng?, CampusVenue?)? onReportHere;
   final bool canReportAtPin;
+  final String? attribution;
   final ValueChanged<CampusReport>? onOpenReport;
 
   @override
@@ -137,9 +139,11 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
     );
     final groups = <LatLng, List<CampusReport>>{};
     for (final report in widget.reports) {
-      if ((_filter == null || report.status == _filter) &&
-          _campus.contains(report.draft.point)) {
-        groups.putIfAbsent(report.draft.point, () => []).add(report);
+      final point = report.draft.point;
+      if (point != null &&
+          (_filter == null || report.status == _filter) &&
+          _campus.contains(point)) {
+        groups.putIfAbsent(point, () => []).add(report);
       }
     }
 
@@ -327,31 +331,25 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
                   ),
                 ),
               ),
-              Positioned(
-                bottom: 2,
-                right: 5,
-                child: Material(
-                  color: Colors.white,
-                  child: InkWell(
-                    onTap: () => showAboutDialog(
-                      context: context,
-                      applicationName: 'TAR UMT KL Campus map',
-                      children: const [
-                        SelectableText(
-                          '© OpenStreetMap contributors. Open Database License (ODbL).\nhttps://www.openstreetmap.org/copyright',
+              if (widget.attribution case final attribution?)
+                Positioned(
+                  bottom: 2,
+                  right: 5,
+                  left: 5,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Material(
+                      color: Colors.white,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Text(
+                          attribution,
+                          style: const TextStyle(fontSize: 11),
                         ),
-                      ],
-                    ),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Text(
-                        '© OpenStreetMap contributors',
-                        style: TextStyle(fontSize: 11),
                       ),
                     ),
                   ),
                 ),
-              ),
               if (selectedReports != null &&
                   issueVenue != null &&
                   query.isEmpty)
