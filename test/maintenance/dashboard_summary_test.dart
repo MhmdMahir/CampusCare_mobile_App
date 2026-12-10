@@ -74,4 +74,18 @@ void main() {
     expect(_task('X', TaskStatus.open, assignedTo: null).isAvailable, isTrue);
     expect(_task('Y', TaskStatus.assigned).isAvailable, isFalse);
   });
+
+  test('task due within 24 hours needs attention', () {
+    final summary = DashboardSummary.from(
+      available: const [],
+      mine: [
+        _task('SOON', TaskStatus.assigned, dueAt: DateTime(2026, 12, 16, 8)),
+        _task('LATER', TaskStatus.assigned, dueAt: DateTime(2026, 12, 18)),
+      ],
+      now: now,
+    );
+
+    expect(summary.needsAttention.map((t) => t.id), ['SOON']);
+    expect(summary.activeTasks.map((t) => t.id), ['LATER']);
+  });
 }

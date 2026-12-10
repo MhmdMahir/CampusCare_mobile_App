@@ -11,11 +11,13 @@ class ProfilePage extends StatefulWidget {
     required this.userId,
     required this.userService,
     this.onLogout,
+    this.onTestReminder,
   });
 
   final String userId;
   final UserService userService;
   final VoidCallback? onLogout;
+  final VoidCallback? onTestReminder;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -148,6 +150,17 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
         const SizedBox(height: 32),
+        if (widget.onTestReminder != null) ...[
+          SizedBox(
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: widget.onTestReminder,
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: const Text('Send test reminder'),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         SizedBox(
           height: 48,
           child: OutlinedButton(

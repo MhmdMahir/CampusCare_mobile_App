@@ -36,7 +36,10 @@ class DashboardSummary {
         .length;
 
     final attention = mine
-        .where((t) => t.status == TaskStatus.rework || t.isOverdueAt(today))
+        .where((t) =>
+            t.status == TaskStatus.rework ||
+            t.isOverdueAt(today) ||
+            t.isDueSoonAt(today))
         .toList()
       ..sort(_byDueDate);
     final attentionIds = attention.map((t) => t.id).toSet();

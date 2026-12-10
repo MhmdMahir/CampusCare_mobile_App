@@ -122,4 +122,14 @@ class MaintenanceTask {
   }
 
   bool get isOverdue => isOverdueAt(DateTime.now());
+
+  bool isDueSoonAt(DateTime now, {Duration within = const Duration(hours: 24)}) {
+    if (dueAt == null || isOverdueAt(now)) return false;
+    if (status != TaskStatus.assigned && status != TaskStatus.rework) {
+      return false;
+    }
+    return !dueAt!.isAfter(now.add(within));
+  }
+
+  bool get isDueSoon => isDueSoonAt(DateTime.now());
 }

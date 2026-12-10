@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'models/app_notification.dart';
@@ -11,6 +14,7 @@ import 'pages/task_detail_page.dart';
 import 'pages/task_list_page.dart';
 import 'services/draft_store.dart';
 import 'services/notification_service.dart';
+import 'services/reminder_service.dart';
 import 'services/task_service.dart';
 import 'services/user_service.dart';
 
@@ -35,6 +39,8 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
   final _notificationService = NotificationService();
   final _userService = UserService();
   final _draftStore = DraftStore();
+  final _reminderService = ReminderService();
+  StreamSubscription<List<MaintenanceTask>>? _reminderSubscription;
   final _taskTab = ValueNotifier<TaskTab>(TaskTab.available);
   late final Stream<List<AppNotification>> _notificationStream;
   int _index = 0;
@@ -44,12 +50,47 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
     super.initState();
     _notificationStream =
         _notificationService.watchNotifications(widget.userId);
+    _startReminders();
   }
 
   @override
   void dispose() {
+    _reminderSubscription?.cancel();
     _taskTab.dispose();
     super.dispose();
+  }
+
+  Future<void> _startReminders() async {
+    if (!ReminderService.isSupported) return;
+    try {
+      await _reminderService.init();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    _reminderSubscription =
+        _taskService.watchWorkerTasks(widget.userId).listen(
+      (tasks) async {
+        try {
+          await _reminderService.sync(tasks, userId: widget.userId);
+        } catch (_) {}
+      },
+      onError: (_) {},
+    );
+  }
+
+  Future<void> _sendTestReminder() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _reminderService.sendTestReminder();
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Test reminder scheduled for 10 seconds from now.'),
+      ));
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not schedule a reminder. $error')),
+      );
+    }
   }
 
   void _goTo(int index) => setState(() => _index = index);
@@ -125,6 +166,9 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
         userId: widget.userId,
         userService: _userService,
         onLogout: widget.onLogout,
+        onTestReminder: kDebugMode && ReminderService.isSupported
+            ? _sendTestReminder
+            : null,
       ),
     ];
 

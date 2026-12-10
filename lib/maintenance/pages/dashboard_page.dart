@@ -258,6 +258,12 @@ class _TaskTile extends StatelessWidget {
                     'Overdue',
                     style: textTheme.labelMedium
                         ?.copyWith(color: theme.colorScheme.error),
+                  )
+                else if (task.isDueSoon)
+                  Text(
+                    'Due soon',
+                    style: textTheme.labelMedium
+                        ?.copyWith(color: theme.colorScheme.tertiary),
                   ),
               ],
             ),
