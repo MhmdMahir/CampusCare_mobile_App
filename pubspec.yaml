@@ -48,6 +48,10 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   pointycastle: ^4.0.0
   crypto: ^3.0.8
+  sqflite: ^2.4.6
+  sqflite_common: ^2.5.17
+  sqflite_common_ffi: ^2.4.7
+  sqflite_common_ffi_web: ^1.3.2
 
 dev_dependencies:
   flutter_test:

@@ -1,4 +1,17 @@
-import 'package:sembast_web/sembast_web.dart';
+import 'package:sembast_web/sembast_web.dart' as legacy;
+import 'package:sqflite_common/sqlite_api.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
-Future<Database> openReporterDatabase(String namespace) =>
-    databaseFactoryWeb.openDatabase('campuscare-$namespace', version: 1);
+import 'reporter_sqlite_schema.dart';
+
+Future<Database> openReporterDatabase(String namespace) {
+  final name = 'campuscare-$namespace';
+  return openReporterSqliteDatabase(
+    databaseFactoryFfiWeb,
+    '$name.sqlite',
+    openLegacy: () async {
+      if (!await legacy.databaseFactoryWeb.databaseExists(name)) return null;
+      return legacy.databaseFactoryWeb.openDatabase(name);
+    },
+  );
+}

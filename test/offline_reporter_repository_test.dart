@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:campus_care_app/reporter/database/local_record_codec.dart';
 import 'package:campus_care_app/reporter/database/reporter_local_store.dart';
 import 'package:campus_care_app/reporter/database/reporter_session_store.dart';
+import 'package:campus_care_app/reporter/database/reporter_sqlite_schema.dart';
 import 'package:campus_care_app/reporter/models/campus_reports.dart';
+import 'package:campus_care_app/reporter/models/pending_operation.dart';
 import 'package:campus_care_app/reporter/repositories/offline_reporter_repository.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:campus_care_app/reporter/services/supabase_reporter_auth.dart';
@@ -13,7 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:sembast/sembast_io.dart';
+import 'package:sembast/sembast_io.dart' as legacy;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const _photo =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQIHWP4DwABAgEAHZsowQAAAABJRU5ErkJggg==';
@@ -30,6 +33,7 @@ ReportDraft _draft(String id, {List<String> photos = const []}) => ReportDraft(
 );
 
 void main() {
+  sqfliteFfiInit();
   late Directory directory;
   late LocalRecordCodec codec;
   late _TestSupabase server;
@@ -48,8 +52,9 @@ void main() {
     ({OfflineReporterRepository repository, StreamController<bool> network})
   >
   open({bool online = true, bool normalized = false}) async {
-    final file = await databaseFactoryIo.openDatabase(
-      '${directory.path}/test.db',
+    final file = await openReporterSqliteDatabase(
+      databaseFactoryFfi,
+      '${directory.path}/test.sqlite',
     );
     final local = ReporterLocalStore(file, codec);
     final network = StreamController<bool>();
@@ -88,6 +93,75 @@ void main() {
       repo.syncStatus.removeListener(watch);
     }
   }
+
+  test(
+    'SQLite imports encrypted Sembast data once, including pending photos',
+    () async {
+      final oldPath = '${directory.path}/campuscare-test.db';
+      final sqlitePath = '${directory.path}/campuscare-test.sqlite';
+      final previous = await legacy.databaseFactoryIo.openDatabase(oldPath);
+      Future<void> seed(String store, String key, Object value) =>
+          legacy.StoreRef<String, String>(
+            store,
+          ).record(key).put(previous, codec.encode('$store/$key', value));
+      await seed('catalog-A', 'draft', {
+        'id': 'draft-A',
+        'title': 'Saved offline',
+      });
+      await seed('catalog-B', 'draft', {
+        'id': 'draft-B',
+        'title': 'Only for B',
+      });
+      final pending = PendingOperation.report(
+        _draft('pending-A', photos: [_photo]),
+      );
+      await seed('queue-A', pending.key, pending.toJson());
+      await seed('photos-A', 'old-report', [_photo]);
+      await previous.close();
+
+      await expectLater(
+        openReporterSqliteDatabase(
+          databaseFactoryFfi,
+          sqlitePath,
+          openLegacy: () async =>
+              throw StateError('Legacy cache temporarily unavailable'),
+        ),
+        throwsStateError,
+      );
+
+      final database = await openReporterSqliteDatabase(
+        databaseFactoryFfi,
+        sqlitePath,
+        openLegacy: () => legacy.databaseFactoryIo.openDatabase(oldPath),
+      );
+      final store = ReporterLocalStore(database, codec);
+      final account = store.forAccount('A');
+      expect(await account.draft(), containsPair('title', 'Saved offline'));
+      expect(await account.photos('old-report'), [_photo]);
+      expect((await account.pending()).single.draft.photos, [_photo]);
+      expect((await account.reports()).single.draft.id, 'pending-A');
+      expect(
+        await store.forAccount('B').draft(),
+        containsPair('title', 'Only for B'),
+      );
+      expect(await store.forAccount('B').pending(), isEmpty);
+      await account.discard(pending.key);
+      await store.close();
+
+      final reopened = ReporterLocalStore(
+        await openReporterSqliteDatabase(
+          databaseFactoryFfi,
+          sqlitePath,
+          openLegacy: () async =>
+              fail('Completed import must not run a second time'),
+        ),
+        codec,
+      );
+      expect(await reopened.forAccount('A').pending(), isEmpty);
+      expect(await File(oldPath).exists(), isTrue);
+      await reopened.close();
+    },
+  );
 
   test('shared backend uses canonical category and venue IDs', () async {
     final client = await open(normalized: true);
@@ -259,7 +333,9 @@ void main() {
         await third.repository.close();
         await third.network.close();
       }
-      final persisted = await File('${directory.path}/test.db').readAsString();
+      final bytes = await File('${directory.path}/test.sqlite').readAsBytes();
+      final persisted = latin1.decode(bytes);
+      expect(persisted, startsWith('SQLite format 3'));
       expect(persisted, isNot(contains('Broken lamp')));
       expect(persisted, isNot(contains('Thank you.')));
       expect(persisted, isNot(contains(_photo)));

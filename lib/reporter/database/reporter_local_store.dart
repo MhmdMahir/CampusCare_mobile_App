@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:sembast/sembast.dart';
+import 'package:sqflite_common/sqlite_api.dart';
 
 import '../models/assigned_location.dart';
 import '../models/campus_reports.dart';
@@ -11,6 +11,7 @@ import 'local_database_io.dart'
     if (dart.library.js_interop) 'local_database_web.dart';
 import 'local_record_codec.dart';
 import 'reporter_session_store.dart';
+import 'reporter_sqlite_schema.dart';
 
 class ReporterLocalStore {
   ReporterLocalStore(this._database, this._codec);
@@ -61,49 +62,91 @@ class ReporterLocalStore {
 
 class ReporterLocalAccount {
   ReporterLocalAccount._(this._local, String owner)
-    : _queue = StoreRef('queue-$owner'),
-      _reports = StoreRef('reports-$owner'),
-      _photos = StoreRef('photos-$owner'),
-      _catalog = StoreRef('catalog-$owner');
+    : _queue = 'queue-$owner',
+      _reports = 'reports-$owner',
+      _photos = 'photos-$owner',
+      _catalog = 'catalog-$owner';
 
   final ReporterLocalStore _local;
-  final StoreRef<String, String> _queue, _reports, _photos, _catalog;
+  final String _queue, _reports, _photos, _catalog;
 
   Database get _db => _local._database;
   LocalRecordCodec get _codec => _local._codec;
 
-  String _key(StoreRef<String, String> store, String id) => '${store.name}/$id';
+  String _key(String store, String id) => '$store/$id';
+
+  static const _recordPredicate = 'store_name = ? AND record_id = ?';
 
   Future<void> _put(
-    DatabaseClient client,
-    StoreRef<String, String> store,
+    DatabaseExecutor client,
+    String store,
     String id,
     Object value,
   ) async {
-    await store.record(id).put(client, _codec.encode(_key(store, id), value));
+    await client.insert(reporterRecordsTable, {
+      'store_name': store,
+      'record_id': id,
+      'ciphertext': _codec.encode(_key(store, id), value),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  Future<Object?> _get(
-    DatabaseClient client,
-    StoreRef<String, String> store,
+  Future<List<Map<String, Object?>>> _record(
+    DatabaseExecutor client,
+    String store,
     String id,
-  ) async {
-    final value = await store.record(id).get(client);
-    return value == null ? null : _codec.decode(_key(store, id), value);
+    String column,
+  ) => client.query(
+    reporterRecordsTable,
+    columns: [column],
+    where: _recordPredicate,
+    whereArgs: [store, id],
+  );
+
+  Future<bool> _exists(
+    DatabaseExecutor client,
+    String store,
+    String id,
+  ) async => (await _record(client, store, id, 'record_id')).isNotEmpty;
+
+  Future<void> _delete(DatabaseExecutor client, String store, String id) async {
+    await client.delete(
+      reporterRecordsTable,
+      where: _recordPredicate,
+      whereArgs: [store, id],
+    );
+  }
+
+  Future<Object?> _get(DatabaseExecutor client, String store, String id) async {
+    final records = await _record(client, store, id, 'ciphertext');
+    if (records.isEmpty) return null;
+    return _codec.decode(
+      _key(store, id),
+      records.single['ciphertext'] as String,
+    );
   }
 
   Future<List<Map<String, dynamic>>> _rows(
-    DatabaseClient client,
-    StoreRef<String, String> store,
-  ) async => (await store.find(client))
-      .map(
-        (row) =>
-            _codec.decode(_key(store, row.key), row.value)
-                as Map<String, dynamic>,
-      )
-      .toList();
+    DatabaseExecutor client,
+    String store,
+  ) async {
+    final records = await client.query(
+      reporterRecordsTable,
+      columns: ['record_id', 'ciphertext'],
+      where: 'store_name = ?',
+      whereArgs: [store],
+      orderBy: 'record_id',
+    );
+    return [
+      for (final record in records)
+        _codec.decode(
+              _key(store, record['record_id'] as String),
+              record['ciphertext'] as String,
+            )
+            as Map<String, dynamic>,
+    ];
+  }
 
-  Future<List<PendingOperation>> pending([DatabaseClient? client]) async =>
+  Future<List<PendingOperation>> pending([DatabaseExecutor? client]) async =>
       (await _rows(
           client ?? _db,
           _queue,
@@ -113,27 +156,26 @@ class ReporterLocalAccount {
   Future<void> enqueue(PendingOperation operation) => _db.transaction((
     txn,
   ) async {
-    final record = _queue.record(operation.key);
-    if (await record.exists(txn)) return;
+    if (await _exists(txn, _queue, operation.key)) return;
     await _put(txn, _queue, operation.key, operation.toJson());
     if (operation.kind == SyncOperationKind.report) {
       final draft = await _get(txn, _catalog, 'draft') as Map<String, dynamic>?;
       if (draft?['id'] == operation.reportId) {
-        await _catalog.record('draft').delete(txn);
+        await _delete(txn, _catalog, 'draft');
       }
     }
   });
 
   Future<void> fail(PendingOperation operation, String error) =>
       _db.transaction((txn) async {
-        if (!await _queue.record(operation.key).exists(txn)) return;
+        if (!await _exists(txn, _queue, operation.key)) return;
         await _put(txn, _queue, operation.key, {
           ...operation.toJson(),
           'error': error,
         });
       });
 
-  Future<void> discard(String key) => _queue.record(key).delete(_db);
+  Future<void> discard(String key) => _delete(_db, _queue, key);
 
   Future<void> retry(String key) => _db.transaction((txn) async {
     final json = await _get(txn, _queue, key) as Map<String, dynamic>?;
@@ -150,16 +192,23 @@ class ReporterLocalAccount {
         if (operation.kind == SyncOperationKind.report) {
           await _put(txn, _photos, id, operation.draft.photos);
         }
-        await _queue.record(operation.key).delete(txn);
+        await _delete(txn, _queue, operation.key);
       });
 
   Future<void> replaceReports(List<CampusReport> reports) =>
       _db.transaction((txn) async {
         final ids = reports.map((report) => report.draft.id).toSet();
-        for (final key in await _reports.findKeys(txn)) {
+        final cached = await txn.query(
+          reporterRecordsTable,
+          columns: ['record_id'],
+          where: 'store_name = ?',
+          whereArgs: [_reports],
+        );
+        for (final record in cached) {
+          final key = record['record_id'] as String;
           if (!ids.contains(key)) {
-            await _reports.record(key).delete(txn);
-            await _photos.record(key).delete(txn);
+            await _delete(txn, _reports, key);
+            await _delete(txn, _photos, key);
           }
         }
         for (final report in reports) {
@@ -210,8 +259,8 @@ class ReporterLocalAccount {
   Future<void> saveDraft(Map<String, dynamic> draft) =>
       _db.transaction((txn) async {
         final id = draft['id'] as String;
-        if (await _queue.record('report:$id').exists(txn) ||
-            await _reports.record(id).exists(txn)) {
+        if (await _exists(txn, _queue, 'report:$id') ||
+            await _exists(txn, _reports, id)) {
           return;
         }
         await _put(txn, _catalog, 'draft', draft);
