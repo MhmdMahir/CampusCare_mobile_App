@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../admin/repositories/repositories.dart';
 import '../../admin/screens/admin_main_page.dart';
 import '../../admin/widgets/widgets.dart';
+import '../../maintenance/screens/maintenance_home_page.dart';
 import '../../reporter/models/tarumt_campus.dart';
 import '../../reporter/services/reporter_repository.dart';
 import '../../reporter/views/reporter_home.dart';
@@ -53,6 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final role = (await Repos.users.getByEmail(email))?.role;
     if (!mounted) return;
     if (role == UserRole.admin) return _open(const AdminMainPage());
+    if (role == UserRole.maintenance) return _open(const MaintenanceHomePage());
     if (role == UserRole.student || role == UserRole.staff) {
       if (password != null) await _openReporterHome(email, password);
       return;
