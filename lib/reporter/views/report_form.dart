@@ -3,13 +3,11 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
-import '../models/tarumt_campus.dart';
 import '../services/reporter_repository.dart';
 import '../repositories/offline_reporter_repository.dart';
 import '../view_models/report_form_view_model.dart';
 import '../widgets/reporter_design.dart';
 import 'assigned_location_fields.dart';
-import 'campus_issue_map.dart';
 import 'report_detail.dart';
 
 typedef ReportSubmission = ({
@@ -20,18 +18,12 @@ typedef ReportSubmission = ({
 class ReportForm extends StatefulWidget {
   const ReportForm({
     super.key,
-    this.campus,
     required this.repository,
-    this.initialPoint,
-    this.initialVenue,
     this.canShowOnMap,
   });
 
-  final TarumtCampus? campus;
   final bool Function(LatLng?)? canShowOnMap;
   final ReporterRepository repository;
-  final LatLng? initialPoint;
-  final CampusVenue? initialVenue;
 
   @override
   State<ReportForm> createState() => _ReportFormState();
@@ -41,8 +33,6 @@ class _ReportFormState extends State<ReportForm> {
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _details = TextEditingController();
-  final _customVenue = TextEditingController();
-  final _room = TextEditingController();
   late final ReportFormViewModel _model;
   bool _restoring = false;
   ReportStep get _step => _model.step;
@@ -52,16 +42,11 @@ class _ReportFormState extends State<ReportForm> {
   String? get _error => _model.error;
   List<String> get _photos => _model.photos;
   CampusReport? get _submitted => _model.submitted;
-  String? _floor;
-  CampusVenue? _venue;
-  LatLng? _point;
 
   @override
   void initState() {
     super.initState();
     _model = ReportFormViewModel(widget.repository);
-    _venue = widget.initialVenue;
-    _point = widget.initialPoint ?? _venue?.point;
     if (_usesQueue) _restore();
   }
 
@@ -80,8 +65,6 @@ class _ReportFormState extends State<ReportForm> {
   void dispose() {
     _title.dispose();
     _details.dispose();
-    _customVenue.dispose();
-    _room.dispose();
     _model.dispose();
     super.dispose();
   }
@@ -89,21 +72,13 @@ class _ReportFormState extends State<ReportForm> {
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'This field is required' : null;
 
-  String get _venueName => _venue?.name ?? _customVenue.text.trim();
-
-  String get _location =>
-      _model.location?.label ??
-      [
-        _venueName,
-        ?_floor,
-        if (_room.text.trim().isNotEmpty) _room.text.trim(),
-      ].where((part) => part.isNotEmpty).join(' · ');
+  String get _location => _model.location?.label ?? '';
 
   void _go(ReportStep step) {
     FocusScope.of(context).unfocus();
     _model.go(step);
     if (step == ReportStep.issue && _usesQueue) _model.loadCategories();
-    if (step == ReportStep.location && !widget.repository.isDemo) {
+    if (step == ReportStep.location) {
       _model.loadLocations();
     }
   }
@@ -127,77 +102,17 @@ class _ReportFormState extends State<ReportForm> {
 
   void _next() {
     if (!_form.currentState!.validate()) return;
-    if (_step == ReportStep.location) {
-      if (!widget.repository.isDemo && _model.location == null) {
-        _model.showError(
-          'Select a location assigned by your campus administrator.',
-        );
-        return;
-      }
-      if (widget.repository.isDemo &&
-          (_point == null || !(widget.campus?.contains(_point!) ?? false))) {
-        _model.showError(
-          'Select a venue or choose a location on the campus map.',
-        );
-        return;
-      }
-      if (widget.repository.isDemo && _location.runes.length > 120) {
-        _model.showError('Use a shorter location name or room description.');
-        return;
-      }
+    if (_step == ReportStep.location && _model.location == null) {
+      _model.showError(
+        'Select a location assigned by your campus administrator.',
+      );
+      return;
     }
     _go(ReportStep.values[_step.index + 1]);
   }
 
-  Future<void> _chooseVenue() async {
-    final selected = await Navigator.push<CampusVenue>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _VenuePicker(venues: widget.campus!.venues),
-      ),
-    );
-    if (mounted && selected != null) {
-      setState(() {
-        _venue = selected;
-        _point = selected.point;
-      });
-    }
-  }
-
-  Future<void> _choosePin() async {
-    final selected = await Navigator.push<CampusSelection>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: reporterHeader(
-            'Campus Issue Map',
-            'Choose a campus location',
-            onBack: () => Navigator.maybePop(context),
-          ),
-          body: SafeArea(
-            child: CampusIssueMap(
-              campus: widget.campus!,
-              initialPoint: _point,
-              pickOnly: true,
-            ),
-          ),
-        ),
-      ),
-    );
-    if (mounted && selected != null) {
-      setState(() {
-        _point = selected.point;
-        _venue = selected.venue;
-      });
-    }
-  }
-
-  Future<void> _submit() => _model.submit(
-    title: _title.text,
-    details: _details.text,
-    venue: _location,
-    point: _point,
-  );
+  Future<void> _submit() =>
+      _model.submit(title: _title.text, details: _details.text);
 
   Future<void> _viewReport() async {
     final destination = await Navigator.push<ReportDetailAction>(
@@ -207,9 +122,7 @@ class _ReportFormState extends State<ReportForm> {
           report: _submitted!,
           repository: widget.repository,
           hasCampusMap:
-              widget.canShowOnMap?.call(_submitted!.draft.point) ??
-              (_submitted!.draft.point != null &&
-                  (widget.campus?.contains(_submitted!.draft.point!) ?? false)),
+              widget.canShowOnMap?.call(_submitted!.draft.point) ?? false,
         ),
       ),
     );
@@ -293,10 +206,7 @@ class _ReportFormState extends State<ReportForm> {
     };
     final content = switch (_step) {
       ReportStep.issue => _issue(),
-      ReportStep.location =>
-        widget.repository.isDemo
-            ? _locationFields()
-            : [AssignedLocationFields(model: _model)],
+      ReportStep.location => [AssignedLocationFields(model: _model)],
       ReportStep.details => _description(),
       ReportStep.review => _review(),
       ReportStep.submitted => _receipt(),
@@ -358,7 +268,6 @@ class _ReportFormState extends State<ReportForm> {
                               _saving ||
                                   _picking ||
                                   (_step == ReportStep.location &&
-                                      !widget.repository.isDemo &&
                                       _model.location == null)
                               ? null
                               : callback,
@@ -477,109 +386,6 @@ class _ReportFormState extends State<ReportForm> {
       if (category != null) yield (label, category.key);
     }
   }
-
-  List<Widget> _locationFields() => [
-    const ReporterField(
-      'Campus',
-      InputDecorator(
-        decoration: InputDecoration(),
-        child: Text('TARUMT Main Campus'),
-      ),
-    ),
-    const SizedBox(height: 16),
-    ReporterField(
-      'Block / venue',
-      ReporterCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextButton(
-                onPressed: _chooseVenue,
-                style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-                child: Text(
-                  _venue?.name ?? 'Choose venue',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Choose on map',
-              icon: const Icon(Icons.map_outlined),
-              onPressed: _choosePin,
-            ),
-          ],
-        ),
-      ),
-    ),
-    if (_point != null && _venue == null) ...[
-      const SizedBox(height: 16),
-      ReporterField(
-        'Venue or location name',
-        TextFormField(
-          controller: _customVenue,
-          maxLength: 75,
-          decoration: const InputDecoration(
-            hintText: 'Name the selected location',
-            counterText: '',
-          ),
-          validator: _required,
-          onChanged: (_) => setState(() {}),
-        ),
-      ),
-    ],
-    const SizedBox(height: 16),
-    ReporterField(
-      'Floor',
-      DropdownButtonFormField<String>(
-        initialValue: _floor,
-        isExpanded: true,
-        hint: const Text('Choose floor (optional)'),
-        items: [
-          const DropdownMenuItem(value: null, child: Text('Unspecified')),
-          for (final floor in [
-            'Outside',
-            'Basement',
-            'Ground',
-            for (var i = 1; i <= 20; i++) 'Level $i',
-          ])
-            DropdownMenuItem(value: floor, child: Text(floor)),
-        ],
-        onChanged: (value) => setState(() => _floor = value),
-      ),
-    ),
-    const SizedBox(height: 16),
-    ReporterField(
-      'Room / area',
-      TextFormField(
-        controller: _room,
-        maxLength: 45,
-        decoration: const InputDecoration(
-          hintText: 'Room or area (optional)',
-          counterText: '',
-        ),
-        onChanged: (_) => setState(() {}),
-      ),
-    ),
-    const SizedBox(height: 25),
-    const Text('Check selected location', style: reporterTitle),
-    const SizedBox(height: 12),
-    ReporterCard(
-      color: reporterTint,
-      child: Row(
-        spacing: 18,
-        children: [
-          const Icon(Icons.my_location, color: reporterPrimary),
-          Expanded(
-            child: Text(
-              _location.isEmpty ? 'Choose where the issue occurred' : _location,
-            ),
-          ),
-        ],
-      ),
-    ),
-  ];
 
   List<Widget> _description() => [
     const Text('Tell us what happened', style: reporterTitle),
@@ -719,10 +525,8 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
     const SizedBox(height: 22),
-    Text(
-      widget.repository.isDemo
-          ? 'This demo report is saved on your device.'
-          : 'Your report will sync to the campus administrator when a connection is available.',
+    const Text(
+      'Your report will sync to the campus administrator when a connection is available.',
       style: reporterCaption,
     ),
   ];
@@ -763,72 +567,4 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
   ];
-}
-
-class _VenuePicker extends StatefulWidget {
-  const _VenuePicker({required this.venues});
-  final List<CampusVenue> venues;
-
-  @override
-  State<_VenuePicker> createState() => _VenuePickerState();
-}
-
-class _VenuePickerState extends State<_VenuePicker> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final venues = widget.venues
-        .where((venue) => venue.name.toLowerCase().contains(_query))
-        .toList();
-    return Scaffold(
-      appBar: reporterHeader(
-        'Select venue',
-        'TARUMT Main Campus',
-        onBack: () => Navigator.maybePop(context),
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                onChanged: (value) =>
-                    setState(() => _query = value.trim().toLowerCase()),
-                decoration: const InputDecoration(
-                  hintText: 'Search campus venues',
-                  prefixIcon: Icon(Icons.search),
-                ),
-              ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: venues.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final venue = venues[index];
-                  return ReporterCard(
-                    onTap: () => Navigator.pop(context, venue),
-                    child: Row(
-                      spacing: 12,
-                      children: [
-                        const Icon(
-                          Icons.place_outlined,
-                          color: reporterPrimary,
-                        ),
-                        Expanded(child: Text(venue.name)),
-                        const Icon(Icons.chevron_right),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (venues.isEmpty) const Text('No matching venues'),
-          ],
-        ),
-      ),
-    );
-  }
 }

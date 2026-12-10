@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/assigned_location.dart';
@@ -309,32 +308,24 @@ class ReportFormViewModel extends ChangeNotifier {
   Future<void> submit({
     required String title,
     required String details,
-    required String venue,
-    required LatLng? point,
   }) async {
     if (saving) return;
     final assigned = location;
-    if (!_repository.isDemo && assigned == null) {
+    if (assigned == null) {
       go(ReportStep.location);
       showError('Select a location assigned by your campus administrator.');
-      return;
-    }
-    final reportPoint = assigned?.point ?? point;
-    if (reportPoint == null && _repository.isDemo) {
-      go(ReportStep.location);
-      showError('Choose where the issue occurred.');
       return;
     }
     final draft = ReportDraft(
       id: id,
       category: categoryLabel!,
       categoryId: category,
-      venue: assigned?.label ?? venue,
-      point: reportPoint,
+      venue: assigned.label,
+      point: assigned.point,
       title: title.trim(),
       details: details.trim(),
       photos: photos,
-      locationId: assigned?.id,
+      locationId: assigned.id,
     );
     saving = true;
     error = null;

@@ -8,7 +8,6 @@ const campusAsset = 'assets/tarumt/campus.geojson';
 const campusBlue = Color(0xff0b86d4);
 
 typedef CampusVenue = ({String id, String name, LatLng point});
-typedef CampusSelection = ({LatLng point, CampusVenue? venue});
 typedef CampusShape = ({String kind, List<LatLng> points});
 
 class TarumtCampus {

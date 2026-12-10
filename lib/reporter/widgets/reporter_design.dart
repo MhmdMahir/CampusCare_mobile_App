@@ -167,11 +167,7 @@ class StatusPill extends StatelessWidget {
 };
 
 String reportReference(String id) {
-  final parts = id.split('-');
-  if (int.tryParse(parts.last) case final index? when parts.first == 'demo') {
-    return 'R-${(142 + index).toString().padLeft(4, '0')}';
-  }
-  final value = parts.first.toUpperCase();
+  final value = id.split('-').first.toUpperCase();
   return 'R-${value.length > 8 ? value.substring(0, 8) : value}';
 }
 

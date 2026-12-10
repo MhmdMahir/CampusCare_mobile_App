@@ -12,7 +12,7 @@ class ReporterHomeViewModel extends ChangeNotifier {
     if (_repository case final OfflineReporterRepository offline) {
       _offline = offline;
       offline.syncStatus.addListener(_syncChanged);
-    } else if (!_repository.isDemo) {
+    } else {
       _poll = Timer.periodic(const Duration(seconds: 30), (_) {
         if (WidgetsBinding.instance.lifecycleState ==
             AppLifecycleState.resumed) {

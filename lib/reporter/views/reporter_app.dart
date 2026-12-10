@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/campus_reports.dart';
-import '../models/tarumt_campus.dart';
 import '../repositories/offline_reporter_repository.dart';
 import '../services/reporter_repository.dart';
 import '../view_models/reporter_session_view_model.dart';
@@ -11,9 +9,8 @@ import 'reporter_home.dart';
 import 'registration_page.dart';
 
 class ReporterApp extends StatelessWidget {
-  const ReporterApp({super.key, this.campus, required this.repository});
+  const ReporterApp({super.key, required this.repository});
 
-  final TarumtCampus? campus;
   final ReporterRepository repository;
 
   @override
@@ -33,7 +30,6 @@ class ReporterApp extends StatelessWidget {
         if (model.reporter case final reporter?) {
           final home = ReporterHome(
             key: ValueKey(reporter.id),
-            campus: campus,
             repository: repository,
             reporter: reporter,
             onSignOut: model.signOut,
@@ -93,8 +89,7 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
     super.dispose();
   }
 
-  Future<void> _signIn([ReporterRole role = ReporterRole.student]) =>
-      widget.model.signIn(_email.text, _password.text, role);
+  Future<void> _signIn() => widget.model.signIn(_email.text, _password.text);
 
   void _forgotPassword(ReporterAccountActions repository) {
     Navigator.push<bool>(
@@ -119,7 +114,6 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
   @override
   Widget build(BuildContext context) {
     final repository = widget.repository;
-    final demo = repository.isDemo;
     return Scaffold(
       appBar: reporterHeader(
         'Campus Facility Report',
@@ -164,103 +158,82 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
                   style: reporterCaption,
                 ),
                 const SizedBox(height: 50),
-                if (demo) ...[
-                  const Text(
-                    'Demo mode · Reports are saved on this device.',
-                    textAlign: TextAlign.center,
-                    style: reporterCaption,
+                AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Campus email', style: reporterCaption),
+                      const SizedBox(height: 7),
+                      TextField(
+                        enabled: !_loading,
+                        controller: _email,
+                        autofillHints: const [AutofillHints.username],
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          hintText: 'Enter your campus email',
+                        ),
+                      ),
+                      const SizedBox(height: 15),
+                      const Text('Password', style: reporterCaption),
+                      const SizedBox(height: 7),
+                      TextField(
+                        enabled: !_loading,
+                        controller: _password,
+                        autofillHints: const [AutofillHints.password],
+                        obscureText: true,
+                        onSubmitted: (_) => _signIn(),
+                        decoration: const InputDecoration(
+                          hintText: 'Enter your password',
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: _loading
-                        ? null
-                        : () => _signIn(ReporterRole.student),
-                    child: const Text('Continue as demo student'),
+                ),
+                if (repository is ReporterAccountActions)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _loading
+                          ? null
+                          : () => _forgotPassword(
+                              repository as ReporterAccountActions,
+                            ),
+                      child: const Text('Forgot password?'),
+                    ),
                   ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _loading ? null : _signIn,
+                  child: Text(_loading ? 'Signing in…' : 'Sign in'),
+                ),
+                if (repository is ReporterAccountActions)
                   TextButton(
                     onPressed: _loading
                         ? null
-                        : () => _signIn(ReporterRole.staff),
-                    child: const Text('Continue as demo staff'),
-                  ),
-                ] else ...[
-                  AutofillGroup(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text('Campus email', style: reporterCaption),
-                        const SizedBox(height: 7),
-                        TextField(
-                          enabled: !_loading,
-                          controller: _email,
-                          autofillHints: const [AutofillHints.username],
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            hintText: 'Enter your campus email',
-                          ),
-                        ),
-                        const SizedBox(height: 15),
-                        const Text('Password', style: reporterCaption),
-                        const SizedBox(height: 7),
-                        TextField(
-                          enabled: !_loading,
-                          controller: _password,
-                          autofillHints: const [AutofillHints.password],
-                          obscureText: true,
-                          onSubmitted: (_) => _signIn(),
-                          decoration: const InputDecoration(
-                            hintText: 'Enter your password',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (repository is ReporterAccountActions)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _loading
-                            ? null
-                            : () => _forgotPassword(
-                                repository as ReporterAccountActions,
+                        : () async {
+                            final registered = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => RegistrationPage(
+                                  accounts:
+                                      repository as ReporterAccountActions,
+                                  initialEmail: _email.text.trim(),
+                                ),
                               ),
-                        child: const Text('Forgot password?'),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: _loading ? null : _signIn,
-                    child: Text(_loading ? 'Signing in…' : 'Sign in'),
+                            );
+                            if (!context.mounted || registered != true) {
+                              return;
+                            }
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Registration requested. Follow any confirmation email and ask your campus administrator to enable your profile.',
+                                ),
+                              ),
+                            );
+                          },
+                    child: const Text('Create an account'),
                   ),
-                  if (repository is ReporterAccountActions)
-                    TextButton(
-                      onPressed: _loading
-                          ? null
-                          : () async {
-                              final registered = await Navigator.push<bool>(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => RegistrationPage(
-                                    accounts:
-                                        repository as ReporterAccountActions,
-                                    initialEmail: _email.text.trim(),
-                                  ),
-                                ),
-                              );
-                              if (!context.mounted || registered != true) {
-                                return;
-                              }
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Registration requested. Follow any confirmation email and ask your campus administrator to enable your profile.',
-                                  ),
-                                ),
-                              );
-                            },
-                      child: const Text('Create an account'),
-                    ),
-                ],
                 if (_error case final error?) ...[
                   const SizedBox(height: 10),
                   Text(

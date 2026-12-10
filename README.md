@@ -21,7 +21,7 @@ samples, guidance on mobile development, and a full API reference.
 
 See the [campus map and reporter guide](docs/tarumt-reporter.md) for the feature-branch setup, Android Studio steps, reporting workflow and shared database setup.
 
-See the [reporter offline integration guide](docs/reporter-offline-integration.md) for configuration, account setup, database operations, sync, and verification.
+Start with the [development setup guide](docs/reporter-offline-integration.md#start-here). It shows how to run with a Supabase account and [compare SQLite with Supabase](docs/reporter-offline-integration.md#inspect-local-and-remote-data).
 
 ## Onboarding: just cloned the repo?
 
@@ -52,11 +52,11 @@ flutter pub get
 
 ### 4. Run the app
 
-Start an emulator/simulator or plug in a device, then:
+Start an emulator or connect a device. Use the URL and publishable key for your configured development project and sign in with an approved reporter account.
 
 ```sh
 flutter devices   # confirm a device is listed
-flutter run --dart-define=CAMPUSCARE_DEMO=true
+flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
 Hot reload: press `r` in the terminal. Hot restart: `R`. Quit: `q`.

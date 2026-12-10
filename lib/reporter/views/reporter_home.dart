@@ -17,13 +17,11 @@ import 'report_form.dart';
 class ReporterHome extends StatefulWidget {
   const ReporterHome({
     super.key,
-    required this.campus,
     required this.repository,
     required this.reporter,
     required this.onSignOut,
   });
 
-  final TarumtCampus? campus;
   final ReporterRepository repository;
   final Reporter reporter;
   final VoidCallback onSignOut;
@@ -59,18 +57,12 @@ class _ReporterHomeState extends State<ReporterHome> {
     _model.selectTab(index);
   }
 
-  Future<ReportSubmission?> _newReport([
-    LatLng? point,
-    CampusVenue? venue,
-  ]) async {
+  Future<ReportSubmission?> _newReport() async {
     final result = await Navigator.push<ReportSubmission>(
       context,
       MaterialPageRoute(
         builder: (_) => ReportForm(
-          campus: widget.campus,
           repository: widget.repository,
-          initialPoint: point,
-          initialVenue: venue,
           canShowOnMap: _containsMap,
         ),
       ),
@@ -110,88 +102,9 @@ class _ReporterHomeState extends State<ReporterHome> {
 
   bool _containsMap(LatLng? point) =>
       point != null &&
-      ((widget.campus?.contains(point) ?? false) ||
-          _model.maps.any((entry) => entry.map?.contains(point) ?? false));
+      _model.maps.any((entry) => entry.map?.contains(point) ?? false);
 
   Future<void> _showMap([LatLng? initialPoint]) async {
-    if (widget.campus == null) {
-      await _showAssignedMap(initialPoint);
-      return;
-    }
-    final mapKey = ValueNotifier(0);
-    var point = initialPoint;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (mapContext) => Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(
-              context,
-            ).colorScheme.copyWith(primary: campusBlue),
-          ),
-          child: Scaffold(
-            appBar: reporterHeader(
-              'Campus Issue Map',
-              'TAR UMT Kuala Lumpur',
-              onBack: () => Navigator.maybePop(mapContext),
-              actions: [
-                IconButton(
-                  tooltip: 'Refresh reports',
-                  onPressed: _refresh,
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            body: SafeArea(
-              child: ListenableBuilder(
-                listenable: _model,
-                builder: (_, _) => ValueListenableBuilder(
-                  valueListenable: mapKey,
-                  builder: (_, version, _) => CampusIssueMap(
-                    key: ValueKey(version),
-                    campus: widget.campus!,
-                    initialPoint: point,
-                    reports: _model.reports,
-                    canReportAtPin: widget.repository.isDemo,
-                    onReportHere: (location, venue) async {
-                      final submitted = widget.repository.isDemo
-                          ? await _newReport(location, venue)
-                          : await _newReport();
-                      if (!mapContext.mounted || submitted == null) return;
-                      if (submitted.destination == ReportDetailAction.map) {
-                        point = submitted.draft.point;
-                        mapKey.value++;
-                      } else {
-                        Navigator.pop(mapContext);
-                      }
-                    },
-                    onOpenReport: (report) async {
-                      final action = await _reportDetails(
-                        report,
-                        fromMap: true,
-                      );
-                      if (!mapContext.mounted) return;
-                      if (action == ReportDetailAction.reports) {
-                        _selectTab(1);
-                        Navigator.pop(mapContext);
-                      } else if (action == ReportDetailAction.map) {
-                        point = report.draft.point;
-                        mapKey.value++;
-                      }
-                      _refresh();
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    mapKey.dispose();
-  }
-
-  Future<void> _showAssignedMap(LatLng? initialPoint) async {
     var point = initialPoint;
     String? selectionId;
     var version = 0;
@@ -283,9 +196,8 @@ class _ReporterHomeState extends State<ReporterHome> {
                                     ? point
                                     : null,
                                 reports: _model.reports,
-                                canReportAtPin: false,
                                 attribution: selected.attribution,
-                                onReportHere: (_, _) async {
+                                onNewReport: () async {
                                   final result = await _newReport();
                                   if (!mapContext.mounted || result == null) {
                                     return;
@@ -832,7 +744,7 @@ class _ReporterHomeState extends State<ReporterHome> {
       builder: (context) => AlertDialog(
         title: const Text('Help and support'),
         content: const Text(
-          'Describe facility issues with a campus venue or a map pin. Check My reports for progress. For account help, contact your campus administrator.',
+          'Describe facility issues at an assigned campus location. Check My reports for progress. For account help, contact your campus administrator.',
         ),
         actions: [
           TextButton(

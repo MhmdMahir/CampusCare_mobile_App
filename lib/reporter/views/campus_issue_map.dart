@@ -13,9 +13,7 @@ class CampusIssueMap extends StatefulWidget {
     required this.campus,
     this.reports = const [],
     this.initialPoint,
-    this.pickOnly = false,
-    this.onReportHere,
-    this.canReportAtPin = true,
+    required this.onNewReport,
     this.attribution = '© OpenStreetMap contributors',
     this.onOpenReport,
   });
@@ -23,9 +21,7 @@ class CampusIssueMap extends StatefulWidget {
   final TarumtCampus campus;
   final List<CampusReport> reports;
   final LatLng? initialPoint;
-  final bool pickOnly;
-  final void Function(LatLng?, CampusVenue?)? onReportHere;
-  final bool canReportAtPin;
+  final VoidCallback onNewReport;
   final String? attribution;
   final ValueChanged<CampusReport>? onOpenReport;
 
@@ -245,59 +241,58 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
                         ),
                       ),
                     ),
-                    if (!widget.pickOnly)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
-                              child: Row(
-                                spacing: 8,
-                                children: [
-                                  for (final status in [
-                                    null,
-                                    ReportStatus.pending,
-                                    ReportStatus.inProgress,
-                                    if (_filter == ReportStatus.resolved ||
-                                        _filter == ReportStatus.invalid)
-                                      _filter,
-                                  ])
-                                    ChoiceChip(
-                                      label: Text(status?.label ?? 'All'),
-                                      selected: _filter == status,
-                                      selectedColor: campusBlue,
-                                      backgroundColor: Colors.white,
-                                      side: BorderSide.none,
-                                      showCheckmark: false,
-                                      labelStyle: TextStyle(
-                                        fontSize: 12,
-                                        color: _filter == status
-                                            ? Colors.white
-                                            : reporterInk,
-                                      ),
-                                      onSelected: (_) =>
-                                          setState(() => _filter = status),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+                            child: Row(
+                              spacing: 8,
+                              children: [
+                                for (final status in [
+                                  null,
+                                  ReportStatus.pending,
+                                  ReportStatus.inProgress,
+                                  if (_filter == ReportStatus.resolved ||
+                                      _filter == ReportStatus.invalid)
+                                    _filter,
+                                ])
+                                  ChoiceChip(
+                                    label: Text(status?.label ?? 'All'),
+                                    selected: _filter == status,
+                                    selectedColor: campusBlue,
+                                    backgroundColor: Colors.white,
+                                    side: BorderSide.none,
+                                    showCheckmark: false,
+                                    labelStyle: TextStyle(
+                                      fontSize: 12,
+                                      color: _filter == status
+                                          ? Colors.white
+                                          : reporterInk,
                                     ),
-                                ],
-                              ),
+                                    onSelected: (_) =>
+                                        setState(() => _filter = status),
+                                  ),
+                              ],
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 10),
-                            child: IconButton.filledTonal(
-                              tooltip: 'Filter issue markers',
-                              onPressed: _showFilters,
-                              icon: const Icon(Icons.tune, size: 20),
-                            ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: IconButton.filledTonal(
+                            tooltip: 'Filter issue markers',
+                            onPressed: _showFilters,
+                            icon: const Icon(Icons.tune, size: 20),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
               Positioned(
-                top: widget.pickOnly ? 62 : 107,
+                top: 107,
                 right: 10,
                 child: Card(
                   child: Column(
@@ -443,31 +438,16 @@ class _CampusIssueMapState extends State<CampusIssueMap> {
                 child: Text(
                   _venue?.name ??
                       (_point == null
-                          ? 'Tap inside the campus to choose a location'
+                          ? 'Tap the map to explore a campus location'
                           : 'Campus location selected'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (widget.pickOnly)
-                FilledButton(
-                  onPressed: _point == null
-                      ? null
-                      : () => Navigator.pop(context, (
-                          point: _point!,
-                          venue: _venue,
-                        )),
-                  child: const Text('Use this location'),
-                )
-              else
-                FilledButton(
-                  onPressed: () => widget.onReportHere?.call(_point, _venue),
-                  child: Text(
-                    _point == null || !widget.canReportAtPin
-                        ? 'New report'
-                        : 'Report here',
-                  ),
-                ),
+              FilledButton(
+                onPressed: widget.onNewReport,
+                child: const Text('New report'),
+              ),
             ],
           ),
         ),

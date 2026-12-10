@@ -22,14 +22,14 @@ flutter pub get
 1. In Android Studio, install the Flutter plugin and configure the Flutter SDK. The project metadata uses Flutter 3.47.9 and the app requires Dart ^3.12.0.
 2. Open the folder containing `pubspec.yaml`. In **SDK Manager**, install Android SDK Platform 36. The app supports Android API 24 and later. Run `flutter doctor` to check the SDK, Java and licenses.
 3. In **Device Manager**, start an emulator or connect an Android phone with USB debugging enabled.
-4. Select the device and click **Run** with `lib/main.dart` as the Flutter entry point. Set the launch flags for the database configuration or use `flutter run --dart-define=CAMPUSCARE_DEMO=true` from the project terminal.
+4. Select the device and click **Run** with `lib/main.dart` as the Flutter entry point. Use the Supabase launch flags in the [development setup guide](reporter-offline-integration.md#start-here).
 
 ## Reporter workflow
 
-Launch demo mode with `flutter run --dart-define=CAMPUSCARE_DEMO=true`. Choose **Continue as demo student** or **Continue as demo staff**. Each role has its own reports and feedback saved on the device. Demo reports include pending, in-progress, rejected and resolved examples. New demo submissions stay pending.
+Sign in with an approved student or staff account and synchronize to load your reports and assigned locations.
 
-1. On **Home**, choose **Create a report** or use the **New report** navigation action. Open **Campus Issue Map** from the toolbar to search for a campus venue, pan or zoom, use **Fit entire campus**, or open the report form from the map. In demo mode, **Report here** also preselects the map pin.
-2. Enter a category and short title. In shared mode, select an assigned campus, block, floor and room or area. Demo mode uses the bundled campus venues and map picker. Enter a description and optionally select up to three JPG or PNG photos of up to 1 MiB each.
+1. On **Home**, choose **Create a report** or use the **New report** navigation action. Open **Campus Issue Map** from the toolbar to search for a campus venue, pan or zoom, use **Fit entire campus**, or open the report form from the map.
+2. Enter a category and short title. Select an assigned campus, block, floor and room or area. Enter a description and optionally select up to three JPG or PNG photos of up to 1 MiB each.
 3. **Review report** lets you check and edit the details. **Submit report** creates a pending report and opens the confirmation screen with its reference. Choose **View report** to track it or **Back to home**.
 4. **My reports** supports text search and status filters. Map pins show a venue summary, a searchable list of reports at that location, and report details. **Show on campus map** in a report’s progress screen returns to the report’s location.
 5. Pending and in-progress reports have a progress timeline. Rejected reports show the administrator’s reason. Resolved reports show the outcome and offer one optional star rating and comment.
@@ -39,7 +39,7 @@ The [Material 3 Reporter Figma canvas](https://www.figma.com/design/TRfyhBgQhBf2
 
 ## Campus map
 
-Shared builds render the administrator-published campus GeoJSON and assigned venues cached from Supabase. The demo map uses real latitude and longitude with `flutter_map`. Its bundled vector snapshot includes mapped roads, walking paths, building footprints, sports facilities and 81 named locations. This keeps the map available offline without an API key. The camera centre stays inside the campus polygon, and the map masks surrounding areas outside it. The map shows reports whose saved coordinates fall inside that boundary. Shared reports at other campuses remain available in **My reports**.
+Shared builds render the administrator-published campus GeoJSON and assigned venues cached from Supabase. In direct shared-table mode, the app uses the bundled vector reference map and displays pins for remote venues with saved coordinates. The reference map includes roads, walking paths, building footprints, and sports facilities. The camera centre stays inside the campus polygon, and the map masks surrounding areas outside it. The map shows reports whose saved coordinates fall inside that boundary. Shared reports at other campuses remain available in **My reports**.
 
 The boundary follows [OpenStreetMap way 421754739](https://www.openstreetmap.org/way/421754739), the mapped TAR UMT Kuala Lumpur campus. Detail and boundaries follow the available OpenStreetMap coverage at the time of the snapshot. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
@@ -138,4 +138,4 @@ flutter analyze
 flutter test
 ```
 
-The tests exercise campus camera bounds, the report wizard and review step, map-to-report navigation, photo persistence in demo mode, account separation, report outcomes, feedback and shared password-recovery requests.
+The tests exercise campus camera bounds, the report wizard and review step, report selection from the campus map, SQLite photo persistence, account separation, report outcomes, feedback and shared password-recovery requests.

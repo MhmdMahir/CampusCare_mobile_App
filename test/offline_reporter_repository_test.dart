@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:campus_care_app/reporter/database/local_database.dart';
 import 'package:campus_care_app/reporter/database/local_record_codec.dart';
 import 'package:campus_care_app/reporter/database/reporter_local_store.dart';
 import 'package:campus_care_app/reporter/database/reporter_session_store.dart';
@@ -13,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:sembast/sembast_io.dart';
 
 const _photo =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQIHWP4DwABAgEAHZsowQAAAABJRU5ErkJggg==';
@@ -48,9 +48,7 @@ void main() {
     ({OfflineReporterRepository repository, StreamController<bool> network})
   >
   open({bool online = true, bool normalized = false}) async {
-    final file = await databaseFactoryIo.openDatabase(
-      '${directory.path}/test.db',
-    );
+    final file = await openReporterDatabase('test', directoryPath: directory.path);
     final local = ReporterLocalStore(file, codec);
     final network = StreamController<bool>();
     final repository = OfflineReporterRepository(
@@ -259,7 +257,9 @@ void main() {
         await third.repository.close();
         await third.network.close();
       }
-      final persisted = await File('${directory.path}/test.db').readAsString();
+      final bytes = await File('${directory.path}/campuscare-test.sqlite').readAsBytes();
+      expect(ascii.decode(bytes.take(16).toList()), 'SQLite format 3\u0000');
+      final persisted = latin1.decode(bytes);
       expect(persisted, isNot(contains('Broken lamp')));
       expect(persisted, isNot(contains('Thank you.')));
       expect(persisted, isNot(contains(_photo)));

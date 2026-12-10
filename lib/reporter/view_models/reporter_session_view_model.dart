@@ -40,9 +40,9 @@ class ReporterSessionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn(String email, String password, ReporterRole role) async {
+  Future<void> signIn(String email, String password) async {
     if (loading) return;
-    if (!_repository.isDemo && (email.trim().isEmpty || password.isEmpty)) {
+    if (email.trim().isEmpty || password.isEmpty) {
       error = 'Enter your campus email and password.';
       notifyListeners();
       return;
@@ -54,7 +54,6 @@ class ReporterSessionViewModel extends ChangeNotifier {
       reporter = await _repository.signIn(
         email: email.trim(),
         password: password,
-        demoRole: role,
       );
     } catch (failure) {
       error = failure is ReporterException

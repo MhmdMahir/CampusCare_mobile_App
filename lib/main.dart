@@ -8,7 +8,6 @@ import 'reporter/repositories/offline_reporter_repository.dart';
 import 'reporter/views/reporter_app.dart';
 import 'reporter/widgets/reporter_design.dart';
 import 'reporter/services/reporter_repository.dart';
-import 'reporter/models/tarumt_campus.dart';
 
 export 'reporter/views/reporter_app.dart' show ReporterApp;
 
@@ -34,16 +33,9 @@ class _CampusStartup extends StatefulWidget {
 }
 
 class _CampusStartupState extends State<_CampusStartup> {
-  late Future<({TarumtCampus? campus, ReporterRepository repository})>
-  _startup = _load();
+  late Future<OfflineReporterRepository> _startup = _load();
 
-  Future<({TarumtCampus? campus, ReporterRepository repository})>
-  _load() async {
-    const demo = bool.fromEnvironment('CAMPUSCARE_DEMO');
-    if (demo) {
-      final campus = await TarumtCampus.load();
-      return (campus: campus, repository: DemoReporterRepository(campus));
-    }
+  Future<OfflineReporterRepository> _load() async {
     const project = String.fromEnvironment('SUPABASE_URL');
     const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
     if (project.isEmpty || key.isEmpty) {
@@ -86,7 +78,7 @@ class _CampusStartupState extends State<_CampusStartup> {
     );
     _offline = repository;
     if (!mounted) unawaited(repository.close());
-    return (campus: null, repository: repository);
+    return repository;
   }
 
   OfflineReporterRepository? _offline;
@@ -104,8 +96,8 @@ class _CampusStartupState extends State<_CampusStartup> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _startup,
     builder: (context, snapshot) {
-      if (snapshot.data case final data?) {
-        return ReporterApp(campus: data.campus, repository: data.repository);
+      if (snapshot.data case final repository?) {
+        return ReporterApp(repository: repository);
       }
       return Scaffold(
         body: Center(

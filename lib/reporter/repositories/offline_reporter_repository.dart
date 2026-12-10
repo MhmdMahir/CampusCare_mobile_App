@@ -63,8 +63,6 @@ class OfflineReporterRepository
   DateTime? _lastSync;
   List<PendingOperation> _pending = const [];
 
-  @override
-  bool get isDemo => false;
   bool get directTables => _cloud.directTables;
 
   ({int generation, ReporterLocalAccount local}) get _active {
@@ -97,7 +95,6 @@ class OfflineReporterRepository
   Future<Reporter> signIn({
     String email = '',
     String password = '',
-    ReporterRole demoRole = ReporterRole.student,
   }) async {
     final generation = ++_generation;
     final session = await _cloud.auth.signIn(email, password);
