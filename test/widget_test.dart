@@ -9,13 +9,13 @@ import 'package:campus_care_app/admin/screens/manage/venue_form_screen.dart';
 import 'package:campus_care_app/admin/services/account_service.dart';
 import 'package:campus_care_app/admin/services/sqlite_service.dart';
 import 'package:campus_care_app/admin/widgets/widgets.dart';
-import 'package:campus_care_app/admin/screens/admin_main_page.dart';
+import 'package:campus_care_app/main.dart';
 import 'package:campus_care_app/reporter/models/assigned_location.dart';
 import 'package:campus_care_app/reporter/models/campus_reports.dart';
 import 'package:campus_care_app/reporter/models/tarumt_campus.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:campus_care_app/reporter/views/report_form.dart';
-import 'package:campus_care_app/shared/screens/login_screen.dart';
+import 'package:campus_care_app/reporter/views/reporter_app.dart';
 import 'package:campus_care_app/reporter/views/reporter_home.dart';
 import 'package:campus_care_app/reporter/widgets/reporter_design.dart';
 import 'package:campus_care_app/shared/models/app_user.dart';
@@ -49,7 +49,9 @@ class _ThrowingUsers implements UserRepository {
 }
 
 Future<void> _openTab(WidgetTester tester, String tab) async {
-  await tester.pumpWidget(_app(const AdminMainPage()));
+  await tester.pumpWidget(const MyApp());
+  await tester.tap(find.text('Log in'));
+  await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(NavigationDestination, tab));
   await tester.pumpAndSettle();
 }
@@ -160,7 +162,8 @@ void main() {
   );
 
   testWidgets('login → every tab renders', (tester) async {
-    await tester.pumpWidget(_app(const AdminMainPage()));
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
     expect(find.text('Ask Campus Care AI'), findsOneWidget);
 
@@ -259,7 +262,8 @@ void main() {
   });
 
   testWidgets('bottom nav slides horizontally between tabs', (tester) async {
-    await tester.pumpWidget(_app(const AdminMainPage()));
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
     final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
     await tester.tap(find.widgetWithText(NavigationDestination, 'Manage'));
@@ -439,8 +443,30 @@ void main() {
     expect(find.text('Invalid'), findsWidgets);
   });
 
+  testWidgets('login: empty form uses stub, filled form needs auth', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.enterText(find.widgetWithText(TextField, 'Email'), 'a@b.com');
+    await tester.tap(find.text('Log in'));
+    await tester.pump();
+    expect(find.text('Enter your password'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'x');
+    await tester.tap(find.text('Log in'));
+    await tester.pump();
+    expect(find.textContaining('Supabase isn’t set up'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Email'), '');
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), '');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ask Campus Care AI'), findsOneWidget);
+  });
+
   testWidgets('dashboard AI bar opens the chat', (tester) async {
-    await tester.pumpWidget(_app(const AdminMainPage()));
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
     expect(find.text("What's overdue?"), findsNothing);
     await tester.tap(find.text('Ask Campus Care AI'));
@@ -476,7 +502,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: reporterTheme(),
-        home: LoginScreen(
+        home: ReporterApp(
           repository: SharedReporterRepository(
             'https://example.invalid',
             'sb_publishable_test',
