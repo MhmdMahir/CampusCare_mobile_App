@@ -22,11 +22,11 @@ flutter pub get
 1. In Android Studio, install the Flutter plugin and configure the Flutter SDK. The project metadata uses Flutter 3.47.9 and the app requires Dart ^3.12.0.
 2. Open the folder containing `pubspec.yaml`. In **SDK Manager**, install Android SDK Platform 36. The app supports Android API 24 and later. Run `flutter doctor` to check the SDK, Java and licenses.
 3. In **Device Manager**, start an emulator or connect an Android phone with USB debugging enabled.
-4. Select the device and click **Run** with `lib/main.dart` as the Flutter entry point. Set the launch flags for the database configuration or use `flutter run --dart-define=CAMPUSCARE_DEMO=true` from the project terminal.
+4. Select the device and click **Run** with `lib/main.dart` as the Flutter entry point. To run from the project terminal, use `flutter devices` followed by `flutter run`.
 
 ## Reporter workflow
 
-Launch demo mode with `flutter run --dart-define=CAMPUSCARE_DEMO=true`. Choose **Continue as demo student** or **Continue as demo staff**. Each role has its own reports and feedback saved on the device. Demo reports include pending, in-progress, rejected and resolved examples. New demo submissions stay pending.
+The default build opens in demo mode. Choose **Continue as demo student** or **Continue as demo staff**. Each role has its own reports and feedback saved on the device. Demo reports include pending, in-progress, rejected and resolved examples. New demo submissions stay pending.
 
 1. On **Home**, choose **Create a report** or use the **New report** navigation action. Open **Campus Issue Map** from the toolbar to search for a campus venue, pan or zoom, use **Fit entire campus**, or open the report form from the map. In demo mode, **Report here** also preselects the map pin.
 2. Enter a category and short title. In shared mode, select an assigned campus, block, floor and room or area. Demo mode uses the bundled campus venues and map picker. Enter a description and optionally select up to three JPG or PNG photos of up to 1 MiB each.
@@ -39,19 +39,17 @@ The [Material 3 Reporter Figma canvas](https://www.figma.com/design/TRfyhBgQhBf2
 
 ## Campus map
 
-Shared builds render the administrator-published campus GeoJSON and assigned venues cached from Supabase. The demo map uses real latitude and longitude with `flutter_map`. Its bundled vector snapshot includes mapped roads, walking paths, building footprints, sports facilities and 81 named locations. This keeps the map available offline without an API key. The camera centre stays inside the campus polygon, and the map masks surrounding areas outside it. The map shows reports whose saved coordinates fall inside that boundary. Shared reports at other campuses remain available in **My reports**.
+The map uses real latitude and longitude with `flutter_map`. The bundled vector snapshot includes mapped roads, walking paths, building footprints, sports facilities and 81 named locations. This keeps the map available offline without an API key. The camera centre stays inside the campus polygon, and the map masks surrounding areas outside it. The map shows reports whose saved coordinates fall inside that boundary. Shared reports at other campuses remain available in **My reports**.
 
 The boundary follows [OpenStreetMap way 421754739](https://www.openstreetmap.org/way/421754739), the mapped TAR UMT Kuala Lumpur campus. Detail and boundaries follow the available OpenStreetMap coverage at the time of the snapshot. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
 To refresh the snapshot, fetch [the campus bounding box](https://www.openstreetmap.org/api/0.6/map?bbox=101.7245,3.2129,101.7362,3.2189) as `campus.osm`, then run `python3 tool/import_tarumt_map.py campus.osm assets/tarumt/campus.geojson`. If the boundary changes, update the historical map-report constraint in the database as well.
 
-## Standalone reporter database setup
-
-The production build defaults to the Admin/Maintenance schema. Follow the [shared integration guide](reporter-offline-integration.md) for that setup. The steps below apply to the standalone reporter schema.
+## Shared reporting setup
 
 Use this mode when the campus wants issued student and staff accounts and a shared report queue.
 
-1. For a new Supabase project, apply [the base schema](../backend/schema.sql), [photo migration 001](../backend/migrations/001_report_photos.sql), [assigned location migration 002](../backend/migrations/002_reporter_assigned_locations.sql), then [campus map migration 003](../backend/migrations/003_reporter_campus_maps.sql) in the SQL Editor. For an existing project, apply the missing migrations in order before distributing this app build.
+1. For a new Supabase project, apply [the base schema](../backend/schema.sql), [photo migration 001](../backend/migrations/001_report_photos.sql), then [assigned location migration 002](../backend/migrations/002_reporter_assigned_locations.sql) in the SQL Editor. For an existing project, apply the missing migrations in order before distributing this app build.
 2. Create or invite users through **Authentication → Users**. Add a row in `public.reporter_profiles` for each issued user. The role comes from that table.
 
    ```sql
@@ -66,11 +64,10 @@ Use this mode when the campus wants issued student and staff accounts and a shar
    ```sh
    flutter run \
      --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
-     --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY \
-     --dart-define=CAMPUSCARE_LEGACY_REPORTER_SCHEMA=true
+     --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
    ```
 
-5. Sign in with an issued account. A returning reporter can restore their saved session and work with cached data while offline. Open **Synchronization** to review queued changes. [Offline integration and configuration](reporter-offline-integration.md)
+5. Sign in with an issued account. Sign-in lasts for the active app session. If the token expires, sign out and sign in again.
 
 Reports and updates are scoped to the signed-in reporter by database row-level security. Submission creates the pending record and its first history entry in one transaction. A repeated submission with the same ID keeps the existing report. The database restricts feedback to the owning reporter after resolution.
 

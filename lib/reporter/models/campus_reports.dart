@@ -36,28 +36,25 @@ class ReportDraft {
     required this.details,
     this.photos = const [],
     this.locationId,
-    this.categoryId,
-    this.photoReference,
   });
 
   final String id;
   final String category;
   final String venue;
-  final LatLng? point;
+  final LatLng point;
   final String title;
   final String details;
   final List<String> photos;
   final String? locationId;
-  final String? categoryId;
-  final String? photoReference;
 
   factory ReportDraft.fromJson(Map<String, dynamic> json) => ReportDraft(
     id: json['id'] as String,
     category: json['category'] as String,
-    categoryId: json['category_id'] as String?,
-    photoReference: json['photo_url'] as String?,
     venue: json['venue'] as String,
-    point: reportCoordinates(json),
+    point: LatLng(
+      (json['latitude'] as num).toDouble(),
+      (json['longitude'] as num).toDouble(),
+    ),
     title: json['title'] as String,
     locationId: json['location_id'] as String?,
     details: json['details'] as String,
@@ -68,43 +65,21 @@ class ReportDraft {
     'id': id,
     'location_id': ?locationId,
     'category': category,
-    'category_id': ?categoryId,
-    'photo_url': ?photoReference,
     'venue': venue,
-    'latitude': ?point?.latitude,
-    'longitude': ?point?.longitude,
+    'latitude': point.latitude,
+    'longitude': point.longitude,
     'title': title,
     'details': details,
     if (photos.isNotEmpty) 'photos': photos,
   };
 }
 
-LatLng? reportCoordinates(Map<String, dynamic> json) {
-  final lat = json['latitude'];
-  final lng = json['longitude'];
-  if (lat is! num ||
-      lng is! num ||
-      !lat.isFinite ||
-      !lng.isFinite ||
-      lat.abs() > 90 ||
-      lng.abs() > 180) {
-    return null;
-  }
-  return LatLng(lat.toDouble(), lng.toDouble());
-}
-
 class CampusReport {
-  const CampusReport(
-    this.draft,
-    this.updates, {
-    this.feedback,
-    this.feedbackAt,
-  });
+  const CampusReport(this.draft, this.updates, {this.feedback});
 
   final ReportDraft draft;
   final List<ReportUpdate> updates;
   final ResolutionFeedback? feedback;
-  final DateTime? feedbackAt;
 
   ReportStatus get status => updates.last.status;
 
@@ -118,13 +93,6 @@ class CampusReport {
           ),
         )
         .toList();
-    if (json['created_at'] case final String created when entries.isEmpty) {
-      entries.add((
-        status: ReportStatus.values.byName(json['status'] as String),
-        date: DateTime.parse(created),
-        note: null,
-      ));
-    }
     entries.sort((a, b) => a.date.compareTo(b.date));
     final feedbackRow = json['report_feedback'];
     final feedback = feedbackRow is List
@@ -133,7 +101,6 @@ class CampusReport {
     return CampusReport(
       ReportDraft.fromJson(json),
       entries,
-      feedbackAt: DateTime.tryParse(feedback?['created_at'] as String? ?? ''),
       feedback: feedback == null
           ? null
           : (
@@ -155,11 +122,7 @@ class CampusReport {
     ],
     'report_feedback': [
       if (feedback case final feedback?)
-        {
-          'rating': feedback.rating,
-          'comment': feedback.comment,
-          'created_at': ?feedbackAt?.toUtc().toIso8601String(),
-        },
+        {'rating': feedback.rating, 'comment': feedback.comment},
     ],
   };
 }

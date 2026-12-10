@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
 import '../models/tarumt_campus.dart';
 import '../services/reporter_repository.dart';
-import '../repositories/offline_reporter_repository.dart';
 import '../view_models/report_form_view_model.dart';
 import '../widgets/reporter_design.dart';
 import 'assigned_location_fields.dart';
@@ -20,15 +18,13 @@ typedef ReportSubmission = ({
 class ReportForm extends StatefulWidget {
   const ReportForm({
     super.key,
-    this.campus,
+    required this.campus,
     required this.repository,
     this.initialPoint,
     this.initialVenue,
-    this.canShowOnMap,
   });
 
-  final TarumtCampus? campus;
-  final bool Function(LatLng?)? canShowOnMap;
+  final TarumtCampus campus;
   final ReporterRepository repository;
   final LatLng? initialPoint;
   final CampusVenue? initialVenue;
@@ -44,7 +40,6 @@ class _ReportFormState extends State<ReportForm> {
   final _customVenue = TextEditingController();
   final _room = TextEditingController();
   late final ReportFormViewModel _model;
-  bool _restoring = false;
   ReportStep get _step => _model.step;
   bool get _saving => _model.saving;
   bool get _picking => _model.pickingPhotos;
@@ -56,24 +51,15 @@ class _ReportFormState extends State<ReportForm> {
   CampusVenue? _venue;
   LatLng? _point;
 
+  void _onModelChanged() => setState(() {});
+
   @override
   void initState() {
     super.initState();
-    _model = ReportFormViewModel(widget.repository);
+    _model = ReportFormViewModel(widget.repository)
+      ..addListener(_onModelChanged);
     _venue = widget.initialVenue;
     _point = widget.initialPoint ?? _venue?.point;
-    if (_usesQueue) _restore();
-  }
-
-  Future<void> _restore() async {
-    _restoring = true;
-    await _model.restore();
-    if (!mounted) return;
-    setState(() {
-      _title.text = _model.title;
-      _details.text = _model.details;
-      _restoring = false;
-    });
   }
 
   @override
@@ -102,7 +88,6 @@ class _ReportFormState extends State<ReportForm> {
   void _go(ReportStep step) {
     FocusScope.of(context).unfocus();
     _model.go(step);
-    if (step == ReportStep.issue && _usesQueue) _model.loadCategories();
     if (step == ReportStep.location && !widget.repository.isDemo) {
       _model.loadLocations();
     }
@@ -135,13 +120,13 @@ class _ReportFormState extends State<ReportForm> {
         return;
       }
       if (widget.repository.isDemo &&
-          (_point == null || !(widget.campus?.contains(_point!) ?? false))) {
+          (_point == null || !widget.campus.contains(_point!))) {
         _model.showError(
           'Select a venue or choose a location on the campus map.',
         );
         return;
       }
-      if (widget.repository.isDemo && _location.runes.length > 120) {
+      if (_location.runes.length > 120) {
         _model.showError('Use a shorter location name or room description.');
         return;
       }
@@ -153,7 +138,7 @@ class _ReportFormState extends State<ReportForm> {
     final selected = await Navigator.push<CampusVenue>(
       context,
       MaterialPageRoute(
-        builder: (_) => _VenuePicker(venues: widget.campus!.venues),
+        builder: (_) => _VenuePicker(venues: widget.campus.venues),
       ),
     );
     if (mounted && selected != null) {
@@ -176,7 +161,7 @@ class _ReportFormState extends State<ReportForm> {
           ),
           body: SafeArea(
             child: CampusIssueMap(
-              campus: widget.campus!,
+              campus: widget.campus,
               initialPoint: _point,
               pickOnly: true,
             ),
@@ -206,10 +191,7 @@ class _ReportFormState extends State<ReportForm> {
         builder: (_) => ReportDetail(
           report: _submitted!,
           repository: widget.repository,
-          hasCampusMap:
-              widget.canShowOnMap?.call(_submitted!.draft.point) ??
-              (_submitted!.draft.point != null &&
-                  (widget.campus?.contains(_submitted!.draft.point!) ?? false)),
+          hasCampusMap: widget.campus.contains(_submitted!.draft.point),
         ),
       ),
     );
@@ -222,26 +204,7 @@ class _ReportFormState extends State<ReportForm> {
   }
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider.value(
-    value: _model,
-    child: Consumer<ReportFormViewModel>(
-      builder: (context, _, _) => _formScreen(context),
-    ),
-  );
-
-  bool get _usesQueue => widget.repository is OfflineReporterRepository;
-
-  Widget _formScreen(BuildContext context) {
-    if (_restoring) {
-      return Scaffold(
-        appBar: reporterHeader(
-          'Create report',
-          'Opening your saved draft',
-          onBack: () => Navigator.maybePop(context),
-        ),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
+  Widget build(BuildContext context) {
     final (
       title,
       subtitle,
@@ -283,8 +246,8 @@ class _ReportFormState extends State<ReportForm> {
         () => _go(ReportStep.details),
       ),
       ReportStep.submitted => (
-        _usesQueue ? 'Report saved' : 'Report submitted',
-        _usesQueue ? 'Saved on this device' : 'Your report has been received',
+        'Report submitted',
+        'Your report has been received',
         'View report',
         _viewReport,
         'Back to home',
@@ -333,15 +296,6 @@ class _ReportFormState extends State<ReportForm> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ...content,
-                        if (_model.draftError case final error?) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            error,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ],
                         if (_error case final error?) ...[
                           const SizedBox(height: 10),
                           Text(
@@ -392,32 +346,18 @@ class _ReportFormState extends State<ReportForm> {
         hint: const Text('Select a category'),
         isExpanded: true,
         items: [
-          for (final entry in _model.categories.entries)
-            DropdownMenuItem(
-              value: entry.key,
-              child: Text(entry.value, overflow: TextOverflow.ellipsis),
-            ),
+          for (final category in reportCategories)
+            DropdownMenuItem(value: category, child: Text(category)),
         ],
-        onChanged: _model.categories.isEmpty ? null : _model.selectCategory,
+        onChanged: _model.selectCategory,
         validator: _required,
       ),
     ),
-    if (_model.categoryError case final error?)
-      Row(
-        children: [
-          Expanded(child: Text(error, style: reporterCaption)),
-          TextButton(
-            onPressed: _model.loadCategories,
-            child: const Text('Retry'),
-          ),
-        ],
-      ),
     const SizedBox(height: 18),
     ReporterField(
       'Report title',
       TextFormField(
         controller: _title,
-        onChanged: _model.updateTitle,
         decoration: const InputDecoration(
           hintText: 'Enter a short title',
           counterText: '',
@@ -427,26 +367,28 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
     const SizedBox(height: 30),
-    if (_model.categories.isNotEmpty) ...[
-      const Text('Choose the closest category', style: reporterCaption),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final (label, entry) in _quickCategories())
-            ChoiceChip(
-              label: Text(label),
-              selected: _category == entry,
-              backgroundColor: reporterTint,
-              labelStyle: const TextStyle(color: reporterPrimary, fontSize: 11),
-              visualDensity: VisualDensity.compact,
-              side: BorderSide.none,
-              showCheckmark: false,
-              onSelected: (_) => _model.selectCategory(entry),
-            ),
-        ],
-      ),
-    ],
+    const Text('Choose the closest category', style: reporterCaption),
+    const SizedBox(height: 10),
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final (label, index) in [
+          ('Electrical', 0),
+          ('Plumbing', 1),
+          ('Furniture', 3),
+        ])
+          ChoiceChip(
+            label: Text(label),
+            selected: _category == reportCategories[index],
+            backgroundColor: reporterTint,
+            labelStyle: const TextStyle(color: reporterPrimary, fontSize: 11),
+            visualDensity: VisualDensity.compact,
+            side: BorderSide.none,
+            showCheckmark: false,
+            onSelected: (_) => _model.selectCategory(reportCategories[index]),
+          ),
+      ],
+    ),
     const SizedBox(height: 22),
     const ReporterCard(
       child: Column(
@@ -465,18 +407,6 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
   ];
-
-  Iterable<(String, String)> _quickCategories() sync* {
-    for (final label in ['Electrical', 'Plumbing', 'Furniture']) {
-      final category = _model.categories.entries
-          .where(
-            (entry) =>
-                entry.value.toLowerCase().startsWith(label.toLowerCase()),
-          )
-          .firstOrNull;
-      if (category != null) yield (label, category.key);
-    }
-  }
 
   List<Widget> _locationFields() => [
     const ReporterField(
@@ -588,7 +518,6 @@ class _ReportFormState extends State<ReportForm> {
       'Description *',
       TextFormField(
         controller: _details,
-        onChanged: _model.updateDetails,
         style: const TextStyle(fontSize: 14, height: 1.35),
         minLines: 7,
         maxLines: 9,
@@ -601,11 +530,9 @@ class _ReportFormState extends State<ReportForm> {
       ),
     ),
     const SizedBox(height: 34),
-    Text(
-      _model.photoLimit == 1
-          ? 'Attach a photo (optional)'
-          : 'Attach photos (optional)',
-      style: const TextStyle(fontWeight: FontWeight.w600),
+    const Text(
+      'Attach photos (optional)',
+      style: TextStyle(fontWeight: FontWeight.w600),
     ),
     const SizedBox(height: 10),
     if (_photos.isNotEmpty) ...[
@@ -615,7 +542,7 @@ class _ReportFormState extends State<ReportForm> {
       ),
       const SizedBox(height: 12),
     ],
-    if (_photos.length < _model.photoLimit)
+    if (_photos.length < 3)
       ReporterCard(
         color: reporterTint,
         onTap: _picking ? null : _model.addPhotos,
@@ -625,21 +552,15 @@ class _ReportFormState extends State<ReportForm> {
             children: [
               const Icon(Icons.add, size: 34, color: reporterPrimary),
               Text(
-                _picking
-                    ? 'Opening photos…'
-                    : _model.photoLimit == 1
-                    ? 'Add photo'
-                    : 'Add photos',
+                _picking ? 'Opening photos…' : 'Add photos',
                 style: const TextStyle(
                   color: reporterPrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                _model.photoLimit == 1
-                    ? 'JPG or PNG · Up to 1 MB'
-                    : 'JPG or PNG · Up to 3 images · 1 MB each',
+              const Text(
+                'JPG or PNG · Up to 3 images · 1 MB each',
                 style: reporterCaption,
               ),
             ],
@@ -673,7 +594,7 @@ class _ReportFormState extends State<ReportForm> {
                   vertical: 6,
                 ),
                 child: Text(
-                  _model.categoryLabel!,
+                  _category!,
                   style: const TextStyle(
                     color: reporterPrimary,
                     fontSize: 11,
@@ -722,7 +643,7 @@ class _ReportFormState extends State<ReportForm> {
     Text(
       widget.repository.isDemo
           ? 'This demo report is saved on your device.'
-          : 'Your report will sync to the campus administrator when a connection is available.',
+          : 'Your report will be sent for campus administrator review.',
       style: reporterCaption,
     ),
   ];
@@ -737,10 +658,8 @@ class _ReportFormState extends State<ReportForm> {
       style: reporterTitle,
     ),
     const SizedBox(height: 14),
-    Text(
-      _usesQueue
-          ? 'You can track this report in My reports. Campus review starts after it syncs.'
-          : 'Your report is now pending admin review. Track its progress in My reports.',
+    const Text(
+      'Your report is now pending admin review. Track its progress in My reports.',
       textAlign: TextAlign.center,
       style: reporterCaption,
     ),
@@ -758,7 +677,7 @@ class _ReportFormState extends State<ReportForm> {
               ],
             ),
           ),
-          if (!_usesQueue) const StatusPill(ReportStatus.pending),
+          const StatusPill(ReportStatus.pending),
         ],
       ),
     ),

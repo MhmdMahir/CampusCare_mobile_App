@@ -1,7 +1,5 @@
 import 'package:latlong2/latlong.dart';
 
-import 'campus_reports.dart';
-
 class AssignedLocation {
   const AssignedLocation({
     required this.id,
@@ -19,18 +17,7 @@ class AssignedLocation {
   final String block;
   final String floor;
   final String room;
-  final LatLng? point;
-
-  Map<String, Object> toJson() => {
-    'id': id,
-    'campus_id': campusId,
-    'campus': campus,
-    'block': block,
-    'floor': floor,
-    'room': room,
-    'latitude': ?point?.latitude,
-    'longitude': ?point?.longitude,
-  };
+  final LatLng point;
 
   String get label => [block, floor, room, campus].join(' · ');
 
@@ -42,6 +29,9 @@ class AssignedLocation {
         block: json['block'] as String,
         floor: json['floor'] as String,
         room: json['room'] as String,
-        point: reportCoordinates(json),
+        point: LatLng(
+          (json['latitude'] as num).toDouble(),
+          (json['longitude'] as num).toDouble(),
+        ),
       );
 }

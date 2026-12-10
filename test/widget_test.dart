@@ -15,7 +15,6 @@ import 'package:campus_care_app/reporter/models/campus_reports.dart';
 import 'package:campus_care_app/reporter/models/tarumt_campus.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:campus_care_app/reporter/views/report_form.dart';
-import 'package:campus_care_app/reporter/views/reporter_app.dart';
 import 'package:campus_care_app/reporter/views/reporter_home.dart';
 import 'package:campus_care_app/reporter/widgets/reporter_design.dart';
 import 'package:campus_care_app/shared/models/app_user.dart';
@@ -24,8 +23,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -72,19 +69,6 @@ void main() {
 
   const photo =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQIHWP4DwABAgEAHZsowQAAAABJRU5ErkJggg==';
-
-  test(
-    'Reference map keeps campus geometry and only supplied in-bounds venues',
-    () {
-      final reference = campus.withVenues([
-        (id: 'outside', name: 'Outside', point: const LatLng(0, 0)),
-        (id: 'saved', name: 'Saved venue', point: campus.bounds.center),
-      ]);
-      expect(reference.boundary, campus.boundary);
-      expect(reference.venues.map((venue) => venue.id), ['saved']);
-      expect(campus.withVenues([]).venues, isEmpty);
-    },
-  );
 
   test(
     'Demo reports persist, enforce campus bounds and separate accounts',
@@ -485,53 +469,6 @@ void main() {
     expect(find.text('1000012'), findsOneWidget);
   });
 
-  testWidgets('Registration validates credentials and returns to sign-in', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    var signups = 0;
-    final client = MockClient((request) async {
-      expect(request.url.path, '/auth/v1/signup');
-      expect(request.body, contains('reporter@example.invalid'));
-      signups++;
-      return http.Response('{}', 200);
-    });
-    addTearDown(client.close);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: reporterTheme(),
-        home: ReporterApp(
-          repository: SharedReporterRepository(
-            'https://example.invalid',
-            'sb_publishable_test',
-            client: client,
-          ),
-        ),
-      ),
-    );
-    Future<void> tap(String label) async {
-      final target = find.text(label);
-      await tester.ensureVisible(target);
-      await tester.tap(target);
-      await tester.pumpAndSettle();
-    }
-
-    await tap('Create an account');
-    expect(find.text('Create account'), findsOneWidget);
-    await tap('Register');
-    expect(find.text('Enter a valid campus email.'), findsOneWidget);
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'reporter@example.invalid');
-    await tester.enterText(fields.at(1), 'test-password');
-    await tester.enterText(fields.at(2), 'test-password');
-    await tap('Register');
-    expect(signups, 1);
-    expect(find.text('Sign in'), findsOneWidget);
-    expect(find.textContaining('Registration requested.'), findsOneWidget);
-  });
-
   testWidgets('Signs in, submits a venue report and opens it from the map', (
     tester,
   ) async {
@@ -540,7 +477,10 @@ void main() {
     addTearDown(tester.view.reset);
     final repository = _MemoryRepository();
     await tester.pumpWidget(
-      MaterialApp(theme: reporterTheme(), home: _demoHome(campus, repository)),
+      MaterialApp(
+        theme: reporterTheme(),
+        home: _demoHome(campus, repository),
+      ),
     );
     await tester.pumpAndSettle();
 

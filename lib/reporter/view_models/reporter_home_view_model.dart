@@ -3,16 +3,12 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../models/campus_reports.dart';
-import '../models/reporter_campus_map.dart';
-import '../repositories/offline_reporter_repository.dart';
 import '../services/reporter_repository.dart';
 
 class ReporterHomeViewModel extends ChangeNotifier {
   ReporterHomeViewModel(this._repository) {
-    if (_repository case final OfflineReporterRepository offline) {
-      _offline = offline;
-      offline.syncStatus.addListener(_syncChanged);
-    } else if (!_repository.isDemo) {
+    refresh();
+    if (!_repository.isDemo) {
       _poll = Timer.periodic(const Duration(seconds: 30), (_) {
         if (WidgetsBinding.instance.lifecycleState ==
             AppLifecycleState.resumed) {
@@ -20,27 +16,10 @@ class ReporterHomeViewModel extends ChangeNotifier {
         }
       });
     }
-    unawaited(_load());
   }
 
   final ReporterRepository _repository;
   Timer? _poll;
-  OfflineReporterRepository? _offline;
-  ReporterSyncStatus? get sync => _offline?.syncStatus.value;
-  List<ReporterCampusMap> maps = const [];
-
-  void _syncChanged() {
-    if (_offline!.account.value != null) unawaited(_load());
-  }
-
-  Future<void> retryChange(String key) async {
-    await _offline?.retryFailed(key);
-  }
-
-  Future<void> discardChange(String key) async {
-    await _offline?.discardFailed(key);
-  }
-
   int _request = 0;
   bool _disposed = false;
   List<CampusReport> reports = const [];
@@ -51,20 +30,11 @@ class ReporterHomeViewModel extends ChangeNotifier {
   bool initialLoading = true;
 
   Future<void> refresh() async {
-    await _offline?.synchronize();
-    if (!_disposed && (_offline == null || _offline!.account.value != null)) {
-      await _load();
-    }
-  }
-
-  Future<void> _load() async {
     final request = ++_request;
     try {
       final updated = await _repository.reports();
-      final campusMaps = await _offline?.campusMaps();
       if (_disposed || request != _request) return;
       reports = List.unmodifiable(updated);
-      if (campusMaps != null) maps = List.unmodifiable(campusMaps);
       error = null;
     } catch (failure) {
       if (_disposed || request != _request) return;
@@ -105,14 +75,13 @@ class ReporterHomeViewModel extends ChangeNotifier {
       query = '';
     }
     selectTab(openReports ? 1 : 0);
-    unawaited(_load());
+    refresh();
   }
 
   @override
   void dispose() {
     _disposed = true;
     _poll?.cancel();
-    _offline?.syncStatus.removeListener(_syncChanged);
     super.dispose();
   }
 }

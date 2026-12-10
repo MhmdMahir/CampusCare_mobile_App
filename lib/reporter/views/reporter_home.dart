@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
 import '../models/tarumt_campus.dart';
-import '../models/pending_operation.dart';
-import '../models/reporter_campus_map.dart';
-import '../repositories/offline_reporter_repository.dart';
 import '../services/reporter_repository.dart';
 import '../view_models/reporter_home_view_model.dart';
 import '../widgets/reporter_design.dart';
@@ -23,7 +19,7 @@ class ReporterHome extends StatefulWidget {
     required this.onSignOut,
   });
 
-  final TarumtCampus? campus;
+  final TarumtCampus campus;
   final ReporterRepository repository;
   final Reporter reporter;
   final VoidCallback onSignOut;
@@ -42,8 +38,11 @@ class _ReporterHomeState extends State<ReporterHome> {
   @override
   void initState() {
     super.initState();
-    _model = ReporterHomeViewModel(widget.repository);
+    _model = ReporterHomeViewModel(widget.repository)
+      ..addListener(_onModelChanged);
   }
+
+  void _onModelChanged() => setState(() {});
 
   @override
   void dispose() {
@@ -71,7 +70,6 @@ class _ReporterHomeState extends State<ReporterHome> {
           repository: widget.repository,
           initialPoint: point,
           initialVenue: venue,
-          canShowOnMap: _containsMap,
         ),
       ),
     );
@@ -92,7 +90,7 @@ class _ReporterHomeState extends State<ReporterHome> {
         report: report,
         repository: widget.repository,
         fromMap: fromMap,
-        hasCampusMap: _containsMap(report.draft.point),
+        hasCampusMap: widget.campus.contains(report.draft.point),
       ),
     ),
   );
@@ -108,16 +106,7 @@ class _ReporterHomeState extends State<ReporterHome> {
     await _refresh();
   }
 
-  bool _containsMap(LatLng? point) =>
-      point != null &&
-      ((widget.campus?.contains(point) ?? false) ||
-          _model.maps.any((entry) => entry.map?.contains(point) ?? false));
-
   Future<void> _showMap([LatLng? initialPoint]) async {
-    if (widget.campus == null) {
-      await _showAssignedMap(initialPoint);
-      return;
-    }
     final mapKey = ValueNotifier(0);
     var point = initialPoint;
     await Navigator.push<void>(
@@ -149,7 +138,7 @@ class _ReporterHomeState extends State<ReporterHome> {
                   valueListenable: mapKey,
                   builder: (_, version, _) => CampusIssueMap(
                     key: ValueKey(version),
-                    campus: widget.campus!,
+                    campus: widget.campus,
                     initialPoint: point,
                     reports: _model.reports,
                     canReportAtPin: widget.repository.isDemo,
@@ -189,321 +178,6 @@ class _ReporterHomeState extends State<ReporterHome> {
       ),
     );
     mapKey.dispose();
-  }
-
-  Future<void> _showAssignedMap(LatLng? initialPoint) async {
-    var point = initialPoint;
-    String? selectionId;
-    var version = 0;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (mapContext) => ListenableBuilder(
-          listenable: _model,
-          builder: (_, _) => StatefulBuilder(
-            builder: (_, update) {
-              final maps = _model.maps;
-              final selected =
-                  maps.where((entry) => entry.id == selectionId).firstOrNull ??
-                  maps
-                      .where(
-                        (entry) =>
-                            point != null &&
-                            (entry.map?.contains(point!) ?? false),
-                      )
-                      .firstOrNull ??
-                  maps.firstOrNull;
-              return Scaffold(
-                appBar: reporterHeader(
-                  'Campus Issue Map',
-                  selected?.name ?? 'Your assigned campuses',
-                  onBack: () => Navigator.maybePop(mapContext),
-                  actions: [
-                    IconButton(
-                      tooltip: 'Synchronize maps',
-                      onPressed: _refresh,
-                      icon: const Icon(Icons.refresh),
-                    ),
-                  ],
-                ),
-                body: SafeArea(
-                  child: Column(
-                    children: [
-                      if (maps.length > 1)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                          child: DropdownButtonFormField<String>(
-                            key: ValueKey(selected?.id),
-                            initialValue: selected?.id,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Campus',
-                            ),
-                            items: [
-                              for (final entry in maps)
-                                DropdownMenuItem(
-                                  value: entry.id,
-                                  child: Text(entry.name),
-                                ),
-                            ],
-                            onChanged: (value) => update(() {
-                              selectionId = value;
-                              point = null;
-                            }),
-                          ),
-                        ),
-                      if (widget.repository case OfflineReporterRepository(
-                        directTables: true,
-                      ))
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                          child: Text(
-                            'Reference map. Venues appear as pins when they have saved coordinates.',
-                            style: reporterCaption,
-                          ),
-                        ),
-                      Expanded(
-                        child: () {
-                          if (selected?.map case final map?) {
-                            return Theme(
-                              data: Theme.of(mapContext).copyWith(
-                                colorScheme: Theme.of(
-                                  mapContext,
-                                ).colorScheme.copyWith(primary: campusBlue),
-                              ),
-                              child: CampusIssueMap(
-                                key: ValueKey((
-                                  selected!.id,
-                                  Object.hashAll(map.boundary),
-                                  version,
-                                )),
-                                campus: map,
-                                initialPoint:
-                                    point != null && map.contains(point!)
-                                    ? point
-                                    : null,
-                                reports: _model.reports,
-                                canReportAtPin: false,
-                                attribution: selected.attribution,
-                                onReportHere: (_, _) async {
-                                  final result = await _newReport();
-                                  if (!mapContext.mounted || result == null) {
-                                    return;
-                                  }
-                                  if (result.destination ==
-                                      ReportDetailAction.map) {
-                                    update(() {
-                                      selectionId = null;
-                                      point = result.draft.point;
-                                      version++;
-                                    });
-                                  } else {
-                                    Navigator.pop(mapContext);
-                                  }
-                                },
-                                onOpenReport: (report) async {
-                                  final action = await _reportDetails(
-                                    report,
-                                    fromMap: true,
-                                  );
-                                  if (!mapContext.mounted) return;
-                                  if (action == ReportDetailAction.reports) {
-                                    _selectTab(1);
-                                    Navigator.pop(mapContext);
-                                  } else if (action == ReportDetailAction.map) {
-                                    update(() {
-                                      point = report.draft.point;
-                                      version++;
-                                    });
-                                  }
-                                },
-                              ),
-                            );
-                          }
-                          return _assignedVenues(selected);
-                        }(),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _assignedVenues(ReporterCampusMap? campus) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      ReporterCard(
-        child: Text(
-          campus == null
-              ? 'No assigned campuses are available. Connect and sync, or ask your campus administrator.'
-              : 'A campus map is unavailable. Your assigned venues are listed below.',
-        ),
-      ),
-      if (campus != null)
-        for (final location in campus.locations)
-          ListTile(
-            leading: const Icon(Icons.place_outlined),
-            title: Text('${location.block} · ${location.floor}'),
-            subtitle: Text(location.room),
-          ),
-    ],
-  );
-
-  Future<void> _showSync() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (sheetContext) => ListenableBuilder(
-      listenable: _model,
-      builder: (_, _) {
-        final status = _model.sync;
-        final pending = status?.pending ?? const <PendingOperation>[];
-        return SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * .64,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text('Synchronization', style: reporterTitle),
-                if (status?.lastSync case final last?)
-                  Text(
-                    'Last synced ${MaterialLocalizations.of(sheetContext).formatShortDate(last.toLocal())} at '
-                    '${MaterialLocalizations.of(sheetContext).formatTimeOfDay(TimeOfDay.fromDateTime(last.toLocal()))}',
-                  ),
-                if (status?.error case final error?)
-                  Text(error, style: reporterCaption),
-                if (pending.isEmpty)
-                  const ListTile(title: Text('No queued changes')),
-                for (final operation in pending)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: ReporterCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            operation.kind == SyncOperationKind.report
-                                ? operation.draft.title
-                                : 'Feedback · ${reportReference(operation.reportId)}',
-                          ),
-                          Text(
-                            operation.error ?? 'Waiting to sync',
-                            style: reporterCaption,
-                          ),
-                          if (operation.error != null)
-                            Wrap(
-                              children: [
-                                TextButton(
-                                  onPressed: () =>
-                                      _manageChange(operation, discard: false),
-                                  child: const Text('Retry'),
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      _manageChange(operation, discard: true),
-                                  child: const Text('Discard'),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: status?.syncing == true ? null : _refresh,
-                  child: Text(
-                    status?.syncing == true ? 'Syncing…' : 'Sync now',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
-
-  Future<void> _manageChange(
-    PendingOperation operation, {
-    required bool discard,
-  }) async {
-    if (discard) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        useRootNavigator: false,
-        builder: (dialog) => AlertDialog(
-          title: const Text('Discard this local change?'),
-          content: const Text(
-            'The unsent information will be removed from this device.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Discard'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || confirmed != true) return;
-    }
-    try {
-      if (discard) {
-        await _model.discardChange(operation.key);
-      } else {
-        await _model.retryChange(operation.key);
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not update the local queue. Try again.'),
-          ),
-        );
-      }
-    }
-  }
-
-  Widget _syncBanner(ReporterSyncStatus status) {
-    final pending = status.pending.length;
-    final blocked = status.pending
-        .where((operation) => operation.error != null)
-        .length;
-    final message = switch (status) {
-      _ when !status.online =>
-        pending == 0
-            ? 'Offline · Showing saved data'
-            : 'Offline · $pending waiting to sync',
-      _ when status.syncing => 'Syncing…',
-      _ when blocked > 0 => '$blocked changes need attention',
-      _ when status.error != null => 'Could not sync · Showing saved data',
-      _ when pending > 0 => '$pending waiting to sync',
-      _ when status.lastSync == null => 'Waiting for first sync',
-      _ => 'Up to date',
-    };
-    return Material(
-      color: reporterTint,
-      child: ListTile(
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        leading: Icon(
-          status.online ? Icons.sync : Icons.cloud_off_outlined,
-          color: reporterPrimary,
-          size: 20,
-        ),
-        title: Text(message, style: reporterCaption),
-        trailing: const Icon(Icons.chevron_right, color: reporterPrimary),
-        onTap: _showSync,
-      ),
-    );
   }
 
   Future<void> _createFromTabs() async {
@@ -811,7 +485,6 @@ class _ReporterHomeState extends State<ReporterHome> {
   void _personalInfo() {
     showDialog<void>(
       context: context,
-      useRootNavigator: false,
       builder: (context) => AlertDialog(
         title: const Text('Personal information'),
         content: Text('${widget.reporter.email}\n$_role · TARUMT'),
@@ -828,7 +501,6 @@ class _ReporterHomeState extends State<ReporterHome> {
   void _help() {
     showDialog<void>(
       context: context,
-      useRootNavigator: false,
       builder: (context) => AlertDialog(
         title: const Text('Help and support'),
         content: const Text(
@@ -923,12 +595,7 @@ class _ReporterHomeState extends State<ReporterHome> {
   );
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider.value(
-    value: _model,
-    child: Consumer<ReporterHomeViewModel>(builder: (_, _, _) => _dashboard()),
-  );
-
-  Widget _dashboard() {
+  Widget build(BuildContext context) {
     final (title, subtitle) = switch (_model.tab) {
       1 => ('My reports', 'Track all the issues you reported'),
       3 => ('My profile', 'Account and notification preferences'),
@@ -957,7 +624,6 @@ class _ReporterHomeState extends State<ReporterHome> {
         bottom: false,
         child: Column(
           children: [
-            if (_model.sync case final status?) _syncBanner(status),
             if (_model.error case final error?)
               MaterialBanner(
                 content: Text(error),

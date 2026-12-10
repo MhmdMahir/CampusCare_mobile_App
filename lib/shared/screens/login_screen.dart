@@ -4,9 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../admin/repositories/repositories.dart';
 import '../../admin/screens/admin_main_page.dart';
 import '../../admin/widgets/widgets.dart';
-import '../../reporter/services/reporter_bootstrap.dart';
+import '../../reporter/models/tarumt_campus.dart';
 import '../../reporter/services/reporter_repository.dart';
-import '../../reporter/views/reporter_app.dart';
+import '../../reporter/views/reporter_home.dart';
 import '../../reporter/widgets/reporter_design.dart';
 import '../models/app_user.dart';
 import '../services/supabase_auth_service.dart';
@@ -54,43 +54,38 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     if (role == UserRole.admin) return _open(const AdminMainPage());
     if (role == UserRole.student || role == UserRole.staff) {
-      return _openReporterApp(email, password);
+      if (password != null) await _openReporterHome(email, password);
+      return;
     }
     setState(() => _error = 'This account can’t use the app.');
   }
 
-  Future<void> _openReporterApp(String email, String? password) async {
-    final repository = await openReporterRepository(
+  Future<void> _openReporterHome(String email, String password) async {
+    final repository = SharedReporterRepository(
       SupabaseAuthService.url,
       SupabaseAuthService.publishableKey,
     );
-    try {
-      if (password != null) {
-        await repository.signIn(email: email, password: password);
-      } else if (await repository.restore() == null) {
-        await repository.close();
-        return;
-      }
-    } catch (_) {
-      await repository.close();
-      rethrow;
-    }
-    if (!mounted) return repository.close();
+    final reporter = await repository.signIn(email: email, password: password);
+    final campus = await TarumtCampus.load();
+    if (!mounted) return;
     final navigator = Navigator.of(context);
-    repository.account.addListener(() async {
-      if (repository.account.value != null) return;
-      await SupabaseAuthService.instance.signOut();
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
-      await repository.close();
-    });
     navigator.pushReplacement(
       MaterialPageRoute(
         builder: (_) => Theme(
           data: reporterTheme(),
-          child: ReporterApp(repository: repository),
+          child: ReporterHome(
+            campus: campus,
+            repository: repository,
+            reporter: reporter,
+            onSignOut: () async {
+              repository.signOut();
+              await SupabaseAuthService.instance.signOut();
+              navigator.pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (_) => false,
+              );
+            },
+          ),
         ),
       ),
     );
