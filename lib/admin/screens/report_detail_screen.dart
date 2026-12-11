@@ -30,7 +30,6 @@ class ReportDetailScreen extends StatelessWidget {
           Text(report.title, style: text.titleLarge),
           const SizedBox(height: 12),
           DetailRow('Status', report.status.label),
-          DetailRow('Report ID', report.id),
           DetailRow('Category', report.categoryName ?? '-'),
           DetailRow('Venue', report.location),
           DetailRow('Reported by', report.reporterName ?? report.reporterId),

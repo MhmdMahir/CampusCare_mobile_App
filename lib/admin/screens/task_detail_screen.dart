@@ -30,7 +30,7 @@ class TaskDetailScreen extends StatelessWidget {
           Text(task.heading, style: text.titleLarge),
           const SizedBox(height: 12),
           DetailRow('Status', task.status.label),
-          DetailRow('Report', '${task.reportId} · ${task.reportTitle ?? ''}'),
+          DetailRow('Report', task.reportTitle ?? '-'),
           DetailRow('Venue', task.location ?? '-'),
           DetailRow('Assigned to', task.assigneeLabel),
           DetailRow('Priority', task.priority.label),
