@@ -12,10 +12,12 @@ class NotificationsPage extends StatelessWidget {
     super.key,
     required this.viewModel,
     required this.onOpenTask,
+    this.showBack = false,
   });
 
   final NotificationsViewModel viewModel;
   final Future<void> Function(String taskId) onOpenTask;
+  final bool showBack;
 
   void _showMessage(BuildContext context, String text) {
     ScaffoldMessenger.of(context)
@@ -68,9 +70,10 @@ class NotificationsPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 24, 8, 8),
+                  padding: EdgeInsets.fromLTRB(showBack ? 8 : 16, 24, 8, 8),
                   child: Row(
                     children: [
+                      if (showBack) const BackButton(),
                       Expanded(
                         child: Text(
                           unread > 0

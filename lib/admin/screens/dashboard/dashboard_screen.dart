@@ -57,7 +57,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _openNotifications() => push(
     context,
-    NotificationsPage(viewModel: _notifications!, onOpenTask: openTask),
+    NotificationsPage(
+      viewModel: _notifications!,
+      onOpenTask: openTask,
+      showBack: true,
+    ),
   );
 
   @override
