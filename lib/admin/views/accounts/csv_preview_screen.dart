@@ -17,6 +17,7 @@ class CsvPreviewScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Confirm accounts')),
       bottomNavigationBar: BottomActions(
+        onlineOnly: true,
         primary: 'Confirm & create ${valid.length} accounts',
         onPrimary: valid.isEmpty
             ? null

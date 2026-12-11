@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../shared/models/venue.dart';
+import '../models/venue.dart';
 import '../services/manage_service.dart';
 import '../widgets/widgets.dart' show campusCentre;
 

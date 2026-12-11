@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../repositories/admin_offline.dart';
 import '../../services/manage_service.dart';
 import 'venue_form_screen.dart';
 import '../../widgets/widgets.dart';
@@ -35,6 +36,12 @@ class VenueListScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => push(context, VenueFormScreen(venue: v)),
             onLongPress: () async {
+              if (!AdminOffline.online) {
+                return showMessage(
+                  context,
+                  'You’re offline. Connect to delete.',
+                );
+              }
               final ok = await confirmDelete(
                 context,
                 v.label,

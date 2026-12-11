@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../../shared/models/venue.dart';
+import '../../models/venue.dart';
 import '../../view_models/venue_form_view_model.dart';
 import '../../widgets/widgets.dart';
 
@@ -57,6 +57,7 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
         title: Text(widget.venue == null ? 'Add venue' : 'Edit venue'),
       ),
       bottomNavigationBar: BottomActions(
+        onlineOnly: true,
         primary: 'Save venue',
         onPrimary: _save,
       ),

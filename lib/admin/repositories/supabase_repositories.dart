@@ -1,19 +1,23 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../shared/models/app_notification.dart';
+import '../models/app_notification.dart';
 import '../../shared/models/app_user.dart';
-import '../../shared/models/category.dart';
-import '../../shared/models/model_utils.dart';
-import '../../shared/models/report.dart';
-import '../../shared/models/report_feedback.dart';
-import '../../shared/models/task.dart';
-import '../../shared/models/task_submission.dart';
-import '../../shared/models/venue.dart';
+import '../models/category.dart';
+import 'package:uuid/uuid.dart';
+import '../models/report.dart';
+import '../models/report_feedback.dart';
+import '../models/task.dart';
+import '../models/task_submission.dart';
+import '../models/venue.dart';
+import 'admin_offline.dart';
 import 'repositories.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-void _changed() => Repos.changes.value++;
+void _changed() {
+  Repos.changes.value++;
+  AdminOffline.syncSoon();
+}
 
 String _now() => DateTime.now().toUtc().toIso8601String();
 
@@ -289,7 +293,7 @@ class SupabaseTaskRepository implements TaskRepository {
         .from('task_submissions')
         .insert(
           TaskSubmission(
-            id: newId(),
+            id: const Uuid().v4(),
             taskId: taskId,
             submittedBy: assignee,
             details: note,

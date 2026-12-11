@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../admin/services/chatbot_service.dart';
+import '../services/chatbot_service.dart';
+import 'widgets.dart';
 
 class ChatPanel extends StatefulWidget {
   const ChatPanel({super.key, this.send});
@@ -80,6 +81,24 @@ class _ChatPanelState extends State<ChatPanel> {
                   const SizedBox(width: 48),
                 ],
               ),
+              OnlineOnly(
+                builder: (context, online) => online
+                    ? const SizedBox.shrink()
+                    : Material(
+                        color: scheme.errorContainer,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'You’re offline. The assistant needs internet.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: scheme.onErrorContainer),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
               Expanded(
                 child: _messages.isEmpty
                     ? Center(
@@ -92,17 +111,21 @@ class _ChatPanelState extends State<ChatPanel> {
                                 style: text.headlineSmall,
                               ),
                               const SizedBox(height: 20),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  for (final s in _suggestions)
-                                    ActionChip(
-                                      label: Text(s),
-                                      onPressed: () => _send(s),
-                                    ),
-                                ],
+                              OnlineOnly(
+                                builder: (context, online) => Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final s in _suggestions)
+                                      ActionChip(
+                                        label: Text(s),
+                                        onPressed: online
+                                            ? () => _send(s)
+                                            : null,
+                                      ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -122,23 +145,30 @@ class _ChatPanelState extends State<ChatPanel> {
               if (_waiting) const LinearProgressIndicator(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _input,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: _send,
-                        decoration: const InputDecoration(
-                          hintText: 'Ask about reports, tasks, staff…',
+                child: OnlineOnly(
+                  builder: (context, online) => Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _input,
+                          enabled: online,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: _send,
+                          decoration: InputDecoration(
+                            hintText: online
+                                ? 'Ask about reports, tasks, staff…'
+                                : 'Offline',
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.send),
-                      onPressed: _waiting ? null : () => _send(_input.text),
-                    ),
-                  ],
+                      IconButton(
+                        icon: const Icon(Icons.send),
+                        onPressed: _waiting || !online
+                            ? null
+                            : () => _send(_input.text),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               GestureDetector(

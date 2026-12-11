@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../repositories/repositories.dart';
 
-import '../../../shared/models/report.dart';
-import '../../../shared/models/task.dart';
+import '../../models/report.dart';
+import '../../models/task.dart';
 import 'pending_reports_screen.dart';
 import 'pending_tasks_screen.dart';
 import '../../widgets/widgets.dart';

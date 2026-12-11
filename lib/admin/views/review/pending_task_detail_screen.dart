@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../repositories/repositories.dart';
 
-import '../../../shared/models/task.dart';
+import '../../models/task.dart';
 import 'reject_reason_form_screen.dart';
 import '../task_detail_screen.dart';
 import '../../widgets/widgets.dart';
@@ -67,6 +67,7 @@ class _PendingTaskDetailScreenState extends State<PendingTaskDetailScreen> {
     task: widget.task,
     title: 'Review task',
     bottomBar: BottomActions(
+      onlineOnly: true,
       secondary: 'Reject',
       onSecondary: _busy
           ? null

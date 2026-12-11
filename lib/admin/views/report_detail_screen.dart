@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../shared/models/report.dart';
+import '../models/report.dart';
 import '../widgets/widgets.dart';
 
 /// Report detail. View-only from Dashboard; the Review flow passes a title

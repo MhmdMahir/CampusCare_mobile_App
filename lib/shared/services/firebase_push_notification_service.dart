@@ -7,13 +7,13 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/repositories/repositories.dart';
-import '../../admin/screens/review/pending_report_detail_screen.dart';
-import '../../admin/screens/review/pending_task_detail_screen.dart';
-import '../../admin/screens/task_detail_screen.dart';
+import '../../admin/views/review/pending_report_detail_screen.dart';
+import '../../admin/views/review/pending_task_detail_screen.dart';
+import '../../admin/views/task_detail_screen.dart';
 import '../../maintenance/pages/task_detail_page.dart';
 import '../../maintenance/services/task_service.dart';
 import '../models/app_user.dart';
-import '../models/task.dart';
+import '../../admin/models/task.dart';
 import 'supabase_auth_service.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -21,7 +21,18 @@ String? pendingTaskId;
 String? pendingReportId;
 Future<void> Function(String reportId)? openReporterReport;
 
+Future<void> markPushRead(String? id) async {
+  if (id == null) return;
+  try {
+    await Supabase.instance.client
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('notification_id', id);
+  } catch (_) {}
+}
+
 Future<void> openPush(Map<String, dynamic> data) async {
+  markPushRead(data['notification_id'] as String?);
   final taskId = data['task_id'] as String?;
   final reportId = data['report_id'] as String?;
   if (taskId != null) return openTask(taskId);
@@ -82,6 +93,7 @@ Future<void> setupFcm() async {
   messaging.onTokenRefresh.listen(_saveToken);
   FirebaseMessaging.onMessageOpenedApp.listen((m) => openPush(m.data));
   final initial = (await messaging.getInitialMessage())?.data;
+  markPushRead(initial?['notification_id'] as String?);
   pendingTaskId = initial?['task_id'] as String?;
   pendingReportId = initial?['report_id'] as String?;
   SupabaseAuthService.instance.authStateChanges.listen((state) async {

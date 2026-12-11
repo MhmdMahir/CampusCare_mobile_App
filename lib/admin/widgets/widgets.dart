@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../repositories/admin_offline.dart';
 import '../repositories/repositories.dart';
 
-/// Shared bits reused across admin screens.
+/// Shared bits reused across admin views.
 
 void push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
@@ -65,6 +68,11 @@ class _DbBuilderState<T> extends State<DbBuilder<T>> {
 
   void _reload() => _refresh();
 
+  Future<void> _pull() async {
+    await AdminOffline.syncNow();
+    if (mounted) await _refresh();
+  }
+
   Future<void> _refresh() {
     final next = widget.load();
     setState(() {
@@ -97,7 +105,7 @@ class _DbBuilderState<T> extends State<DbBuilder<T>> {
       }
       final child = widget.builder(context, snap.data as T);
       return widget.pullToRefresh
-          ? RefreshIndicator(onRefresh: _refresh, child: child)
+          ? RefreshIndicator(onRefresh: _pull, child: child)
           : child;
     },
   );
@@ -200,6 +208,22 @@ Future<bool> confirmDelete(
     ) ??
     false;
 
+class OnlineOnly extends StatelessWidget {
+  const OnlineOnly({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, bool online) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = AdminOffline.status;
+    if (status == null) return builder(context, true);
+    return ValueListenableBuilder(
+      valueListenable: status,
+      builder: (context, value, _) => builder(context, value.online),
+    );
+  }
+}
+
 /// Footer buttons pinned to the bottom of a screen. Pass as Scaffold.bottomNavigationBar.
 /// With [secondary] null, only the full-width filled button is shown.
 class BottomActions extends StatelessWidget {
@@ -209,35 +233,48 @@ class BottomActions extends StatelessWidget {
     required this.onPrimary,
     this.secondary,
     this.onSecondary,
+    this.onlineOnly = false,
   });
   final String primary;
   final VoidCallback? onPrimary;
   final String? secondary;
   final VoidCallback? onSecondary;
+  final bool onlineOnly;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => onlineOnly
+      ? OnlineOnly(builder: (context, online) => _bar(online))
+      : _bar(true);
+
+  Widget _bar(bool online) {
     const size = Size.fromHeight(40);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: Row(
-          spacing: 12,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
           children: [
-            if (secondary != null)
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: size),
-                  onPressed: onSecondary,
-                  child: Text(secondary!),
+            if (!online) const Text('You’re offline. Connect to continue.'),
+            Row(
+              spacing: 12,
+              children: [
+                if (secondary != null)
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: size),
+                      onPressed: online ? onSecondary : null,
+                      child: Text(secondary!),
+                    ),
+                  ),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: size),
+                    onPressed: online ? onPrimary : null,
+                    child: Text(primary),
+                  ),
                 ),
-              ),
-            Expanded(
-              child: FilledButton(
-                style: FilledButton.styleFrom(minimumSize: size),
-                onPressed: onPrimary,
-                child: Text(primary),
-              ),
+              ],
             ),
           ],
         ),
@@ -303,7 +340,7 @@ class StatusTile extends StatelessWidget {
   );
 }
 
-/// Search bar + single-select filter chips + filtered list. Used by the "All …" list screens.
+/// Search bar + single-select filter chips + filtered list. Used by the "All …" list views.
 class FilteredList<T> extends StatefulWidget {
   const FilteredList({
     super.key,
@@ -327,8 +364,44 @@ class FilteredList<T> extends StatefulWidget {
 }
 
 class _FilteredListState<T> extends State<FilteredList<T>> {
+  static const _page = 12;
+
   late String _filter = widget.filters.first;
   String _query = '';
+  final _scroll = ScrollController();
+  int _visible = _page;
+  int _total = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_more);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _more());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Timer? _timer;
+
+  void _more() {
+    if (_timer != null || !mounted || !_scroll.hasClients) return;
+    if (_visible >= _total || _scroll.position.extentAfter >= 50) return;
+    _timer = Timer(const Duration(milliseconds: 400), () {
+      _timer = null;
+      if (mounted) setState(() => _visible += _page);
+    });
+  }
+
+  void _reset() {
+    _timer?.cancel();
+    _timer = null;
+    _visible = _page;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -337,12 +410,17 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
         FilterChip(
           label: Text(f),
           selected: _filter == f,
-          onSelected: (_) => setState(() => _filter = f),
+          onSelected: (_) => setState(() {
+            _filter = f;
+            _reset();
+          }),
         ),
     ];
     final shown = widget.items
         .where((i) => widget.matches(i, _filter, _query.toLowerCase()))
         .toList();
+    _total = shown.length;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _more());
     return Column(
       children: [
         if (widget.hint != null)
@@ -355,7 +433,10 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
                 EdgeInsets.symmetric(horizontal: 20),
               ),
               trailing: const [Icon(Icons.search)],
-              onChanged: (q) => setState(() => _query = q),
+              onChanged: (q) => setState(() {
+                _query = q;
+                _reset();
+              }),
             ),
           ),
         if (widget.scrollChips)
@@ -371,11 +452,17 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
           ),
         const SizedBox(height: 12),
         Expanded(
-          child: ListView(
+          child: ListView.builder(
+            controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              for (final item in shown) widget.itemBuilder(context, item),
-            ],
+            itemCount: (_visible < shown.length ? _visible : shown.length) +
+                (_visible < shown.length ? 1 : 0),
+            itemBuilder: (context, i) => i < _visible
+                ? widget.itemBuilder(context, shown[i])
+                : const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
           ),
         ),
       ],

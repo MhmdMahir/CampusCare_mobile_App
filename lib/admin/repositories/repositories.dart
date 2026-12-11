@@ -1,26 +1,26 @@
 import 'package:flutter/foundation.dart';
 
-import '../../shared/models/app_notification.dart';
+import '../models/app_notification.dart';
 import '../../shared/models/app_user.dart';
-import '../../shared/models/category.dart';
-import '../../shared/models/report.dart';
-import '../../shared/models/report_feedback.dart';
-import '../../shared/models/task.dart';
-import '../../shared/models/venue.dart';
-import 'supabase_repositories.dart';
+import '../models/category.dart';
+import '../models/report.dart';
+import '../models/report_feedback.dart';
+import '../models/task.dart';
+import '../models/venue.dart';
+import 'offline_repositories.dart';
 
 /// The repositories the app uses. Swap an implementation here
 /// (e.g. `Repos.reports = SupabaseReportRepository()`) and every screen follows.
 abstract final class Repos {
   static final changes = ValueNotifier(0);
 
-  static ReportRepository reports = const SupabaseReportRepository();
-  static TaskRepository tasks = const SupabaseTaskRepository();
-  static UserRepository users = const SupabaseUserRepository();
-  static CategoryRepository categories = const SupabaseCategoryRepository();
-  static VenueRepository venues = const SupabaseVenueRepository();
+  static ReportRepository reports = const OfflineReportRepository();
+  static TaskRepository tasks = const OfflineTaskRepository();
+  static UserRepository users = const OfflineUserRepository();
+  static CategoryRepository categories = const OfflineCategoryRepository();
+  static VenueRepository venues = const OfflineVenueRepository();
   static NotificationRepository notifications =
-      const SupabaseNotificationRepository();
+      const OfflineNotificationRepository();
 }
 
 // ---- Reports ----

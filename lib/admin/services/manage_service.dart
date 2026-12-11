@@ -1,6 +1,6 @@
-import '../../shared/models/category.dart';
-import '../../shared/models/model_utils.dart';
-import '../../shared/models/venue.dart';
+import '../models/category.dart';
+import 'package:uuid/uuid.dart';
+import '../models/venue.dart';
 import '../repositories/repositories.dart';
 
 String? _blankToNull(String? s) {
@@ -19,7 +19,7 @@ abstract final class ManageService {
     String? description,
   }) {
     final category = ReportCategory(
-      id: existing?.id ?? newId(),
+      id: existing?.id ?? const Uuid().v4(),
       name: name.trim(),
       description: _blankToNull(description),
     );
@@ -37,7 +37,7 @@ abstract final class ManageService {
     required double longitude,
   }) {
     final venue = Venue(
-      id: existing?.id ?? newId(),
+      id: existing?.id ?? const Uuid().v4(),
       building: building.trim(),
       floor: _blankToNull(floor),
       roomCode: _blankToNull(roomCode),

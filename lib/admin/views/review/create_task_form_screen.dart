@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/models/report.dart';
-import '../../../shared/models/task.dart';
+import '../../models/report.dart';
+import '../../models/task.dart';
 import '../../view_models/create_task_view_model.dart';
 import '../../widgets/widgets.dart';
 
@@ -44,9 +44,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
     if (!await _model.submit(_instructions.text) || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.popUntil(context, (r) => r.isFirst);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Task Created.'))
-    );
+    messenger.showSnackBar(const SnackBar(content: Text('Task Created.')));
   }
 
   @override
@@ -62,6 +60,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Create task')),
       bottomNavigationBar: BottomActions(
+        onlineOnly: true,
         primary: 'Approve & create task',
         onPrimary: _submit,
       ),

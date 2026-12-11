@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-import '../../shared/models/model_utils.dart';
-import '../../shared/models/report.dart';
-import '../../shared/models/task.dart';
+import 'package:uuid/uuid.dart';
+import '../models/report.dart';
+import '../models/task.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import '../repositories/repositories.dart';
 
@@ -44,7 +44,7 @@ class CreateTaskViewModel extends ChangeNotifier {
     );
     await Repos.tasks.createFromReport(
       Task(
-        id: newId(),
+        id: const Uuid().v4(),
         reportId: report.id,
         createdBy: me!.userId,
         dueDate: due,

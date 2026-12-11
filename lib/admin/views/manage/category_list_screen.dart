@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../repositories/admin_offline.dart';
 import '../../services/manage_service.dart';
 import 'category_form_screen.dart';
 import '../../widgets/widgets.dart';
@@ -23,6 +24,12 @@ class CategoryListScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => push(context, CategoryFormScreen(category: c)),
             onLongPress: () async {
+              if (!AdminOffline.online) {
+                return showMessage(
+                  context,
+                  'You’re offline. Connect to delete.',
+                );
+              }
               final ok = await confirmDelete(
                 context,
                 c.name,

@@ -1,4 +1,3 @@
-import 'model_utils.dart';
 
 enum NotificationType {
   newReport,
@@ -44,7 +43,7 @@ class AppNotification {
     reportId: m['report_id'] as String?,
     type: NotificationType.values.byName(m['type'] as String),
     message: m['message'] as String,
-    isRead: dbBool(m['is_read']),
+    isRead: m['is_read'] == true || m['is_read'] == 1,
     createdAt: DateTime.parse(m['created_at'] as String),
   );
 

@@ -1,4 +1,3 @@
-import 'model_utils.dart';
 import 'task_submission.dart';
 
 enum TaskStatus {
@@ -101,8 +100,8 @@ class Task {
     priority: TaskPriority.values.byName(m['priority'] as String),
     dueDate: DateTime.parse(m['due_date'] as String),
     status: TaskStatus.fromValue(m['status'] as String),
-    createdAt: dbDate(m['created_at']),
-    completedAt: dbDate(m['completed_at']),
+    createdAt: DateTime.tryParse('${m['created_at']}')?.toLocal(),
+    completedAt: DateTime.tryParse('${m['completed_at']}')?.toLocal(),
     reportTitle: m['report_title'] as String?,
     location: m['location'] as String?,
     assigneeName: m['assignee_name'] as String?,
