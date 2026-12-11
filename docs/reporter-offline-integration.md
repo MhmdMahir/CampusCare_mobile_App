@@ -1,6 +1,6 @@
 # CampusCare reporter integration
 
-The Admin (`zhenyu`) and Maintenance (`huixin`) branches target the supplied Supabase project and share the normalized `users`, `reports`, `categories`, `venues` and `feedback` tables. The older reporter branch ships a different, standalone schema. The app defaults to the shared contract so reports reach the Admin workflow. The standalone contract remains available for deployments that already use it.
+The Admin (`zhenyu`) and Maintenance (`huixin`) branches target the supplied Supabase project and share the normalized `users`, `reports`, `categories`, `venues` and `feedback` tables. The older reporter branch ships a different, standalone schema. The team Supabase project defaults to the deployed direct-table contract. Other project URLs default to the shared RPC contract. The standalone contract remains available for deployments that already use it.
 
 ## Start here
 
@@ -53,7 +53,7 @@ ORDER BY sequence;
    flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLIC_KEY
    ```
 
-   Use the default flags for the shared RPC contract. For the direct shared-table contract, append `--dart-define=CAMPUSCARE_DIRECT_SHARED_SCHEMA=true` only when your deployment has the corresponding schema and permissions configured.
+   The team project selects the direct-table contract automatically, including on offline starts. After deploying the shared RPC contract, explicitly select it with `--dart-define=CAMPUSCARE_DIRECT_SHARED_SCHEMA=false`. On other projects, use `true` only when the direct-table schema and permissions are configured.
 
 The live dashboard requires project access. The shared contract was verified against a disposable PostgreSQL schema modeled from the repository’s Admin/Maintenance code and fixtures. The live login, schema, Auth settings, Storage policies, triggers, and records could not be inspected with the available access. The new reporter attachments are private RPC-managed records. Existing shared `reports.photo_url` values remain intact. The shared reporter client does not consume previous external photo URLs, which need a verified Storage integration if they must be shown.
 

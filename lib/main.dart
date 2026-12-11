@@ -12,6 +12,18 @@ import 'reporter/services/reporter_repository.dart';
 
 export 'reporter/views/reporter_app.dart' show ReporterApp;
 
+/// Keep the deployed team's schema and cache namespace stable even offline.
+bool useDirectSharedSchema(
+  Uri project, {
+  required bool legacy,
+  bool? override,
+}) =>
+    override ??
+    (!legacy &&
+        project.scheme == 'https' &&
+        project.host == 'gxuddxxqlkqkujnatpqi.supabase.co' &&
+        project.port == 443);
+
 void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
@@ -45,12 +57,23 @@ class _CampusStartupState extends State<_CampusStartup> {
       );
     }
     const legacy = bool.fromEnvironment('CAMPUSCARE_LEGACY_REPORTER_SCHEMA');
-    const direct = bool.fromEnvironment('CAMPUSCARE_DIRECT_SHARED_SCHEMA');
-    if (legacy && direct) {
+    const hasDirectOverride = bool.hasEnvironment(
+      'CAMPUSCARE_DIRECT_SHARED_SCHEMA',
+    );
+    const directOverride = bool.fromEnvironment(
+      'CAMPUSCARE_DIRECT_SHARED_SCHEMA',
+    );
+    if (legacy && directOverride) {
       throw const ReporterException('Choose one database mode.');
     }
     final SharedReporterRepository cloud;
+    final bool direct;
     try {
+      direct = useDirectSharedSchema(
+        Uri.parse(project),
+        legacy: legacy,
+        override: hasDirectOverride ? directOverride : null,
+      );
       cloud = SharedReporterRepository(
         project,
         key,
