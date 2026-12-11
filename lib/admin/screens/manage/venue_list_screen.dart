@@ -43,6 +43,7 @@ class VenueListScreen extends StatelessWidget {
               if (!ok) return;
               try {
                 await ManageService.deleteVenue(v.id);
+                if (context.mounted) showMessage(context, 'Venue deleted');
               } catch (_) {
                 if (context.mounted) {
                   showMessage(

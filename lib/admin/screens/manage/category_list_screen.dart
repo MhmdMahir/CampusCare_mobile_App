@@ -31,6 +31,7 @@ class CategoryListScreen extends StatelessWidget {
               if (!ok) return;
               try {
                 await ManageService.deleteCategory(c.id);
+                if (context.mounted) showMessage(context, 'Category deleted');
               } catch (_) {
                 if (context.mounted) {
                   showMessage(
