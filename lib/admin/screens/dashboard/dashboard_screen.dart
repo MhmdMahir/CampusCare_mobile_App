@@ -45,6 +45,13 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Hi, Admin', style: text.headlineMedium),
+              ),
+            ),
             Expanded(
               child: DbBuilder(
                 pullToRefresh: true,
