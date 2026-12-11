@@ -40,7 +40,7 @@ class DashboardPage extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
             return RefreshIndicator(
-              onRefresh: () async => feed.retry(),
+              onRefresh: feed.refresh,
               child: _DashboardContent(
                 userName: userName,
                 summary: feed.summary,

@@ -5,6 +5,7 @@ import '../models/task_filter.dart';
 import '../viewmodels/task_list_view_model.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/message_view.dart';
+import '../widgets/pullable_message.dart';
 
 class TaskListPage extends StatefulWidget {
   const TaskListPage({super.key, required this.viewModel, this.onTaskTap});
@@ -142,18 +143,24 @@ class _TaskListPageState extends State<TaskListPage> {
                 ),
         ),
         Expanded(
-          child: visible.isEmpty
-              ? _buildEmpty(isAvailableTab, _vm.hasFilter)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  itemCount: visible.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) => _TaskRow(
-                    task: visible[index],
-                    showPriority: isAvailableTab,
-                    onTap: widget.onTaskTap,
+          child: RefreshIndicator(
+            onRefresh: feed.refresh,
+            child: visible.isEmpty
+                ? PullableMessage(
+                    child: _buildEmpty(isAvailableTab, _vm.hasFilter),
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    itemCount: visible.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) => _TaskRow(
+                      task: visible[index],
+                      showPriority: isAvailableTab,
+                      onTap: widget.onTaskTap,
+                    ),
                   ),
-                ),
+          ),
         ),
       ],
     );

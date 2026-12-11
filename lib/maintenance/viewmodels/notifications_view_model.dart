@@ -16,6 +16,7 @@ class NotificationsViewModel extends BaseViewModel {
   final Future<void> Function(String reportId)? onReportOnly;
   final NotificationService _service;
   StreamSubscription<List<AppNotification>>? _subscription;
+  Completer<void>? _refreshCompleter;
 
   List<AppNotification> _items = const [];
   bool _hasLoaded = false;
@@ -38,16 +39,35 @@ class NotificationsViewModel extends BaseViewModel {
         _hasLoaded = true;
         _error = null;
         notifyListeners();
+        _finishRefresh();
       },
       onError: (Object error) {
         logError('Notifications', error);
         _error = friendlyError(error);
         notifyListeners();
+        _finishRefresh();
       },
     );
   }
 
   void retry() => start();
+
+  Future<void> refresh() {
+    _finishRefresh();
+    final completer = Completer<void>();
+    _refreshCompleter = completer;
+    start();
+    return completer.future.timeout(
+      const Duration(seconds: 15),
+      onTimeout: () {},
+    );
+  }
+
+  void _finishRefresh() {
+    final completer = _refreshCompleter;
+    _refreshCompleter = null;
+    if (completer != null && !completer.isCompleted) completer.complete();
+  }
 
   Future<void> markAllRead() => _service.markAllRead(userId);
 
@@ -68,6 +88,7 @@ class NotificationsViewModel extends BaseViewModel {
 
   @override
   void dispose() {
+    _finishRefresh();
     _subscription?.cancel();
     super.dispose();
   }

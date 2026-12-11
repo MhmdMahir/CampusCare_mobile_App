@@ -6,6 +6,7 @@ import '../utils/errors.dart';
 import '../viewmodels/notifications_view_model.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/message_view.dart';
+import '../widgets/pullable_message.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({
@@ -99,23 +100,29 @@ class NotificationsPage extends StatelessWidget {
                     ),
                   ),
                 Expanded(
-                  child: items.isEmpty
-                      ? const MessageView(
-                          icon: Icons.notifications_none,
-                          title: 'You\'re all caught up',
-                          message: 'New tasks and review results will '
-                              'show up here.',
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) =>
-                              const Divider(height: 1),
-                          itemBuilder: (context, index) => _NotificationTile(
-                            notification: items[index],
-                            onTap: () => _open(context, items[index]),
+                  child: RefreshIndicator(
+                    onRefresh: viewModel.refresh,
+                    child: items.isEmpty
+                        ? const PullableMessage(
+                            child: MessageView(
+                              icon: Icons.notifications_none,
+                              title: 'You\'re all caught up',
+                              message: 'New tasks and review results will '
+                                  'show up here.',
+                            ),
+                          )
+                        : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            itemCount: items.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                            itemBuilder: (context, index) => _NotificationTile(
+                              notification: items[index],
+                              onTap: () => _open(context, items[index]),
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ],
             );

@@ -13,6 +13,7 @@ class TaskFeedViewModel extends BaseViewModel {
   final String userId;
   final TaskService _taskService;
   StreamSubscription<List<MaintenanceTask>>? _subscription;
+  Completer<void>? _refreshCompleter;
 
   List<MaintenanceTask> _tasks = const [];
   bool _hasLoaded = false;
@@ -39,19 +40,39 @@ class TaskFeedViewModel extends BaseViewModel {
         _hasLoaded = true;
         _error = null;
         notifyListeners();
+        _finishRefresh();
       },
       onError: (Object error) {
         logError('TaskFeed', error);
         _error = friendlyError(error);
         notifyListeners();
+        _finishRefresh();
       },
     );
   }
 
   void retry() => start();
 
+  Future<void> refresh() {
+    _finishRefresh();
+    final completer = Completer<void>();
+    _refreshCompleter = completer;
+    start();
+    return completer.future.timeout(
+      const Duration(seconds: 15),
+      onTimeout: () {},
+    );
+  }
+
+  void _finishRefresh() {
+    final completer = _refreshCompleter;
+    _refreshCompleter = null;
+    if (completer != null && !completer.isCompleted) completer.complete();
+  }
+
   @override
   void dispose() {
+    _finishRefresh();
     _subscription?.cancel();
     super.dispose();
   }
