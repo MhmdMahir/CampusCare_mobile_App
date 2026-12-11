@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../shared/services/firebase_push_notification_service.dart';
 import 'models/maintenance_task.dart';
 import 'models/task_filter.dart';
 import 'pages/dashboard_page.dart';
@@ -65,6 +66,11 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
     )..start();
     _feed.addListener(_onTasksChanged);
     unawaited(_initReminders());
+    final id = pendingTaskId;
+    pendingTaskId = null;
+    if (id != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => openTask(id));
+    }
   }
 
   @override

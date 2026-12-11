@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../admin/repositories/repositories.dart';
 import '../../admin/screens/review/pending_task_detail_screen.dart';
 import '../../admin/screens/task_detail_screen.dart';
+import '../../maintenance/pages/task_detail_page.dart';
+import '../../maintenance/services/task_service.dart';
 import '../models/app_user.dart';
 import '../models/task.dart';
 import 'supabase_auth_service.dart';
@@ -17,6 +19,20 @@ String? pendingTaskId;
 Future<void> openTask(String? id) async {
   if (id == null) return;
   try {
+    final email = SupabaseAuthService.instance.currentUser?.email;
+    final user = email == null ? null : await Repos.users.getByEmail(email);
+    if (user?.role == UserRole.maintenance) {
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(
+          builder: (_) => TaskDetailPage(
+            taskId: id,
+            userId: user!.userId,
+            taskService: TaskService(),
+          ),
+        ),
+      );
+      return;
+    }
     final task = await Repos.tasks.getById(id);
     final page = task.status == TaskStatus.pendingReview
         ? PendingTaskDetailScreen(task: task)
@@ -108,7 +124,13 @@ Future<void> pushNotification({
     }
     if (authIds.isEmpty) return;
     await db.from('push_notifications').insert([
-      for (final id in authIds) {'user_id': id, 'title': title, 'body': body},
+      for (final id in authIds)
+        {
+          'user_id': id,
+          'title': title,
+          'body': body,
+          if (taskId != null) 'task_id': taskId,
+        },
     ]);
   } catch (_) {}
 }

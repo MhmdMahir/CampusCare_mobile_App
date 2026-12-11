@@ -65,6 +65,7 @@ Future<void> _notify(
   NotificationType type,
   String message, {
   String? reportId,
+  String? taskId,
 }) async {
   await _db.from('notifications').insert({
     'recipient_id': recipientId,
@@ -76,6 +77,7 @@ Future<void> _notify(
     recipientIds: [recipientId],
     title: 'Campus Care',
     body: message,
+    taskId: taskId,
   );
 }
 
@@ -347,6 +349,7 @@ class SupabaseTaskRepository implements TaskRepository {
         NotificationType.reportResolved,
         'Your completed task was approved.',
         reportId: reportId,
+        taskId: taskId,
       );
     }
     _changed();
@@ -376,6 +379,7 @@ class SupabaseTaskRepository implements TaskRepository {
         NotificationType.taskRework,
         'A task needs rework: $reason',
         reportId: task['report_id'] as String,
+        taskId: taskId,
       );
     }
     _changed();
