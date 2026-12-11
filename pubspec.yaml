@@ -74,7 +74,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/tarumt/campus.geojson
     - assets/map/
     - assets/fonts/OFL.txt
 

@@ -3,11 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/repositories/repositories.dart';
 import '../../admin/screens/admin_main_page.dart';
-import '../../reporter/models/tarumt_campus.dart';
-import '../../reporter/services/reporter_repository.dart';
-import '../../reporter/views/reporter_home.dart';
-import '../../reporter/widgets/reporter_design.dart';
 import '../models/app_user.dart';
+import 'reporter_screen.dart';
 import '../services/supabase_auth_service.dart';
 import '../../maintenance/maintenance_shell.dart';
 
@@ -68,41 +65,20 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     }
     if (role == UserRole.student || role == UserRole.staff) {
-      if (password != null) await _openReporterHome(email, password);
-      return;
+      return _open(
+        ReporterScreen(
+          onLogout: () async {
+            final navigator = Navigator.of(context);
+            await _auth.signOut();
+            navigator.pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const LoginScreen()),
+              (_) => false,
+            );
+          },
+        ),
+      );
     }
     setState(() => _error = 'This account can’t use the app.');
-  }
-
-  Future<void> _openReporterHome(String email, String password) async {
-    final repository = SharedReporterRepository(
-      SupabaseAuthService.url,
-      SupabaseAuthService.publishableKey,
-    );
-    final reporter = await repository.signIn(email: email, password: password);
-    final campus = await TarumtCampus.load();
-    if (!mounted) return;
-    final navigator = Navigator.of(context);
-    navigator.pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => Theme(
-          data: reporterTheme(),
-          child: ReporterHome(
-            campus: campus,
-            repository: repository,
-            reporter: reporter,
-            onSignOut: () async {
-              repository.signOut();
-              await SupabaseAuthService.instance.signOut();
-              navigator.pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (_) => false,
-              );
-            },
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _logIn() async {
@@ -123,8 +99,6 @@ class _LoginScreenState extends State<LoginScreen> {
       final user = await _auth.signIn(email: email, password: _password.text);
       await _routeByRole(user.email ?? email, _password.text);
     } on AuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on ReporterException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
       if (mounted) {
