@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/repositories/repositories.dart';
 import '../../admin/screens/admin_main_page.dart';
-import '../../admin/widgets/widgets.dart';
 import '../../reporter/models/tarumt_campus.dart';
 import '../../reporter/services/reporter_repository.dart';
 import '../../reporter/views/reporter_home.dart';
@@ -169,8 +168,6 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
               const SizedBox(height: 80),
-              const PhotoPlaceholder(label: 'App logo', height: 120),
-              const SizedBox(height: 32),
               Text('Campus Facility Report', style: text.headlineMedium),
               const SizedBox(height: 12),
               Text('Sign in with your campus account', style: text.bodyMedium),
