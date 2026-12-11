@@ -1,11 +1,15 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'shared/screens/login_screen.dart';
+import 'shared/services/firebase_push_notification_service.dart';
 import 'shared/services/supabase_auth_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   await SupabaseAuthService.init();
+  await setupFcm();
   runApp(const MyApp());
 }
 
