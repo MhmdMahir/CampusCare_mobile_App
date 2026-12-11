@@ -7,9 +7,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/repositories/repositories.dart';
-import '../../admin/screens/review/pending_report_detail_screen.dart';
-import '../../admin/screens/review/pending_task_detail_screen.dart';
-import '../../admin/screens/task_detail_screen.dart';
+import '../../admin/views/review/pending_report_detail_screen.dart';
+import '../../admin/views/review/pending_task_detail_screen.dart';
+import '../../admin/views/task_detail_screen.dart';
 import '../../maintenance/pages/task_detail_page.dart';
 import '../../maintenance/services/task_service.dart';
 import '../models/app_user.dart';

@@ -7,7 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../repositories/admin_offline.dart';
 import '../repositories/repositories.dart';
 
-/// Shared bits reused across admin screens.
+/// Shared bits reused across admin views.
 
 void push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
@@ -340,7 +340,7 @@ class StatusTile extends StatelessWidget {
   );
 }
 
-/// Search bar + single-select filter chips + filtered list. Used by the "All …" list screens.
+/// Search bar + single-select filter chips + filtered list. Used by the "All …" list views.
 class FilteredList<T> extends StatefulWidget {
   const FilteredList({
     super.key,

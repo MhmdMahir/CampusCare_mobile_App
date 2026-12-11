@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/repositories/repositories.dart';
-import '../../admin/screens/admin_main_page.dart';
+import '../../admin/views/admin_main_page.dart';
 import '../models/app_user.dart';
 import '../../core/offline_first/main.dart' show initializeReporter;
 import '../../reporter/views/reporter_home.dart';
