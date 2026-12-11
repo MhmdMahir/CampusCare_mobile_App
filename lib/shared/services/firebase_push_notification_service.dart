@@ -60,11 +60,11 @@ Future<void> pushNotification({
     final db = Supabase.instance.client;
     final authIds = <Object>{};
     if (role != null) {
-      final rows = await db
-          .from('users')
-          .select('auth_id')
-          .eq('role', role.name);
-      authIds.addAll(_authIds(rows));
+      await db.rpc('push_to_role', params: {
+        'p_role': role.name,
+        'p_title': title,
+        'p_body': body,
+      });
     }
     if (recipientIds != null && recipientIds.isNotEmpty) {
       final rows = await db
