@@ -97,6 +97,7 @@ class _RejectReasonFormScreenState extends State<RejectReasonFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       bottomNavigationBar: BottomActions(
+        onlineOnly: true,
         primary: widget.submitLabel,
         onPrimary: _submit,
       ),

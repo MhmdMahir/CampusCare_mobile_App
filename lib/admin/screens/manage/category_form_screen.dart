@@ -64,14 +64,17 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
         title: Text(widget.category == null ? 'Add category' : 'Edit category'),
         actions: [
           if (widget.category != null)
-            IconButton(
-              tooltip: 'Delete category',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _delete,
+            OnlineOnly(
+              builder: (context, online) => IconButton(
+                tooltip: 'Delete category',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: online ? _delete : null,
+              ),
             ),
         ],
       ),
       bottomNavigationBar: BottomActions(
+        onlineOnly: true,
         primary: 'Save category',
         onPrimary: _save,
       ),

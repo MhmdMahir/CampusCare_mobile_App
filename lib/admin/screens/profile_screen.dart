@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/admin_offline.dart';
 import '../repositories/repositories.dart';
-
-
 import '../../shared/screens/login_screen.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import '../widgets/widgets.dart';
@@ -36,6 +35,7 @@ class ProfileScreen extends StatelessWidget {
         (_) => false,
       );
     }
+    await AdminOffline.stop();
   }
 
   @override
@@ -70,12 +70,22 @@ class ProfileScreen extends StatelessWidget {
               alignment: Alignment.bottomCenter,
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(40),
+                child: OnlineOnly(
+                  builder: (context, online) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(40),
+                        ),
+                        onPressed: online ? () => _logout(context) : null,
+                        child: const Text('Log out'),
+                      ),
+                      if (!online)
+                        const Text('Connect to the internet to log out.'),
+                    ],
                   ),
-                  onPressed: () => _logout(context),
-                  child: const Text('Log out'),
                 ),
               ),
             ),

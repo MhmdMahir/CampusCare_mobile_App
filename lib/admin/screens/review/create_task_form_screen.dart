@@ -44,9 +44,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
     if (!await _model.submit(_instructions.text) || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.popUntil(context, (r) => r.isFirst);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Task Created.'))
-    );
+    messenger.showSnackBar(const SnackBar(content: Text('Task Created.')));
   }
 
   @override
@@ -62,6 +60,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Create task')),
       bottomNavigationBar: BottomActions(
+        onlineOnly: true,
         primary: 'Approve & create task',
         onPrimary: _submit,
       ),

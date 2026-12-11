@@ -57,6 +57,7 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
         title: Text(widget.venue == null ? 'Add venue' : 'Edit venue'),
       ),
       bottomNavigationBar: BottomActions(
+        onlineOnly: true,
         primary: 'Save venue',
         onPrimary: _save,
       ),

@@ -15,6 +15,7 @@ class PendingReportDetailScreen extends StatelessWidget {
     report: report,
     title: 'Review report',
     bottomBar: BottomActions(
+      onlineOnly: true,
       secondary: 'Reject',
       onSecondary: () => push(context, RejectReasonFormScreen.report(report)),
       primary: 'Approve',

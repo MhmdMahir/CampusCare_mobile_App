@@ -55,6 +55,7 @@ class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
         'Couldn’t create accounts',
         'Couldn’t reach the server. Try again — accounts that were already created are skipped.',
         BottomActions(
+          onlineOnly: true,
           secondary: 'Back',
           onSecondary: () => Navigator.pop(context),
           primary: 'Try again',

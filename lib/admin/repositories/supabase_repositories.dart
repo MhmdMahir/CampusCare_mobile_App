@@ -9,11 +9,15 @@ import '../../shared/models/report_feedback.dart';
 import '../../shared/models/task.dart';
 import '../../shared/models/task_submission.dart';
 import '../../shared/models/venue.dart';
+import 'admin_offline.dart';
 import 'repositories.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-void _changed() => Repos.changes.value++;
+void _changed() {
+  Repos.changes.value++;
+  AdminOffline.syncSoon();
+}
 
 String _now() => DateTime.now().toUtc().toIso8601String();
 

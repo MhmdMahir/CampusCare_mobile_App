@@ -67,6 +67,7 @@ class _PendingTaskDetailScreenState extends State<PendingTaskDetailScreen> {
     task: widget.task,
     title: 'Review task',
     bottomBar: BottomActions(
+      onlineOnly: true,
       secondary: 'Reject',
       onSecondary: _busy
           ? null
