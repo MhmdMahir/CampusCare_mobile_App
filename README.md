@@ -21,6 +21,8 @@ samples, guidance on mobile development, and a full API reference.
 
 See the [campus map and reporter guide](docs/tarumt-reporter.md) for the feature-branch setup, Android Studio steps, reporting workflow and shared database setup.
 
+Start with the [development setup guide](docs/reporter-offline-integration.md#start-here). It shows how to run with a Supabase account and [compare SQLite with Supabase](docs/reporter-offline-integration.md#inspect-local-and-remote-data).
+
 ## Onboarding: just cloned the repo?
 
 ### 1. Install prerequisites
@@ -50,12 +52,14 @@ flutter pub get
 
 ### 4. Run the app
 
-Start an emulator/simulator or plug in a device, then:
+Start an emulator or connect a device. The app uses the team Supabase project by default. Sign in with an approved Reporter account.
 
 ```sh
 flutter devices   # confirm a device is listed
 flutter run
 ```
+
+To launch the offline-first entry point directly, use `flutter run -t lib/core/offline_first/main.dart`. Both entry points create or upgrade the same SQLite database at startup. [Reporter and offline sync test matrix](docs/REPORTER_TEST_MATRIX.md)
 
 Hot reload: press `r` in the terminal. Hot restart: `R`. Quit: `q`.
 
