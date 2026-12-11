@@ -65,10 +65,10 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     }
     if (role == UserRole.student || role == UserRole.staff) {
+      final navigator = Navigator.of(context);
       return _open(
         ReporterScreen(
           onLogout: () async {
-            final navigator = Navigator.of(context);
             await _auth.signOut();
             navigator.pushAndRemoveUntil(
               MaterialPageRoute(builder: (_) => const LoginScreen()),
