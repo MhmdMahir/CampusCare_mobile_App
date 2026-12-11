@@ -27,7 +27,9 @@ class VenueFormViewModel extends ChangeNotifier {
 
   Future<bool> save(String building, String floor, String roomCode) async {
     final name = building.trim();
-    if (name.isEmpty) {
+    final floorText = floor.trim();
+    final room = roomCode.trim();
+    if (name.isEmpty || !RegExp(r'^\d+$').hasMatch(floorText) || room.isEmpty) {
       showErrors = true;
       notifyListeners();
       return false;
@@ -35,8 +37,8 @@ class VenueFormViewModel extends ChangeNotifier {
     await ManageService.saveVenue(
       existing: venue,
       building: name,
-      floor: floor,
-      roomCode: roomCode,
+      floor: floorText,
+      roomCode: room,
       latitude: lat,
       longitude: lng,
     );

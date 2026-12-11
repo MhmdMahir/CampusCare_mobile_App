@@ -24,7 +24,7 @@ class ReportFeedback {
     'user_email': userEmail,
     'rating': rating,
     'comment': comment,
-    'submitted_at': submittedAt.toIso8601String(),
+    'submitted_at': submittedAt.toUtc().toIso8601String(),
   };
 
   factory ReportFeedback.fromMap(Map<String, Object?> m) => ReportFeedback(

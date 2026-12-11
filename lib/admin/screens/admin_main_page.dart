@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/services/firebase_push_notification_service.dart';
 import 'accounts/user_list_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'manage/manage_screen.dart';
@@ -25,6 +26,16 @@ class _AdminMainPageState extends State<AdminMainPage> {
     ManageScreen(),
     ProfileScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final id = pendingTaskId;
+    pendingTaskId = null;
+    if (id != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => openTask(id));
+    }
+  }
 
   @override
   void dispose() {
@@ -61,7 +72,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
           ),
         ),
         child: NavigationBar(
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: _index,
           onDestinationSelected: _go,
           destinations: const [

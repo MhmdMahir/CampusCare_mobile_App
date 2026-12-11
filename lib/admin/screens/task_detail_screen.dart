@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../maintenance/models/task_submission.dart';
+import '../../maintenance/services/task_service.dart';
 import '../../shared/models/task.dart';
 import '../widgets/widgets.dart';
 
@@ -28,7 +30,7 @@ class TaskDetailScreen extends StatelessWidget {
           Text(task.heading, style: text.titleLarge),
           const SizedBox(height: 12),
           DetailRow('Status', task.status.label),
-          DetailRow('Report', '${task.reportId} · ${task.reportTitle ?? ''}'),
+          DetailRow('Report', task.reportTitle ?? '-'),
           DetailRow('Venue', task.location ?? '-'),
           DetailRow('Assigned to', task.assigneeLabel),
           DetailRow('Priority', task.priority.label),
@@ -49,12 +51,59 @@ class TaskDetailScreen extends StatelessWidget {
           if (task.completionNote == null)
             Text('Not submitted yet.', style: text.bodyMedium)
           else ...[
-            const PhotoPlaceholder(label: 'Completion photo', height: 150),
+            _CompletionPhotos(task.completionPhoto),
             const SizedBox(height: 12),
             Text(task.completionNote!, style: text.bodyMedium),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _CompletionPhotos extends StatelessWidget {
+  const _CompletionPhotos(this.raw);
+  final String? raw;
+
+  Future<List<String>> _urls() async {
+    final service = TaskService();
+    final urls = <String>[];
+    for (final v in TaskSubmission.parsePhotoUrls(raw)) {
+      final url = await service.resolvePhotoUrl(
+        v,
+        bucket: TaskService.completionBucket,
+      );
+      if (url != null) urls.add(url);
+    }
+    return urls;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<String>>(
+      future: _urls(),
+      builder: (context, snap) {
+        final urls = snap.data;
+        if (urls == null || urls.isEmpty) {
+          return const PhotoPlaceholder(label: 'Completion photo', height: 150);
+        }
+        return Column(
+          children: [
+            for (final u in urls)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    u,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

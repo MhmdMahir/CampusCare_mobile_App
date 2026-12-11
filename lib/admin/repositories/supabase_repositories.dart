@@ -9,14 +9,13 @@ import '../../shared/models/report_feedback.dart';
 import '../../shared/models/task.dart';
 import '../../shared/models/task_submission.dart';
 import '../../shared/models/venue.dart';
-import '../../shared/services/firebase_push_notification_service.dart';
 import 'repositories.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
 void _changed() => Repos.changes.value++;
 
-String _now() => DateTime.now().toIso8601String();
+String _now() => DateTime.now().toUtc().toIso8601String();
 
 String? _venueLabel(Object? venue) {
   final v = venue as Map<String, dynamic>?;
@@ -65,18 +64,15 @@ Future<void> _notify(
   NotificationType type,
   String message, {
   String? reportId,
+  String? taskId,
 }) async {
   await _db.from('notifications').insert({
     'recipient_id': recipientId,
     'report_id': reportId,
+    'task_id': taskId,
     'type': type.name,
     'message': message,
   });
-  await pushNotification(
-    recipientIds: [recipientId],
-    title: 'Campus Care',
-    body: message,
-  );
 }
 
 Future<void> _notifyRole(
@@ -84,22 +80,20 @@ Future<void> _notifyRole(
   NotificationType type,
   String message, {
   String? reportId,
+  String? taskId,
 }) async {
-  final rows = await _db
-      .from('users')
-      .select('user_id')
-      .eq('role', role.name);
+  final rows = await _db.from('users').select('user_id').eq('role', role.name);
   if (rows.isEmpty) return;
   await _db.from('notifications').insert([
     for (final r in rows)
       {
         'recipient_id': r['user_id'],
         'report_id': reportId,
+        'task_id': taskId,
         'type': type.name,
         'message': message,
       },
   ]);
-  await pushNotification(role: role, title: 'Campus Care', body: message);
 }
 
 Future<void> _notifyReporter(
@@ -230,6 +224,11 @@ class SupabaseTaskRepository implements TaskRepository {
   }
 
   @override
+  Future<Task> getById(String id) async => _task(
+    await _db.from('tasks').select(_taskSelect).eq('task_id', id).single(),
+  );
+
+  @override
   Future<int> count({TaskStatus? status}) async {
     var q = _db.from('tasks').count();
     if (status != null) q = q.eq('status', status.value);
@@ -306,6 +305,7 @@ class SupabaseTaskRepository implements TaskRepository {
       NotificationType.completionSubmitted,
       'A task is waiting for review.',
       reportId: task['report_id'] as String,
+      taskId: taskId,
     );
     _changed();
   }
@@ -338,6 +338,7 @@ class SupabaseTaskRepository implements TaskRepository {
         NotificationType.reportResolved,
         'Your completed task was approved.',
         reportId: reportId,
+        taskId: taskId,
       );
     }
     _changed();
@@ -367,6 +368,7 @@ class SupabaseTaskRepository implements TaskRepository {
         NotificationType.taskRework,
         'A task needs rework: $reason',
         reportId: task['report_id'] as String,
+        taskId: taskId,
       );
     }
     _changed();

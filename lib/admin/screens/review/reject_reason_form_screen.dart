@@ -31,6 +31,7 @@ class RejectReasonFormScreen extends StatefulWidget {
     required this.detailsHint,
     required this.helper,
     required this.submitLabel,
+    required this.doneMessage,
     required this.onSubmit,
   });
 
@@ -41,6 +42,7 @@ class RejectReasonFormScreen extends StatefulWidget {
       detailsHint = 'Explain why this report is rejected',
       helper = 'The reporter will see this reason.',
       submitLabel = 'Submit rejection',
+      doneMessage = 'Report rejected.',
       onSubmit = ((reason) => Repos.reports.reject(r.id, reason));
 
   /// Sends the task back to maintenance staff for rework.
@@ -51,9 +53,10 @@ class RejectReasonFormScreen extends StatefulWidget {
       detailsHint = 'What still needs to be fixed?',
       helper = 'The task goes back to the maintenance staff.',
       submitLabel = 'Send back',
+      doneMessage = 'Task sent back for rework.',
       onSubmit = ((reason) => Repos.tasks.rejectCompletion(t.id, reason));
 
-  final String title, detailsHint, helper, submitLabel;
+  final String title, detailsHint, helper, submitLabel, doneMessage;
   final (String, String) summary; // (title, subtitle)
   final List<String> reasons;
 
@@ -76,8 +79,10 @@ class _RejectReasonFormScreenState extends State<RejectReasonFormScreen> {
   }
 
   Future<void> _submit() async {
+    final messenger = ScaffoldMessenger.of(context);
     if (!await _model.submit(_details.text) || !mounted) return;
     Navigator.popUntil(context, (r) => r.isFirst);
+    messenger.showSnackBar(SnackBar(content: Text(widget.doneMessage)));
   }
 
   @override

@@ -29,8 +29,10 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   }
 
   Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
     if (!await _model.save(_name.text, _description.text) || !mounted) return;
     Navigator.pop(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Category saved')));
   }
 
   Future<void> _delete() async {

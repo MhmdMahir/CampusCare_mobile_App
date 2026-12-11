@@ -36,7 +36,7 @@ class AppUser {
     'email': email,
     'role': role.name,
     'fcm_token': fcmToken,
-    if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+    if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
   };
 
   factory AppUser.fromMap(Map<String, Object?> m) => AppUser(

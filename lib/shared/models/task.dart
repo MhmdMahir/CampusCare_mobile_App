@@ -69,6 +69,8 @@ class Task {
 
   String? get completionNote => submission?.details;
 
+  String? get completionPhoto => submission?.photoUrl;
+
   DateTime? get submittedAt => submission?.submittedAt;
 
   String? get rejectReason =>
@@ -83,8 +85,8 @@ class Task {
     'priority': priority.name,
     'due_date': dueDate.toIso8601String(),
     'status': status.value,
-    if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
-    'completed_at': completedAt?.toIso8601String(),
+    if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+    'completed_at': completedAt?.toUtc().toIso8601String(),
   };
 
   factory Task.fromMap(

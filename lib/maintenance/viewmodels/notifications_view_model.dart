@@ -9,9 +9,11 @@ class NotificationsViewModel extends BaseViewModel {
   NotificationsViewModel({
     required this.userId,
     required NotificationService notificationService,
+    this.onReportOnly,
   }) : _service = notificationService;
 
   final String userId;
+  final Future<void> Function(String reportId)? onReportOnly;
   final NotificationService _service;
   StreamSubscription<List<AppNotification>>? _subscription;
 
@@ -55,7 +57,11 @@ class NotificationsViewModel extends BaseViewModel {
     if (reportId == null) return null;
     final taskId = await _service.findTaskIdForReport(reportId);
     if (taskId == null) {
-      throw const AppException('This task is no longer available.');
+      if (onReportOnly == null) {
+        throw const AppException('This task is no longer available.');
+      }
+      await onReportOnly!(reportId);
+      return null;
     }
     return taskId;
   }

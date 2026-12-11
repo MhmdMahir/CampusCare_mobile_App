@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../shared/models/venue.dart';
@@ -30,6 +31,7 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   }
 
   Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
     final saved = await _model.save(
       _building.text,
       _floor.text,
@@ -37,6 +39,7 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
     );
     if (!saved || !mounted) return;
     Navigator.pop(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Venue saved')));
   }
 
   @override
@@ -74,19 +77,27 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
           const SizedBox(height: 18),
           TextField(
             controller: _floor,
-            decoration: const InputDecoration(
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
               labelText: 'Floor',
               hintText: 'e.g. 2',
-              border: OutlineInputBorder(),
+              errorText: _model.showErrors && _floor.text.trim().isEmpty
+                  ? 'Enter a floor number'
+                  : null,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 18),
           TextField(
             controller: _roomCode,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Room code',
               hintText: 'e.g. D201',
-              border: OutlineInputBorder(),
+              errorText: _model.showErrors && _roomCode.text.trim().isEmpty
+                  ? 'Enter a room code'
+                  : null,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
