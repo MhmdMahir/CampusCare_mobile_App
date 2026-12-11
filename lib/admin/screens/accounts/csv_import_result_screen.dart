@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/models/app_user.dart';
-import '../../repositories/repositories.dart';
+import '../../view_models/csv_import_view_model.dart';
 import '../../widgets/widgets.dart';
-
-enum _Phase { loading, success, failed }
 
 class CsvImportResultScreen extends StatefulWidget {
   const CsvImportResultScreen({super.key, required this.users});
@@ -16,60 +14,42 @@ class CsvImportResultScreen extends StatefulWidget {
 }
 
 class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
-  var _phase = _Phase.loading;
-  ImportResult? _result;
+  late final _model = CsvImportViewModel(widget.users);
 
   @override
-  void initState() {
-    super.initState();
-    _start();
-  }
-
-  Future<void> _start() async {
-    setState(() => _phase = _Phase.loading);
-    try {
-      final result = await Repos.users.insertAll(widget.users);
-      if (!mounted) return;
-      setState(() {
-        _result = result;
-        _phase = _Phase.success;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _phase = _Phase.failed);
-    }
-  }
-
-  String get _successBody {
-    final skipped = _result!.skipped;
-    return [
-      'Password: first name + last 5 digits of the ID.',
-      if (skipped.isNotEmpty)
-        'Skipped ${skipped.length}: ${skipped.join(', ')}',
-    ].join('\n');
+  void dispose() {
+    _model.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final (title, icon, headline, body, Widget? bar) = switch (_phase) {
-      _Phase.loading => (
+    return ListenableBuilder(
+      listenable: _model,
+      builder: (context, _) => _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    final (title, icon, headline, body, Widget? bar) = switch (_model.phase) {
+      ImportPhase.loading => (
         'Creating accounts',
         const CircularProgressIndicator(),
         'Creating accounts…',
         'Creating ${widget.users.length} accounts. Keep the app open.',
         null,
       ),
-      _Phase.success => (
+      ImportPhase.success => (
         'Done',
         const Icon(Icons.check, size: 36),
-        '${_result!.created} accounts created',
-        _successBody,
+        '${_model.result!.created} accounts created',
+        _model.successBody,
         BottomActions(
           primary: 'Back to user list',
           onPrimary: () => Navigator.popUntil(context, (r) => r.isFirst),
         ),
       ),
-      _Phase.failed => (
+      ImportPhase.failed => (
         'Something went wrong',
         const Icon(Icons.close, size: 36),
         'Couldn’t create accounts',
@@ -78,13 +58,13 @@ class _CsvImportResultScreenState extends State<CsvImportResultScreen> {
           secondary: 'Back',
           onSecondary: () => Navigator.pop(context),
           primary: 'Try again',
-          onPrimary: _start,
+          onPrimary: _model.start,
         ),
       ),
     };
     final theme = Theme.of(context);
     return PopScope(
-      canPop: _phase != _Phase.loading,
+      canPop: _model.phase != ImportPhase.loading,
       child: Scaffold(
         bottomNavigationBar: bar,
         body: CustomScrollView(

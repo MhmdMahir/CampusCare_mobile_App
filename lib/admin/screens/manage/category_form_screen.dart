@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/models/category.dart';
-import '../../services/manage_service.dart';
+import '../../view_models/category_form_view_model.dart';
 import '../../widgets/widgets.dart';
 
 /// Add a category, or edit [category] when given.
@@ -18,24 +18,19 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   late final _description = TextEditingController(
     text: widget.category?.description,
   );
-  bool _showErrors = false;
+  late final _model = CategoryFormViewModel(widget.category);
 
   @override
   void dispose() {
+    _model.dispose();
     _name.dispose();
     _description.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) return setState(() => _showErrors = true);
-    await ManageService.saveCategory(
-      existing: widget.category,
-      name: name,
-      description: _description.text,
-    );
-    if (mounted) Navigator.pop(context);
+    if (!await _model.save(_name.text, _description.text) || !mounted) return;
+    Navigator.pop(context);
   }
 
   Future<void> _delete() async {
@@ -47,7 +42,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
     );
     if (!ok || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    await ManageService.deleteCategory(category.id);
+    await _model.delete();
     if (!mounted) return;
     Navigator.pop(context);
     messenger.showSnackBar(const SnackBar(content: Text('Category deleted')));
@@ -55,6 +50,13 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _model,
+      builder: (context, _) => _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.category == null ? 'Add category' : 'Edit category'),
@@ -79,7 +81,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
             decoration: InputDecoration(
               labelText: 'Category name',
               hintText: 'e.g. Electrical',
-              errorText: _showErrors && _name.text.trim().isEmpty
+              errorText: _model.showErrors && _name.text.trim().isEmpty
                   ? 'Enter a name'
                   : null,
               border: const OutlineInputBorder(),

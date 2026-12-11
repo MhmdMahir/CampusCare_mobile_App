@@ -2,10 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../../repositories/repositories.dart';
 
-import '../../../stub/sample_data.dart';
 import '../../../shared/models/report.dart';
 import '../../../shared/models/task.dart';
+import '../../view_models/reject_reason_view_model.dart';
 import '../../widgets/widgets.dart';
+
+const reportRejectReasons = [
+  'Duplicate report',
+  'Not a facility issue',
+  'Not enough detail',
+  'Other',
+];
+
+const taskRejectReasons = [
+  'Issue not fixed',
+  'Work incomplete',
+  'Proof photo unclear',
+  'Other',
+];
 
 /// Reject form shared by reports and tasks. Use the named constructors.
 class RejectReasonFormScreen extends StatefulWidget {
@@ -51,25 +65,30 @@ class RejectReasonFormScreen extends StatefulWidget {
 }
 
 class _RejectReasonFormScreenState extends State<RejectReasonFormScreen> {
-  String? _reason;
+  late final _model = RejectReasonViewModel(widget.onSubmit);
   final _details = TextEditingController();
-  bool _showError = false;
 
   @override
   void dispose() {
+    _model.dispose();
     _details.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (_reason == null) return setState(() => _showError = true);
-    final details = _details.text.trim();
-    await widget.onSubmit(details.isEmpty ? _reason! : '$_reason: $details');
-    if (mounted) Navigator.popUntil(context, (r) => r.isFirst);
+    if (!await _model.submit(_details.text) || !mounted) return;
+    Navigator.popUntil(context, (r) => r.isFirst);
   }
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _model,
+      builder: (context, _) => _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       bottomNavigationBar: BottomActions(
@@ -85,8 +104,10 @@ class _RejectReasonFormScreenState extends State<RejectReasonFormScreen> {
             expandedInsets: EdgeInsets.zero,
             label: const Text('Reason'),
             hintText: 'Select a reason',
-            errorText: _showError && _reason == null ? 'Choose a reason' : null,
-            onSelected: (r) => setState(() => _reason = r),
+            errorText: _model.showError && _model.reason == null
+                ? 'Choose a reason'
+                : null,
+            onSelected: _model.setReason,
             dropdownMenuEntries: [
               for (final r in widget.reasons)
                 DropdownMenuEntry(value: r, label: r),

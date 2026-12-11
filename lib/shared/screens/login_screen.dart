@@ -95,16 +95,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _logIn() async {
     final email = _email.text.trim();
-    if (email.isEmpty && _password.text.isEmpty) {
-      return _open(const AdminMainPage());
-    }
     if (email.isEmpty || _password.text.isEmpty) {
       return setState(() => _showErrors = true);
     }
     if (!SupabaseAuthService.isConfigured) {
       return setState(() {
-        _error =
-            'Supabase isn’t set up. Leave both fields empty to use the stub.';
+        _error = 'Supabase isn’t set up.';
       });
     }
     setState(() {

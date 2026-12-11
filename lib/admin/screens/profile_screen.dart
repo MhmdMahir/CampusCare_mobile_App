@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../repositories/repositories.dart';
 
-import '../../stub/sample_data.dart';
 
 import '../../shared/screens/login_screen.dart';
 import '../../shared/services/supabase_auth_service.dart';
@@ -30,9 +29,7 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    if (SupabaseAuthService.isConfigured) {
-      await SupabaseAuthService.instance.signOut();
-    }
+    await SupabaseAuthService.instance.signOut();
     if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -52,7 +49,7 @@ class ProfileScreen extends StatelessWidget {
             sliver: SliverToBoxAdapter(
               child: DbBuilder(
                 load: () async => (await Repos.users.getByEmail(
-                  SupabaseAuthService.instance.currentUser?.email ?? adminEmail,
+                  SupabaseAuthService.instance.currentUser!.email!,
                 ))!,
                 builder: (context, me) => Column(
                   children: [

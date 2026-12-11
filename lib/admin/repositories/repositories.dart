@@ -7,7 +7,6 @@ import '../../shared/models/report.dart';
 import '../../shared/models/report_feedback.dart';
 import '../../shared/models/task.dart';
 import '../../shared/models/venue.dart';
-import 'sqlite_repositories.dart';
 import 'supabase_repositories.dart';
 
 /// The repositories the app uses. Swap an implementation here
@@ -15,31 +14,13 @@ import 'supabase_repositories.dart';
 abstract final class Repos {
   static final changes = ValueNotifier(0);
 
-  static ReportRepository reports = const SqfliteReportRepository();
-  static TaskRepository tasks = const SqfliteTaskRepository();
-  static UserRepository users = const SqfliteUserRepository();
-  static CategoryRepository categories = const SqfliteCategoryRepository();
-  static VenueRepository venues = const SqfliteVenueRepository();
+  static ReportRepository reports = const SupabaseReportRepository();
+  static TaskRepository tasks = const SupabaseTaskRepository();
+  static UserRepository users = const SupabaseUserRepository();
+  static CategoryRepository categories = const SupabaseCategoryRepository();
+  static VenueRepository venues = const SupabaseVenueRepository();
   static NotificationRepository notifications =
-      const SqfliteNotificationRepository();
-
-  static void useSupabase() {
-    reports = const SupabaseReportRepository();
-    tasks = const SupabaseTaskRepository();
-    users = const SupabaseUserRepository();
-    categories = const SupabaseCategoryRepository();
-    venues = const SupabaseVenueRepository();
-    notifications = const SupabaseNotificationRepository();
-  }
-
-  static void useSqlite() {
-    reports = const SqfliteReportRepository();
-    tasks = const SqfliteTaskRepository();
-    users = const SqfliteUserRepository();
-    categories = const SqfliteCategoryRepository();
-    venues = const SqfliteVenueRepository();
-    notifications = const SqfliteNotificationRepository();
-  }
+      const SupabaseNotificationRepository();
 }
 
 // ---- Reports ----

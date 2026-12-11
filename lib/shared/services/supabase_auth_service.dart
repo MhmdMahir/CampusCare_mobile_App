@@ -1,7 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../admin/repositories/repositories.dart';
-
 /// Email + password sign-in through Supabase Auth.
 class SupabaseAuthService {
   SupabaseAuthService._();
@@ -16,7 +14,7 @@ class SupabaseAuthService {
   static bool _ready = false;
 
   /// True once init() connected. False in tests (main() never runs there)
-  /// or while the keys above are empty, and login then skips auth.
+  /// or while the keys above are empty.
   static bool get isConfigured => _ready;
 
   /// Call once in main() before runApp. Restores a saved session if there is one.
@@ -24,7 +22,6 @@ class SupabaseAuthService {
     if (url.isEmpty || publishableKey.isEmpty) return;
     await Supabase.initialize(url: url, publishableKey: publishableKey);
     _ready = true;
-    if (instance.isSignedIn) Repos.useSupabase();
   }
 
   GoTrueClient get _auth => Supabase.instance.client.auth;
@@ -43,13 +40,11 @@ class SupabaseAuthService {
       email: email.trim(),
       password: password,
     );
-    Repos.useSupabase();
     return res.user!;
   }
 
   Future<void> signOut() async {
     await _auth.signOut();
-    Repos.useSqlite();
   }
 
   /// Emails a reset link ("Forgot password?").

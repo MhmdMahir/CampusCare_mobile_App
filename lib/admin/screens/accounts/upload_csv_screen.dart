@@ -1,7 +1,6 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
-import '../../services/account_service.dart';
+import '../../view_models/upload_csv_view_model.dart';
 import 'csv_preview_screen.dart';
 import '../../widgets/widgets.dart';
 
@@ -13,31 +12,18 @@ class UploadCsvScreen extends StatefulWidget {
 }
 
 class _UploadCsvScreenState extends State<UploadCsvScreen> {
-  String? _fileName;
-  List<CsvRow> _rows = const [];
+  final _model = UploadCsvViewModel();
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
 
   Future<void> _pick() async {
-    final picked = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv'],
-    );
-    if (picked.isEmpty) return;
-    final file = picked.first;
-    String message;
-    try {
-      final rows = parseAccountsCsvBytes(await file.readAsBytes());
-      if (!mounted) return;
-      setState(() {
-        _fileName = file.name;
-        _rows = rows;
-      });
-      return;
-    } on FormatException catch (e) {
-      message = e.message;
-    } catch (_) {
-      message = 'Couldn’t read that file';
-    }
-    if (!mounted) return;
+    await _model.pick();
+    final message = _model.error;
+    if (!mounted || message == null) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
@@ -47,13 +33,22 @@ class _UploadCsvScreenState extends State<UploadCsvScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    return ListenableBuilder(
+      listenable: _model,
+      builder: (context, _) => _body(context, theme, scheme),
+    );
+  }
+
+  Widget _body(BuildContext context, ThemeData theme, ColorScheme scheme) {
+    final rows = _model.rows;
+    final fileName = _model.fileName;
     return Scaffold(
       appBar: AppBar(title: const Text('Upload CSV')),
       bottomNavigationBar: BottomActions(
         primary: 'Next',
-        onPrimary: _rows.isEmpty
+        onPrimary: rows.isEmpty
             ? null
-            : () => push(context, CsvPreviewScreen(rows: _rows)),
+            : () => push(context, CsvPreviewScreen(rows: rows)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -81,12 +76,12 @@ class _UploadCsvScreenState extends State<UploadCsvScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          if (_fileName != null) ...[
+          if (fileName != null) ...[
             const SectionTitle('Selected file'),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(_fileName!),
-              subtitle: Text('${_rows.length} rows'),
+              title: Text(fileName),
+              subtitle: Text('${rows.length} rows'),
               trailing: const Text('Ready'),
             ),
           ],

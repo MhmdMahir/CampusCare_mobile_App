@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../shared/models/venue.dart';
-import '../../services/manage_service.dart';
+import '../../view_models/venue_form_view_model.dart';
 import '../../widgets/widgets.dart';
 
 /// Add a venue, or edit [venue] when given.
@@ -18,12 +18,11 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   late final _building = TextEditingController(text: widget.venue?.building);
   late final _floor = TextEditingController(text: widget.venue?.floor);
   late final _roomCode = TextEditingController(text: widget.venue?.roomCode);
-  late var _lat = widget.venue?.latitude ?? campusCentre.latitude;
-  late var _lng = widget.venue?.longitude ?? campusCentre.longitude;
-  bool _showErrors = false;
+  late final _model = VenueFormViewModel(widget.venue);
 
   @override
   void dispose() {
+    _model.dispose();
     _building.dispose();
     _floor.dispose();
     _roomCode.dispose();
@@ -31,28 +30,25 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   }
 
   Future<void> _save() async {
-    final building = _building.text.trim();
-    if (building.isEmpty) return setState(() => _showErrors = true);
-    await ManageService.saveVenue(
-      existing: widget.venue,
-      building: building,
-      floor: _floor.text,
-      roomCode: _roomCode.text,
-      latitude: _lat,
-      longitude: _lng,
+    final saved = await _model.save(
+      _building.text,
+      _floor.text,
+      _roomCode.text,
     );
-    if (mounted) Navigator.pop(context);
+    if (!saved || !mounted) return;
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final preview = Venue(
-      id: '',
-      building: '',
-      latitude: _lat,
-      longitude: _lng,
+    return ListenableBuilder(
+      listenable: _model,
+      builder: (context, _) => _body(context),
     );
+  }
+
+  Widget _body(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.venue == null ? 'Add venue' : 'Edit venue'),
@@ -69,7 +65,7 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
             decoration: InputDecoration(
               labelText: 'Building',
               hintText: 'e.g. Block D',
-              errorText: _showErrors && _building.text.trim().isEmpty
+              errorText: _model.showErrors && _building.text.trim().isEmpty
                   ? 'Enter a building'
                   : null,
               border: const OutlineInputBorder(),
@@ -98,18 +94,12 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
           const SizedBox(height: 12),
           VenueMap(
             label: 'Tap the map to drop a pin',
-            pins: [LatLng(_lat, _lng)],
-            onTap: (p) {
-              double r(double v) => (v * 10000).round() / 10000; // ~11 m
-              setState(() {
-                _lat = r(p.latitude);
-                _lng = r(p.longitude);
-              });
-            },
+            pins: [LatLng(_model.lat, _model.lng)],
+            onTap: _model.dropPin,
           ),
           const SizedBox(height: 12),
           Text(
-            preview.coordinates,
+            _model.coordinates,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

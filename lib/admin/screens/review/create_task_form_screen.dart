@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/repositories.dart';
-
-import '../../../shared/models/app_user.dart';
-import '../../../shared/models/model_utils.dart';
 import '../../../shared/models/report.dart';
 import '../../../shared/models/task.dart';
-import '../../../shared/services/supabase_auth_service.dart';
-import '../../../stub/sample_data.dart';
+import '../../view_models/create_task_view_model.dart';
 import '../../widgets/widgets.dart';
 
 /// Approve a report by creating a maintenance task for it.
@@ -22,13 +17,11 @@ class CreateTaskFormScreen extends StatefulWidget {
 class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
   final _dueDateText = TextEditingController();
   final _instructions = TextEditingController();
-  String? _assignee;
-  var _priority = TaskPriority.medium;
-  DateTime? _dueDate;
-  bool _showErrors = false;
+  late final _model = CreateTaskViewModel(widget.report);
 
   @override
   void dispose() {
+    _model.dispose();
     _dueDateText.dispose();
     _instructions.dispose();
     super.dispose();
@@ -40,34 +33,15 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
       context: context,
       firstDate: now,
       lastDate: DateTime(now.year + 1),
-      initialDate: _dueDate ?? now,
+      initialDate: _model.dueDate ?? now,
     );
     if (d == null) return;
-    String two(int n) => n.toString().padLeft(2, '0');
-    setState(() => _dueDate = d);
-    _dueDateText.text = '${two(d.day)}/${two(d.month)}/${d.year}';
+    _model.setDueDate(d);
+    _dueDateText.text = _model.dueDateLabel;
   }
 
   Future<void> _submit() async {
-    if (_dueDate == null) {
-      return setState(() => _showErrors = true);
-    }
-    final instructions = _instructions.text.trim();
-    final me = await Repos.users.getByEmail(
-      SupabaseAuthService.instance.currentUser?.email ?? adminEmail,
-    );
-    await Repos.tasks.createFromReport(
-      Task(
-        id: newId(),
-        reportId: widget.report.id,
-        createdBy: me!.userId,
-        assignedTo: _assignee,
-        dueDate: _dueDate!,
-        priority: _priority,
-        description: instructions.isEmpty ? null : instructions,
-      ),
-    );
-    if (!mounted) return;
+    if (!await _model.submit(_instructions.text) || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.popUntil(context, (r) => r.isFirst);
     messenger.showSnackBar(
@@ -77,6 +51,13 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _model,
+      builder: (context, _) => _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     final r = widget.report;
     return Scaffold(
       appBar: AppBar(title: const Text('Create task')),
@@ -92,8 +73,8 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
           DropdownMenu<TaskPriority>(
             expandedInsets: EdgeInsets.zero,
             label: const Text('Priority'),
-            initialSelection: _priority,
-            onSelected: (p) => setState(() => _priority = p ?? _priority),
+            initialSelection: _model.priority,
+            onSelected: _model.setPriority,
             dropdownMenuEntries: [
               for (final p in TaskPriority.values)
                 DropdownMenuEntry(value: p, label: p.label),
@@ -107,7 +88,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
             decoration: InputDecoration(
               labelText: 'Due date',
               hintText: 'DD/MM/YYYY',
-              errorText: _showErrors && _dueDate == null
+              errorText: _model.showErrors && _model.dueDate == null
                   ? 'Pick a due date'
                   : null,
               border: const OutlineInputBorder(),
