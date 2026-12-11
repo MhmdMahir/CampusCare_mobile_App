@@ -252,6 +252,7 @@ class SupabaseTaskRepository implements TaskRepository {
       NotificationType.taskCreated,
       'New task: $title',
       reportId: task.reportId,
+      taskId: task.id,
     );
     await _notifyReporter(
       task.reportId,

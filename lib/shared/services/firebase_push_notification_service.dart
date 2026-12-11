@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/repositories/repositories.dart';
+import '../../admin/screens/review/pending_report_detail_screen.dart';
 import '../../admin/screens/review/pending_task_detail_screen.dart';
 import '../../admin/screens/task_detail_screen.dart';
 import '../../maintenance/pages/task_detail_page.dart';
@@ -15,12 +18,36 @@ import 'supabase_auth_service.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 String? pendingTaskId;
+String? pendingReportId;
+Future<void> Function(String reportId)? openReporterReport;
+
+Future<void> openPush(Map<String, dynamic> data) async {
+  final taskId = data['task_id'] as String?;
+  final reportId = data['report_id'] as String?;
+  if (taskId != null) return openTask(taskId);
+  if (reportId == null) return;
+  final reporterOpen = openReporterReport;
+  if (reporterOpen != null) return reporterOpen(reportId);
+  await openAdminReport(reportId);
+}
+
+Future<void> openAdminReport(String id) async {
+  try {
+    final report = await Repos.reports.getById(id);
+    navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => PendingReportDetailScreen(report: report),
+      ),
+    );
+  } catch (_) {}
+}
 
 Future<void> openTask(String? id) async {
   if (id == null) return;
   try {
     final email = SupabaseAuthService.instance.currentUser?.email;
     final user = email == null ? null : await Repos.users.getByEmail(email);
+    if (user?.role == UserRole.student || user?.role == UserRole.staff) return;
     if (user?.role == UserRole.maintenance) {
       navigatorKey.currentState?.push(
         MaterialPageRoute(
@@ -53,11 +80,10 @@ Future<void> setupFcm() async {
   await messaging.requestPermission();
   await _showForegroundPushes(messaging);
   messaging.onTokenRefresh.listen(_saveToken);
-  FirebaseMessaging.onMessageOpenedApp.listen(
-    (message) => openTask(message.data['task_id'] as String?),
-  );
-  pendingTaskId =
-      (await messaging.getInitialMessage())?.data['task_id'] as String?;
+  FirebaseMessaging.onMessageOpenedApp.listen((m) => openPush(m.data));
+  final initial = (await messaging.getInitialMessage())?.data;
+  pendingTaskId = initial?['task_id'] as String?;
+  pendingReportId = initial?['report_id'] as String?;
   SupabaseAuthService.instance.authStateChanges.listen((state) async {
     if (state.session == null) return;
     final token = await messaging.getToken();
@@ -77,7 +103,10 @@ Future<void> _showForegroundPushes(FirebaseMessaging messaging) async {
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
     ),
-    onDidReceiveNotificationResponse: (response) => openTask(response.payload),
+    onDidReceiveNotificationResponse: (response) {
+      final raw = response.payload;
+      if (raw != null) openPush(jsonDecode(raw) as Map<String, dynamic>);
+    },
   );
   FirebaseMessaging.onMessage.listen((message) {
     final n = message.notification;
@@ -89,7 +118,7 @@ Future<void> _showForegroundPushes(FirebaseMessaging messaging) async {
       notificationDetails: const NotificationDetails(
         android: _foregroundChannel,
       ),
-      payload: message.data['task_id'] as String?,
+      payload: jsonEncode(message.data),
     );
   });
 }

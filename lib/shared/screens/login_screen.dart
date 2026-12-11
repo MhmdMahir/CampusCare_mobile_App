@@ -4,7 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../admin/repositories/repositories.dart';
 import '../../admin/screens/admin_main_page.dart';
 import '../models/app_user.dart';
-import 'reporter_screen.dart';
+import '../../core/offline_first/main.dart' show initializeReporter;
+import '../../reporter/views/reporter_home.dart';
 import '../services/supabase_auth_service.dart';
 import '../../maintenance/maintenance_shell.dart';
 
@@ -65,10 +66,22 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     }
     if (role == UserRole.student || role == UserRole.staff) {
+      final repository = await initializeReporter();
+      final reporter = password == null
+          ? await repository.restore()
+          : await repository.signIn(email: email, password: password);
+      if (reporter == null || !mounted) {
+        await repository.close();
+        return;
+      }
       final navigator = Navigator.of(context);
       return _open(
-        ReporterScreen(
-          onLogout: () async {
+        ReporterHome(
+          repository: repository,
+          reporter: reporter,
+          onSignOut: () async {
+            await repository.endSession();
+            await repository.close();
             await _auth.signOut();
             navigator.pushAndRemoveUntil(
               MaterialPageRoute(builder: (_) => const LoginScreen()),

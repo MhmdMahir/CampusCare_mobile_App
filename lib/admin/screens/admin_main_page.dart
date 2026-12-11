@@ -31,9 +31,15 @@ class _AdminMainPageState extends State<AdminMainPage> {
   void initState() {
     super.initState();
     final id = pendingTaskId;
+    final reportId = pendingReportId;
     pendingTaskId = null;
+    pendingReportId = null;
     if (id != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => openTask(id));
+    } else if (reportId != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => openAdminReport(reportId),
+      );
     }
   }
 

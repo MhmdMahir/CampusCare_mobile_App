@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../shared/services/firebase_push_notification_service.dart';
 import '../models/campus_reports.dart';
 import '../models/tarumt_campus.dart';
 import '../models/pending_operation.dart';
@@ -42,16 +43,30 @@ class _ReporterHomeState extends State<ReporterHome> {
   void initState() {
     super.initState();
     _model = ReporterHomeViewModel(widget.repository);
+    openReporterReport = _openFromPush;
+    final id = pendingReportId;
+    pendingReportId = null;
+    if (id != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openFromPush(id));
+    }
   }
 
   @override
   void dispose() {
+    if (openReporterReport == _openFromPush) openReporterReport = null;
     _model.dispose();
     _search.dispose();
     super.dispose();
   }
 
   Future<void> _refresh() => _model.refresh();
+
+  Future<void> _openFromPush(String id) async {
+    await _refresh();
+    if (!mounted) return;
+    final report = _model.reports.where((r) => r.draft.id == id).firstOrNull;
+    if (report != null) await _openReport(report);
+  }
 
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();

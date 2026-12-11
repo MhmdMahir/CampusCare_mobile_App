@@ -44,6 +44,15 @@ class SupabaseAuthService {
   }
 
   Future<void> signOut() async {
+    final uid = currentUser?.id;
+    if (uid != null) {
+      try {
+        await Supabase.instance.client
+            .from('users')
+            .update({'fcm_token': null})
+            .eq('auth_id', uid);
+      } catch (_) {}
+    }
     await _auth.signOut();
   }
 
