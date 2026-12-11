@@ -52,12 +52,14 @@ flutter pub get
 
 ### 4. Run the app
 
-Start an emulator or connect a device. Use the URL and publishable key for your configured development project and sign in with an approved reporter account.
+Start an emulator or connect a device. The app uses the team Supabase project by default. Sign in with an approved Reporter account.
 
 ```sh
 flutter devices   # confirm a device is listed
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+flutter run
 ```
+
+To launch the offline-first entry point directly, use `flutter run -t lib/core/offline_first/main.dart`. Both entry points create or upgrade the same SQLite database at startup. [Reporter and offline sync test matrix](docs/REPORTER_TEST_MATRIX.md)
 
 Hot reload: press `r` in the terminal. Hot restart: `R`. Quit: `q`.
 

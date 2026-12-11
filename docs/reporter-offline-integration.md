@@ -4,24 +4,22 @@ The Admin (`zhenyu`) and Maintenance (`huixin`) branches target the supplied Sup
 
 ## Start here
 
-1. Use a development Supabase project with the CampusCare schema that matches your branch. Follow [Startup and configuration](#startup-and-configuration) if the reporter contract or your test account and venue assignment still need to be set up.
-2. In the Supabase project's **Connect** dialog, copy the **Project URL** and **Publishable key**. Use an approved student or staff account. [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
-3. Start an Android emulator or connect a device. Run these commands from the folder containing `pubspec.yaml`.
+Start an Android emulator or connect a device. Run these commands from the folder containing `pubspec.yaml`.
 
 ```sh
 flutter doctor
 flutter pub get
 flutter devices
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+flutter run
 ```
 
-In Android Studio, put the two `--dart-define` arguments in **Run → Edit Configurations → Additional run args** and use `lib/main.dart` as the entry point. Add a schema-mode flag only if your development project uses that contract.
+The launcher comes with the team project URL and its public publishable key. Use an approved student or staff account. The standard `lib/main.dart` launcher and `flutter run -t lib/core/offline_first/main.dart` both initialize the same repository and create or upgrade SQLite before showing the app. Supply both Supabase build defines to use a separate development project. [Startup and configuration](#startup-and-configuration)
 
 For Chrome, generate the SQLite worker and WebAssembly binary before the first run or build. A fixed port keeps the browser's local database on the same origin across runs.
 
 ```sh
 dart run sqflite_common_ffi_web:setup
-flutter run -d chrome --web-port 8080 --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+flutter run -d chrome --web-port 8080
 ```
 
 Deploy both generated files, `sqlite3.wasm` and `sqflite_sw.js`, with the web build. Use HTTPS or localhost and regenerate these files after updating the SQLite dependencies.
@@ -115,6 +113,8 @@ Stable report UUIDs and the server's insert-on-conflict logic make replay safe a
 Administrators store each campus's GeoJSON in `campuses.map_geojson` (shared) or `reporter_campuses.map_geojson` (standalone) using the SQL Editor or a trusted backend. Supply a GeoJSON FeatureCollection with one Polygon feature whose `properties.kind` is `boundary`. Include optional polygons and LineStrings for grounds, buildings and paths. Coordinates are `[longitude, latitude]`. Set a top-level `attribution` string when source data requires attribution. The app uses assigned venue coordinates from the database for markers and ignores standalone Point features in shared-mode geometry. If a campus has no valid published map, the app shows its assigned venue list. For the shared catalog, set `venues.campus_id` to the campus ID and insert the authorized user's `user_id` and the existing `venue_id` into `venue_assignments`. [Standalone catalog setup and examples](tarumt-reporter.md#assign-campus-locations)
 
 ## Checks
+
+Use the [Reporter and offline sync test matrix](REPORTER_TEST_MATRIX.md) for device acceptance checks.
 
 ```sh
 dart format --output=none --set-exit-if-changed lib test

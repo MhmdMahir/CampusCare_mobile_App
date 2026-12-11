@@ -148,18 +148,11 @@ Register an `OfflineSchema` and `SyncJob` with `OfflineFirst.registerCustom`. Th
 
 Run `flutter pub get`, `dart format lib test`, `flutter analyze`, `flutter test`, and `flutter build apk --debug` with the Android SDK present. Flutter tests use a real SQLite file and mocked Supabase responses. The SQL suites in `backend/tests` roll back their fixtures and should run on disposable PostgreSQL instances with the matching contracts.
 
-Use a publishable or legacy anonymous key in application configuration. Each online request uses the active user's token and Supabase applies RLS. Never include a service-role key or credentials in the app or repository. Cached sensitive payloads are encrypted, account-scoped, and hidden on sign-out. A user may still see their authorized offline snapshot until the server can communicate a permission change. Avoid caching credentials, staff-only records, and unrestricted bulk data.
+The application launcher in `lib/core/offline_first/main.dart` includes the team project URL and its public publishable key. Every authorized data request uses the signed-in user's token and Supabase RLS. Keep service-role keys and account passwords out of the app and repository. SQLite encrypts cached sensitive payloads and scopes records to the account. An offline user may see their cached snapshot until the server communicates a permission change.
 
 ```sh
-flutter run \
-  --dart-define=SUPABASE_URL=https://gxuddxxqlkqkujnatpqi.supabase.co \
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_KEY
+flutter pub get
+flutter run
 ```
 
-On Windows PowerShell:
-
-```powershell
-flutter run `
-  --dart-define=SUPABASE_URL=https://gxuddxxqlkqkujnatpqi.supabase.co `
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_KEY
-```
+Use `flutter run -t lib/core/offline_first/main.dart` to target the launcher directly. To run against staging, override both `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. [Device acceptance test matrix](REPORTER_TEST_MATRIX.md)
