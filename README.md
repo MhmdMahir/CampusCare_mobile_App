@@ -17,6 +17,10 @@ For help getting started with Flutter development, view the
 samples, guidance on mobile development, and a full API reference.
 # CampusCare_mobile_App
 
+## TAR UMT KL Campus reporting
+
+See the [campus map and reporter guide](docs/tarumt-reporter.md) for the feature-branch setup, Android Studio steps, reporting workflow and shared database setup.
+
 ## Onboarding: just cloned the repo?
 
 ### 1. Install prerequisites
