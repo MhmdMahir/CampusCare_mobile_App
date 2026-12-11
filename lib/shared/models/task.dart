@@ -69,6 +69,8 @@ class Task {
 
   String? get completionNote => submission?.details;
 
+  String? get completionPhoto => submission?.photoUrl;
+
   DateTime? get submittedAt => submission?.submittedAt;
 
   String? get rejectReason =>
