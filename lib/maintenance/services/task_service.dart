@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../shared/models/app_user.dart';
+import '../../shared/services/firebase_push_notification_service.dart';
 import '../models/maintenance_task.dart';
 import '../models/task_detail.dart';
 import '../models/task_submission.dart';
@@ -187,5 +189,10 @@ class TaskService {
       'p_photo_url':
           photoPaths.length == 1 ? photoPaths.first : jsonEncode(photoPaths),
     }).timeout(_timeout);
+    await pushNotification(
+      role: UserRole.admin,
+      title: 'Campus Care',
+      body: 'A task is waiting for review.',
+    );
   }
 }
