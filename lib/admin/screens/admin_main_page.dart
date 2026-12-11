@@ -72,7 +72,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
           ),
         ),
         child: NavigationBar(
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: _index,
           onDestinationSelected: _go,
           destinations: const [
