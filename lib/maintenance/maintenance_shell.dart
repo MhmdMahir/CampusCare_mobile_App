@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'models/app_notification.dart';
 import 'models/maintenance_task.dart';
 import 'models/task_filter.dart';
 import 'pages/dashboard_page.dart';
@@ -17,6 +16,10 @@ import 'services/notification_service.dart';
 import 'services/reminder_service.dart';
 import 'services/task_service.dart';
 import 'services/user_service.dart';
+import 'utils/errors.dart';
+import 'viewmodels/notifications_view_model.dart';
+import 'viewmodels/task_feed_view_model.dart';
+import 'viewmodels/task_list_view_model.dart';
 
 class MaintenanceShell extends StatefulWidget {
   const MaintenanceShell({
@@ -40,43 +43,64 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
   final _userService = UserService();
   final _draftStore = DraftStore();
   final _reminderService = ReminderService();
-  StreamSubscription<List<MaintenanceTask>>? _reminderSubscription;
-  final _taskTab = ValueNotifier<TaskTab>(TaskTab.available);
-  late final Stream<List<AppNotification>> _notificationStream;
+
+  late final TaskFeedViewModel _feed;
+  late final TaskListViewModel _taskList;
+  late final NotificationsViewModel _notifications;
+
   int _index = 0;
+  bool _remindersReady = false;
+  List<MaintenanceTask>? _lastRemindedTasks;
 
   @override
   void initState() {
     super.initState();
-    _notificationStream =
-        _notificationService.watchNotifications(widget.userId);
-    _startReminders();
+    _feed = TaskFeedViewModel(userId: widget.userId, taskService: _taskService)
+      ..start();
+    _taskList = TaskListViewModel(feed: _feed, taskService: _taskService)
+      ..loadCategories();
+    _notifications = NotificationsViewModel(
+      userId: widget.userId,
+      notificationService: _notificationService,
+    )..start();
+    _feed.addListener(_onTasksChanged);
+    unawaited(_initReminders());
   }
 
   @override
   void dispose() {
-    _reminderSubscription?.cancel();
-    _taskTab.dispose();
+    _feed.removeListener(_onTasksChanged);
+    _notifications.dispose();
+    _taskList.dispose();
+    _feed.dispose();
     super.dispose();
   }
 
-  Future<void> _startReminders() async {
+  Future<void> _initReminders() async {
     if (!ReminderService.isSupported) return;
     try {
       await _reminderService.init();
-    } catch (_) {
-      return;
+      _remindersReady = true;
+      _onTasksChanged();
+    } catch (error) {
+      logError('Reminders', error);
     }
-    if (!mounted) return;
-    _reminderSubscription =
-        _taskService.watchWorkerTasks(widget.userId).listen(
-      (tasks) async {
-        try {
-          await _reminderService.sync(tasks, userId: widget.userId);
-        } catch (_) {}
-      },
-      onError: (_) {},
-    );
+  }
+
+  void _onTasksChanged() {
+    if (!_remindersReady || !_feed.hasLoaded) return;
+    final tasks = _feed.tasks;
+    if (identical(tasks, _lastRemindedTasks)) return;
+    _lastRemindedTasks = tasks;
+    unawaited(_syncReminders(tasks));
+  }
+
+  Future<void> _syncReminders(List<MaintenanceTask> tasks) async {
+    try {
+      await _reminderService.sync(tasks, userId: widget.userId);
+    } catch (error) {
+      logError('Reminders', error);
+    }
   }
 
   Future<void> _sendTestReminder() async {
@@ -87,16 +111,20 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
         content: Text('Test reminder scheduled for 10 seconds from now.'),
       ));
     } catch (error) {
+      logError('TestReminder', error);
       messenger.showSnackBar(
-        SnackBar(content: Text('Could not schedule a reminder. $error')),
+        const SnackBar(content: Text('Could not schedule a reminder.')),
       );
     }
   }
 
-  void _goTo(int index) => setState(() => _index = index);
+  void _goTo(int index) {
+    if (_index == index) return;
+    setState(() => _index = index);
+  }
 
   void _openMyTasks() {
-    _taskTab.value = TaskTab.mine;
+    _taskList.setTab(TaskTab.mine);
     _goTo(1);
   }
 
@@ -143,41 +171,35 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = <Widget>[
-      DashboardPage(
-        userId: widget.userId,
-        userName: widget.userName,
-        taskService: _taskService,
-        onViewAll: _openMyTasks,
-        onTaskTap: _openTask,
-      ),
-      TaskListPage(
-        userId: widget.userId,
-        taskService: _taskService,
-        tab: _taskTab,
-        onTaskTap: _openTask,
-      ),
-      NotificationsPage(
-        userId: widget.userId,
-        notificationService: _notificationService,
-        onOpenTask: _openTaskById,
-      ),
-      ProfilePage(
-        userId: widget.userId,
-        userService: _userService,
-        onLogout: widget.onLogout,
-        onTestReminder: kDebugMode && ReminderService.isSupported
-            ? _sendTestReminder
-            : null,
-      ),
-    ];
-
     return Scaffold(
-      body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: StreamBuilder<List<AppNotification>>(
-        stream: _notificationStream,
-        builder: (context, snapshot) {
-          final unread = AppNotification.unreadCount(snapshot.data ?? const []);
+      body: IndexedStack(
+        index: _index,
+        children: [
+          DashboardPage(
+            feed: _feed,
+            userName: widget.userName,
+            onViewAll: _openMyTasks,
+            onTaskTap: _openTask,
+          ),
+          TaskListPage(viewModel: _taskList, onTaskTap: _openTask),
+          NotificationsPage(
+            viewModel: _notifications,
+            onOpenTask: _openTaskById,
+          ),
+          ProfilePage(
+            userId: widget.userId,
+            userService: _userService,
+            onLogout: widget.onLogout,
+            onTestReminder: kDebugMode && ReminderService.isSupported
+                ? _sendTestReminder
+                : null,
+          ),
+        ],
+      ),
+      bottomNavigationBar: ListenableBuilder(
+        listenable: _notifications,
+        builder: (context, _) {
+          final unread = _notifications.unreadCount;
           return NavigationBar(
             selectedIndex: _index,
             onDestinationSelected: _goTo,

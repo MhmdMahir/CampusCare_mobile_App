@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/maintenance_task.dart';
 import '../models/task_detail.dart';
 import '../models/task_submission.dart';
 import '../services/task_service.dart';
 import '../utils/date_format.dart';
+import '../utils/errors.dart';
+import '../viewmodels/task_detail_view_model.dart';
 import '../widgets/info_row.dart';
 import '../widgets/message_view.dart';
 
@@ -28,17 +29,28 @@ class TaskDetailPage extends StatefulWidget {
 }
 
 class _TaskDetailPageState extends State<TaskDetailPage> {
-  late final Stream<TaskDetail> _detailStream;
-  bool _claiming = false;
+  late final TaskDetailViewModel _vm;
 
   @override
   void initState() {
     super.initState();
-    _detailStream = widget.taskService.watchTaskDetail(widget.taskId);
+    _vm = TaskDetailViewModel(
+      taskId: widget.taskId,
+      userId: widget.userId,
+      taskService: widget.taskService,
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _vm.dispose();
+    super.dispose();
   }
 
   void _showMessage(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _confirmClaim(MaintenanceTask task) async {
@@ -64,68 +76,69 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
     if (confirmed != true || !mounted) return;
 
-    setState(() => _claiming = true);
+    final ClaimOutcome outcome;
     try {
-      final outcome = await widget.taskService.claimTask(
-        taskId: task.id,
-        userId: widget.userId,
-      );
-      if (!mounted) return;
-      if (outcome == ClaimOutcome.claimed) {
-        Navigator.pop(context, ClaimOutcome.claimed);
-        return;
-      }
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Text('Already claimed'),
-          content: const Text(
-            'Someone else claimed this task a moment ago. '
-            'It has been removed from Available.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Back to tasks'),
-            ),
-          ],
-        ),
-      );
-      if (mounted) Navigator.pop(context, ClaimOutcome.taken);
+      outcome = await _vm.claim();
     } catch (error) {
-      if (mounted) _showMessage('Could not claim task. $error');
-    } finally {
-      if (mounted) setState(() => _claiming = false);
+      if (mounted) _showMessage(friendlyError(error));
+      return;
     }
+    if (!mounted) return;
+
+    if (outcome == ClaimOutcome.claimed) {
+      Navigator.pop(context, ClaimOutcome.claimed);
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Already claimed'),
+        content: const Text(
+          'Someone else claimed this task a moment ago. '
+          'It has been removed from Available.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Back to tasks'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) Navigator.pop(context, ClaimOutcome.taken);
   }
 
-  Future<void> _openDirections(MaintenanceTask task) async {
-    final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1'
-      '&query=${task.latitude},${task.longitude}',
-    );
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) _showMessage('Could not open maps.');
+  Future<void> _openDirections() async {
+    final opened = await _vm.openDirections();
+    if (!opened && mounted) {
+      _showMessage('Could not open maps. Check that a maps app is installed.');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<TaskDetail>(
-      stream: _detailStream,
-      builder: (context, snapshot) {
-        final detail = snapshot.data;
+    return ListenableBuilder(
+      listenable: _vm,
+      builder: (context, _) {
+        final detail = _vm.detail;
+        final Widget body;
+        if (detail == null && _vm.error != null) {
+          body = MessageView(
+            icon: Icons.cloud_off,
+            title: 'Could not load this task',
+            message: _vm.error!,
+            actionLabel: 'Try again',
+            onAction: _vm.retry,
+          );
+        } else if (detail == null) {
+          body = const Center(child: CircularProgressIndicator());
+        } else {
+          body = _buildBody(context, detail);
+        }
         return Scaffold(
           appBar: AppBar(title: const Text('Task detail')),
-          body: snapshot.hasError
-              ? MessageView(
-                  icon: Icons.cloud_off,
-                  title: 'Could not load this task',
-                  message: '${snapshot.error}',
-                )
-              : detail == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : _buildBody(context, detail),
+          body: body,
           bottomNavigationBar:
               detail == null ? null : _buildActionBar(context, detail),
         );
@@ -138,9 +151,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     final submission = detail.latestSubmission;
     final theme = Theme.of(context);
     final action = detail.actionFor(widget.userId);
-    final canNavigate = task.latitude != null &&
-        task.longitude != null &&
-        task.status != TaskStatus.completed;
+    final canNavigate = _vm.canGetDirections;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -191,7 +202,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         if (canNavigate) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: () => _openDirections(task),
+            onPressed: _openDirections,
             icon: const Icon(Icons.directions),
             label: const Text('Get directions'),
           ),
@@ -220,8 +231,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     switch (action) {
       case TaskAction.claim:
         button = FilledButton(
-          onPressed: _claiming ? null : () => _confirmClaim(detail.task),
-          child: _claiming
+          onPressed: _vm.isClaiming ? null : () => _confirmClaim(detail.task),
+          child: _vm.isClaiming
               ? const SizedBox(
                   width: 20,
                   height: 20,
@@ -379,6 +390,7 @@ class _PhotoBox extends StatelessWidget {
             : Image.network(
                 url!,
                 fit: BoxFit.cover,
+                cacheWidth: 1200,
                 loadingBuilder: (context, child, progress) => progress == null
                     ? child
                     : const Center(child: CircularProgressIndicator()),

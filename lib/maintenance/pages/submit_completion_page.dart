@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../models/completion_draft.dart';
+import '../models/completion_form.dart';
 import '../models/maintenance_task.dart';
 import '../services/draft_store.dart';
 import '../services/task_service.dart';
+import '../viewmodels/submit_completion_view_model.dart';
+
+enum _LeaveChoice { keepEditing, saveAndLeave, discard }
 
 class SubmitCompletionPage extends StatefulWidget {
   const SubmitCompletionPage({
@@ -26,37 +30,26 @@ class SubmitCompletionPage extends StatefulWidget {
   State<SubmitCompletionPage> createState() => _SubmitCompletionPageState();
 }
 
-enum _Phase { editing, submitting, done, failed }
-
-class _PickedPhoto {
-  _PickedPhoto({required this.file, required this.bytes});
-
-  final XFile file;
-  final Uint8List bytes;
-  String? uploadedPath;
-}
-
 class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
-  static const _maxPhotos = 3;
-
+  late final SubmitCompletionViewModel _vm;
   final _detailsController = TextEditingController();
-  final _picker = ImagePicker();
-  final List<_PickedPhoto> _photos = [];
-
-  _Phase _phase = _Phase.editing;
-  bool _showErrors = false;
-  int _uploadingIndex = 0;
-  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
+    _vm = SubmitCompletionViewModel(
+      task: widget.task,
+      userId: widget.userId,
+      taskService: widget.taskService,
+      draftStore: widget.draftStore,
+    );
     _restoreDraft();
   }
 
   @override
   void dispose() {
     _detailsController.dispose();
+    _vm.dispose();
     super.dispose();
   }
 
@@ -66,42 +59,22 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  bool get _hasPhotoError => _showErrors && _photos.isEmpty;
-
-  bool get _hasDetailsError =>
-      _showErrors && _detailsController.text.trim().isEmpty;
-
   Future<void> _restoreDraft() async {
-    final draft = await widget.draftStore.load(widget.task.id);
-    if (draft == null) return;
-
-    final restored = <_PickedPhoto>[];
-    for (final path in draft.photoPaths) {
-      try {
-        final file = XFile(path);
-        restored.add(_PickedPhoto(file: file, bytes: await file.readAsBytes()));
-      } catch (_) {}
+    final restored = await _vm.restoreDraft();
+    if (!restored || !mounted) return;
+    if (_detailsController.text.isEmpty) {
+      _detailsController.text = _vm.details;
     }
-    if (!mounted) return;
-
-    setState(() {
-      if (_detailsController.text.isEmpty) {
-        _detailsController.text = draft.details;
-      }
-      if (_photos.isEmpty) _photos.addAll(restored);
-    });
     _showMessage('Your saved draft has been restored.');
   }
 
-  Future<void> _saveDraft({bool quiet = false}) async {
-    await widget.draftStore.save(
-      widget.task.id,
-      CompletionDraft(
-        details: _detailsController.text,
-        photoPaths: _photos.map((p) => p.file.path).toList(),
-      ),
-    );
-    if (!quiet && mounted) _showMessage('Draft has been saved on this device.');
+  Future<void> _saveDraft() async {
+    try {
+      await _vm.saveDraft();
+      if (mounted) _showMessage('Draft has been saved on this device.');
+    } catch (_) {
+      if (mounted) _showMessage('Could not save the draft on this device.');
+    }
   }
 
   Future<void> _addPhoto() async {
@@ -126,30 +99,34 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
       ),
     );
     if (source == null) return;
-
-    try {
-      final file = await _picker.pickImage(
-        source: source,
-        maxWidth: 1600,
-        imageQuality: 80,
-      );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
-      setState(() => _photos.add(_PickedPhoto(file: file, bytes: bytes)));
-    } catch (error) {
-      if (mounted) _showMessage('Could not add photo. $error');
-    }
+    final problem = await _vm.addPhoto(source);
+    if (problem != null && mounted) _showMessage(problem);
   }
 
-  void _removePhoto(int index) => setState(() => _photos.removeAt(index));
+  Future<void> _confirmRemovePhoto(int index) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove this photo?'),
+        content: const Text('It will be taken out of this submission.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (remove == true) _vm.removePhoto(index);
+  }
 
   Future<void> _confirmSubmit() async {
     FocusScope.of(context).unfocus();
-    if (_photos.isEmpty || _detailsController.text.trim().isEmpty) {
-      setState(() => _showErrors = true);
-      return;
-    }
+    if (!_vm.validate()) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -171,95 +148,124 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
         ],
       ),
     );
-    if (confirmed == true) await _submit();
+    if (confirmed == true) await _vm.submit();
   }
 
-  Future<void> _submit() async {
-    setState(() {
-      _phase = _Phase.submitting;
-      _uploadingIndex = 0;
-      _errorMessage = null;
-    });
-
-    try {
-      for (var i = 0; i < _photos.length; i++) {
-        if (!mounted) return;
-        setState(() => _uploadingIndex = i + 1);
-        final photo = _photos[i];
-        photo.uploadedPath ??= await widget.taskService.uploadCompletionPhoto(
-          taskId: widget.task.id,
-          bytes: photo.bytes,
-          fileName: photo.file.name,
-          contentType: photo.file.mimeType,
-        );
-      }
-
-      await widget.taskService.submitCompletion(
-        taskId: widget.task.id,
-        userId: widget.userId,
-        details: _detailsController.text.trim(),
-        photoPaths: _photos.map((p) => p.uploadedPath!).toList(),
-      );
-      await widget.draftStore.clear(widget.task.id);
-      if (mounted) setState(() => _phase = _Phase.done);
-    } catch (error) {
-      await _saveDraft(quiet: true);
-      if (mounted) {
-        setState(() {
-          _phase = _Phase.failed;
-          _errorMessage = '$error';
-        });
-      }
+  Future<void> _handleBack() async {
+    final navigator = Navigator.of(context);
+    switch (_vm.phase) {
+      case SubmitPhase.submitting:
+        return;
+      case SubmitPhase.done:
+        navigator.pop(true);
+        return;
+      case SubmitPhase.failed:
+        navigator.pop();
+        return;
+      case SubmitPhase.editing:
+        break;
     }
+    if (!_vm.hasUnsavedChanges) {
+      navigator.pop();
+      return;
+    }
+
+    final choice = await showDialog<_LeaveChoice>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave without submitting?'),
+        content: const Text('You have changes that are not saved yet.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, _LeaveChoice.discard),
+            child: const Text('Discard'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, _LeaveChoice.keepEditing),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, _LeaveChoice.saveAndLeave),
+            child: const Text('Save draft'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || choice == _LeaveChoice.keepEditing) {
+      return;
+    }
+    if (choice == _LeaveChoice.saveAndLeave) {
+      try {
+        await _vm.saveDraft();
+      } catch (_) {}
+    }
+    if (mounted) navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _phase != _Phase.submitting,
-      child: switch (_phase) {
-        _Phase.editing => _buildForm(context),
-        _Phase.submitting => _StatusScreen(
-            title: 'Submitting',
-            heading: 'Uploading your work...',
-            message: _uploadingIndex == 0
-                ? 'Keep the app open.'
-                : 'Photo $_uploadingIndex of ${_photos.length}. '
-                    'Keep the app open.',
-          ),
-        _Phase.done => _StatusScreen(
-            title: 'Done',
-            icon: Icons.check,
-            heading: 'Sent for review',
-            message: 'The admin will check your work. You\'ll get a '
-                'notification when it\'s approved or reopened.',
-            primaryLabel: 'Back to my tasks',
-            onPrimary: () => Navigator.pop(context, true),
-          ),
-        _Phase.failed => _StatusScreen(
-            title: 'Something went wrong',
-            icon: Icons.close,
-            heading: 'Couldn\'t submit',
-            message: 'Your work is saved as a draft on this device. '
-                'Try submitting again.\n\n${_errorMessage ?? ''}',
-            secondaryLabel: 'Cancel',
-            onSecondary: () => Navigator.pop(context),
-            primaryLabel: 'Try again',
-            onPrimary: _submit,
-          ),
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_handleBack());
       },
+      child: ListenableBuilder(
+        listenable: _vm,
+        builder: (context, _) {
+          switch (_vm.phase) {
+            case SubmitPhase.editing:
+              return _buildForm(context);
+            case SubmitPhase.submitting:
+              return _StatusScreen(
+                title: 'Submitting',
+                heading: 'Uploading your work...',
+                message: _vm.uploadingIndex == 0
+                    ? 'Keep the app open.'
+                    : 'Photo ${_vm.uploadingIndex} of ${_vm.photos.length}. '
+                        'Keep the app open.',
+              );
+            case SubmitPhase.done:
+              return _StatusScreen(
+                title: 'Done',
+                icon: Icons.check,
+                heading: 'Sent for review',
+                message: 'The admin will check your work. You\'ll get a '
+                    'notification when it\'s approved or reopened.',
+                primaryLabel: 'Back to my tasks',
+                onPrimary: () => Navigator.pop(context, true),
+              );
+            case SubmitPhase.failed:
+              return _StatusScreen(
+                title: 'Something went wrong',
+                icon: Icons.close,
+                heading: 'Couldn\'t submit',
+                message: '${_vm.errorMessage ?? ''}\n\n'
+                    'Your work is saved as a draft on this device.',
+                secondaryLabel: 'Cancel',
+                onSecondary: () => Navigator.pop(context),
+                primaryLabel: 'Try again',
+                onPrimary: _vm.submit,
+              );
+          }
+        },
+      ),
     );
   }
 
   Widget _buildForm(BuildContext context) {
     final theme = Theme.of(context);
     final task = widget.task;
+    final photos = _vm.photos;
+    final photoError = _vm.photoError;
     final subtitle = [task.venueName, task.categoryName]
         .where((part) => part.isNotEmpty)
         .join(' · ');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Submit completion')),
+      appBar: AppBar(
+        title: const Text('Submit completion'),
+        leading: BackButton(onPressed: _handleBack),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
@@ -289,22 +295,21 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (var i = 0; i < _photos.length; i++)
+              for (var i = 0; i < photos.length; i++)
                 _PhotoThumb(
-                  bytes: _photos[i].bytes,
-                  onRemove: () => _removePhoto(i),
+                  bytes: photos[i].bytes,
+                  onRemove: () => _confirmRemovePhoto(i),
                 ),
-              if (_photos.length < _maxPhotos)
-                _AddPhotoTile(onTap: _addPhoto, hasError: _hasPhotoError),
+              if (_vm.canAddPhoto)
+                _AddPhotoTile(onTap: _addPhoto, hasError: photoError != null),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            _hasPhotoError
-                ? '*Add at least 1 photo'
-                : 'Up to $_maxPhotos photos',
+            photoError ??
+                '${photos.length} of ${CompletionForm.maxPhotos} photos',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: _hasPhotoError ? theme.colorScheme.error : null,
+              color: photoError != null ? theme.colorScheme.error : null,
             ),
           ),
           const SizedBox(height: 24),
@@ -312,16 +317,16 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
             controller: _detailsController,
             minLines: 4,
             maxLines: 8,
-            maxLength: 1000,
+            maxLength: CompletionForm.maxDetailsLength,
             textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) {
-              if (_showErrors) setState(() {});
-            },
+            onChanged: _vm.setDetails,
             decoration: InputDecoration(
               labelText: 'Work done',
-              hintText: 'Describe what you have fixed.',
-              helperText: 'The admin will review this',
-              errorText: _hasDetailsError ? 'Describe the work you did' : null,
+              hintText: 'Describe what you fixed and how.',
+              helperText:
+                  'At least ${CompletionForm.minDetailsLength} characters. '
+                  'The admin will review this.',
+              errorText: _vm.detailsError,
               alignLabelWithHint: true,
               border: const OutlineInputBorder(),
             ),
@@ -337,7 +342,7 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
                 child: SizedBox(
                   height: 48,
                   child: OutlinedButton(
-                    onPressed: () => _saveDraft(),
+                    onPressed: _saveDraft,
                     child: const Text('Save draft'),
                   ),
                 ),

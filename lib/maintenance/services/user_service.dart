@@ -9,12 +9,15 @@ class UserService {
 
   final SupabaseClient _db;
 
+  static const _timeout = Duration(seconds: 15);
+
   Future<UserProfile> fetchProfile(String userId) async {
     final row = await _db
         .from('users')
         .select('user_id, name, email, role, created_at')
         .eq('user_id', userId)
-        .single();
+        .single()
+        .timeout(_timeout);
     return UserProfile.fromMap(row);
   }
 
@@ -23,7 +26,8 @@ class UserService {
         .from('tasks')
         .select('task_id')
         .eq('assigned_to', userId)
-        .eq('status', TaskStatus.completed);
+        .eq('status', TaskStatus.completed)
+        .timeout(_timeout);
     return rows.length;
   }
 

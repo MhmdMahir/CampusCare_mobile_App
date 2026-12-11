@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/maintenance_task.dart';
 import '../models/task_detail.dart';
 import '../models/task_submission.dart';
+import '../utils/errors.dart';
 
 enum ClaimOutcome { claimed, taken }
 
@@ -15,6 +16,9 @@ class TaskService {
 
   final SupabaseClient _db;
   int _uploadCount = 0;
+
+  static const _timeout = Duration(seconds: 15);
+  static const _uploadTimeout = Duration(seconds: 60);
 
   static const reportBucket = 'report-photos';
   static const completionBucket = 'Completion_images';
@@ -45,12 +49,17 @@ class TaskService {
     final rows = await _db
         .from('tasks')
         .select(_taskSelect)
-        .or('assigned_to.is.null,assigned_to.eq.$userId');
+        .or('assigned_to.is.null,assigned_to.eq.$userId')
+        .timeout(_timeout);
     return rows.map(MaintenanceTask.fromMap).toList();
   }
 
   Future<List<String>> fetchCategoryNames() async {
-    final rows = await _db.from('categories').select('name').order('name');
+    final rows = await _db
+        .from('categories')
+        .select('name')
+        .order('name')
+        .timeout(_timeout);
     return rows.map((row) => row['name'] as String).toList();
   }
 
@@ -63,14 +72,19 @@ class TaskService {
   }
 
   Future<TaskDetail> fetchTaskDetail(String taskId) async {
-    final row =
-        await _db.from('tasks').select(_taskSelect).eq('task_id', taskId).single();
+    final row = await _db
+        .from('tasks')
+        .select(_taskSelect)
+        .eq('task_id', taskId)
+        .single()
+        .timeout(_timeout);
     final submissions = await _db
         .from('task_submissions')
         .select(_submissionSelect)
         .eq('task_id', taskId)
         .order('submitted_at', ascending: false)
-        .limit(1);
+        .limit(1)
+        .timeout(_timeout);
 
     final task = MaintenanceTask.fromMap(row);
     final submission =
@@ -100,7 +114,10 @@ class TaskService {
     final path =
         value.startsWith('$bucket/') ? value.substring(bucket.length + 1) : value;
     try {
-      return await _db.storage.from(bucket).createSignedUrl(path, 60 * 60);
+      return await _db.storage
+          .from(bucket)
+          .createSignedUrl(path, 60 * 60)
+          .timeout(_timeout);
     } catch (_) {
       return null;
     }
@@ -116,20 +133,22 @@ class TaskService {
         .eq('task_id', taskId)
         .isFilter('assigned_to', null)
         .inFilter('status', [TaskStatus.open, TaskStatus.overdue])
-        .select('task_id');
+        .select('task_id')
+        .timeout(_timeout);
     if (updated.isNotEmpty) return ClaimOutcome.claimed;
 
     final current = await _db
         .from('tasks')
         .select('assigned_to')
         .eq('task_id', taskId)
-        .maybeSingle();
+        .maybeSingle()
+        .timeout(_timeout);
     if (current == null) return ClaimOutcome.taken;
     final assignedTo = current['assigned_to'] as String?;
     if (assignedTo == userId) return ClaimOutcome.claimed;
     if (assignedTo == null) {
-      throw Exception(
-          'The update was blocked. Check the update permission on tasks.');
+      throw const AppException(
+          'The claim was blocked by a permission rule. Please contact the admin.');
     }
     return ClaimOutcome.taken;
   }
@@ -150,7 +169,8 @@ class TaskService {
           path,
           bytes,
           fileOptions: FileOptions(contentType: contentType ?? 'image/jpeg'),
-        );
+        )
+        .timeout(_uploadTimeout);
     return path;
   }
 
@@ -166,6 +186,6 @@ class TaskService {
       'p_details': details,
       'p_photo_url':
           photoPaths.length == 1 ? photoPaths.first : jsonEncode(photoPaths),
-    });
+    }).timeout(_timeout);
   }
 }

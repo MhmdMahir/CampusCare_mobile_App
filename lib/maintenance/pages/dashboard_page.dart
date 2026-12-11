@@ -2,66 +2,53 @@ import 'package:flutter/material.dart';
 
 import '../models/dashboard_summary.dart';
 import '../models/maintenance_task.dart';
-import '../services/task_service.dart';
+import '../viewmodels/task_feed_view_model.dart';
+import '../widgets/error_banner.dart';
 import '../widgets/message_view.dart';
 
-class DashboardPage extends StatefulWidget {
+class DashboardPage extends StatelessWidget {
   const DashboardPage({
     super.key,
-    required this.userId,
+    required this.feed,
     required this.userName,
-    required this.taskService,
     this.onViewAll,
     this.onTaskTap,
   });
 
-  final String userId;
+  final TaskFeedViewModel feed;
   final String userName;
-  final TaskService taskService;
   final VoidCallback? onViewAll;
   final void Function(MaintenanceTask task)? onTaskTap;
-
-  @override
-  State<DashboardPage> createState() => _DashboardPageState();
-}
-
-class _DashboardPageState extends State<DashboardPage> {
-  late Stream<List<MaintenanceTask>> _tasksStream;
-
-  @override
-  void initState() {
-    super.initState();
-    _tasksStream = widget.taskService.watchWorkerTasks(widget.userId);
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: StreamBuilder<List<MaintenanceTask>>(
-          stream: _tasksStream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return MessageView(
-                icon: Icons.cloud_off,
-                title: 'Could not load your tasks',
-                message: '${snapshot.error}',
-              );
-            }
-            if (!snapshot.hasData) {
+        child: ListenableBuilder(
+          listenable: feed,
+          builder: (context, _) {
+            if (!feed.hasLoaded) {
+              if (feed.error != null) {
+                return MessageView(
+                  icon: Icons.cloud_off,
+                  title: 'Could not load your tasks',
+                  message: feed.error!,
+                  actionLabel: 'Try again',
+                  onAction: feed.retry,
+                );
+              }
               return const Center(child: CircularProgressIndicator());
             }
-            final tasks = snapshot.data!;
-            final summary = DashboardSummary.from(
-              available:
-                  tasks.where((t) => t.isAvailable).toList(),
-              mine: tasks.where((t) => t.assignedTo == widget.userId).toList(),
-            );
-            return _DashboardContent(
-              userName: widget.userName,
-              summary: summary,
-              onViewAll: widget.onViewAll,
-              onTaskTap: widget.onTaskTap,
+            return RefreshIndicator(
+              onRefresh: () async => feed.retry(),
+              child: _DashboardContent(
+                userName: userName,
+                summary: feed.summary,
+                error: feed.error,
+                onRetry: feed.retry,
+                onViewAll: onViewAll,
+                onTaskTap: onTaskTap,
+              ),
             );
           },
         ),
@@ -74,12 +61,16 @@ class _DashboardContent extends StatelessWidget {
   const _DashboardContent({
     required this.userName,
     required this.summary,
+    this.error,
+    this.onRetry,
     this.onViewAll,
     this.onTaskTap,
   });
 
   final String userName;
   final DashboardSummary summary;
+  final String? error;
+  final VoidCallback? onRetry;
   final VoidCallback? onViewAll;
   final void Function(MaintenanceTask task)? onTaskTap;
 
@@ -88,8 +79,10 @@ class _DashboardContent extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       children: [
+        if (error != null) ErrorBanner(message: error!, onRetry: onRetry),
         Text('Dashboard', style: textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
@@ -118,6 +111,7 @@ class _DashboardContent extends StatelessWidget {
           const _EmptyHint(text: 'Nothing needs attention right now.')
         else
           ...summary.needsAttention
+              .take(5)
               .map((task) => _TaskTile(task: task, onTap: onTaskTap)),
         const SizedBox(height: 24),
         _SectionHeader(

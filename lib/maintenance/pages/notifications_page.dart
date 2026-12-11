@@ -1,64 +1,44 @@
 import 'package:flutter/material.dart';
 
 import '../models/app_notification.dart';
-import '../services/notification_service.dart';
 import '../utils/date_format.dart';
+import '../utils/errors.dart';
+import '../viewmodels/notifications_view_model.dart';
+import '../widgets/error_banner.dart';
 import '../widgets/message_view.dart';
 
-class NotificationsPage extends StatefulWidget {
+class NotificationsPage extends StatelessWidget {
   const NotificationsPage({
     super.key,
-    required this.userId,
-    required this.notificationService,
+    required this.viewModel,
     required this.onOpenTask,
   });
 
-  final String userId;
-  final NotificationService notificationService;
+  final NotificationsViewModel viewModel;
   final Future<void> Function(String taskId) onOpenTask;
 
-  @override
-  State<NotificationsPage> createState() => _NotificationsPageState();
-}
-
-class _NotificationsPageState extends State<NotificationsPage> {
-  late final Stream<List<AppNotification>> _stream;
-
-  @override
-  void initState() {
-    super.initState();
-    _stream = widget.notificationService.watchNotifications(widget.userId);
+  void _showMessage(BuildContext context, String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void _showMessage(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Future<void> _markAllRead() async {
+  Future<void> _markAllRead(BuildContext context) async {
     try {
-      await widget.notificationService.markAllRead(widget.userId);
+      await viewModel.markAllRead();
     } catch (error) {
-      if (mounted) _showMessage('Could not update notifications. $error');
+      logError('MarkAllRead', error);
+      if (context.mounted) _showMessage(context, friendlyError(error));
     }
   }
 
-  Future<void> _open(AppNotification notification) async {
+  Future<void> _open(BuildContext context, AppNotification notification) async {
     try {
-      if (!notification.isRead) {
-        await widget.notificationService.markRead(notification.id);
-      }
-      final reportId = notification.reportId;
-      if (reportId == null) return;
-      final taskId =
-          await widget.notificationService.findTaskIdForReport(reportId);
-      if (!mounted) return;
-      if (taskId == null) {
-        _showMessage('This task is no longer available.');
-        return;
-      }
-      await widget.onOpenTask(taskId);
+      final taskId = await viewModel.open(notification);
+      if (taskId != null) await onOpenTask(taskId);
     } catch (error) {
-      if (mounted) _showMessage('Could not open this notification. $error');
+      logError('OpenNotification', error);
+      if (context.mounted) _showMessage(context, friendlyError(error));
     }
   }
 
@@ -66,22 +46,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: StreamBuilder<List<AppNotification>>(
-          stream: _stream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return MessageView(
-                icon: Icons.cloud_off,
-                title: 'Could not load notifications',
-                message: '${snapshot.error}',
-              );
-            }
-            if (!snapshot.hasData) {
+        child: ListenableBuilder(
+          listenable: viewModel,
+          builder: (context, _) {
+            if (!viewModel.hasLoaded) {
+              if (viewModel.error != null) {
+                return MessageView(
+                  icon: Icons.cloud_off,
+                  title: 'Could not load notifications',
+                  message: viewModel.error!,
+                  actionLabel: 'Try again',
+                  onAction: viewModel.retry,
+                );
+              }
               return const Center(child: CircularProgressIndicator());
             }
-            final items = snapshot.data!;
-            final unread = AppNotification.unreadCount(items);
 
+            final items = viewModel.items;
+            final unread = viewModel.unreadCount;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -99,12 +81,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       ),
                       if (unread > 0)
                         TextButton(
-                          onPressed: _markAllRead,
+                          onPressed: () => _markAllRead(context),
                           child: const Text('Mark all read'),
                         ),
                     ],
                   ),
                 ),
+                if (viewModel.error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ErrorBanner(
+                      message: viewModel.error!,
+                      onRetry: viewModel.retry,
+                    ),
+                  ),
                 Expanded(
                   child: items.isEmpty
                       ? const MessageView(
@@ -120,7 +110,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               const Divider(height: 1),
                           itemBuilder: (context, index) => _NotificationTile(
                             notification: items[index],
-                            onTap: () => _open(items[index]),
+                            onTap: () => _open(context, items[index]),
                           ),
                         ),
                 ),

@@ -6,11 +6,15 @@ class MessageView extends StatelessWidget {
     required this.icon,
     required this.message,
     this.title,
+    this.actionLabel,
+    this.onAction,
   });
 
   final IconData icon;
   final String message;
   final String? title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +49,13 @@ class MessageView extends StatelessWidget {
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
         ),
       ),

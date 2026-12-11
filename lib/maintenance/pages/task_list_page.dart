@@ -2,21 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../models/maintenance_task.dart';
 import '../models/task_filter.dart';
-import '../services/task_service.dart';
+import '../viewmodels/task_list_view_model.dart';
+import '../widgets/error_banner.dart';
 import '../widgets/message_view.dart';
 
 class TaskListPage extends StatefulWidget {
-  const TaskListPage({
-    super.key,
-    required this.userId,
-    required this.taskService,
-    required this.tab,
-    this.onTaskTap,
-  });
+  const TaskListPage({super.key, required this.viewModel, this.onTaskTap});
 
-  final String userId;
-  final TaskService taskService;
-  final ValueNotifier<TaskTab> tab;
+  final TaskListViewModel viewModel;
   final void Function(MaintenanceTask task)? onTaskTap;
 
   @override
@@ -24,19 +17,16 @@ class TaskListPage extends StatefulWidget {
 }
 
 class _TaskListPageState extends State<TaskListPage> {
-  late final Stream<List<MaintenanceTask>> _tasksStream;
-  late final Future<List<String>> _categoriesFuture;
-  final _searchController = TextEditingController();
+  late final TextEditingController _searchController;
+  late final Listenable _listenable;
 
-  String _query = '';
-  String? _category;
-  MyTaskFilter _myFilter = MyTaskFilter.all;
+  TaskListViewModel get _vm => widget.viewModel;
 
   @override
   void initState() {
     super.initState();
-    _tasksStream = widget.taskService.watchWorkerTasks(widget.userId);
-    _categoriesFuture = widget.taskService.fetchCategoryNames();
+    _searchController = TextEditingController(text: _vm.query);
+    _listenable = Listenable.merge([_vm.feed, _vm]);
   }
 
   @override
@@ -47,59 +37,40 @@ class _TaskListPageState extends State<TaskListPage> {
 
   void _clearSearch() {
     _searchController.clear();
-    setState(() => _query = '');
+    _vm.setQuery('');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: StreamBuilder<List<MaintenanceTask>>(
-          stream: _tasksStream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return MessageView(
-                icon: Icons.cloud_off,
-                title: 'Could not load tasks',
-                message: '${snapshot.error}',
-              );
-            }
-            if (!snapshot.hasData) {
+        child: ListenableBuilder(
+          listenable: _listenable,
+          builder: (context, _) {
+            final feed = _vm.feed;
+            if (!feed.hasLoaded) {
+              if (feed.error != null) {
+                return MessageView(
+                  icon: Icons.cloud_off,
+                  title: 'Could not load tasks',
+                  message: feed.error!,
+                  actionLabel: 'Try again',
+                  onAction: feed.retry,
+                );
+              }
               return const Center(child: CircularProgressIndicator());
             }
-            return ValueListenableBuilder<TaskTab>(
-              valueListenable: widget.tab,
-              builder: (context, tab, _) =>
-                  _buildContent(context, snapshot.data!, tab),
-            );
+            return _buildContent(context);
           },
         ),
       ),
     );
   }
 
-  Widget _buildContent(
-    BuildContext context,
-    List<MaintenanceTask> tasks,
-    TaskTab tab,
-  ) {
-    final isAvailableTab = tab == TaskTab.available;
-    final availableCount = TaskFilters.available(tasks).length;
-    final activeMineCount = TaskFilters.mine(tasks, userId: widget.userId)
-        .where((t) => t.status != TaskStatus.completed)
-        .length;
-
-    final visible = isAvailableTab
-        ? TaskFilters.available(tasks, query: _query, category: _category)
-        : TaskFilters.mine(
-            tasks,
-            userId: widget.userId,
-            query: _query,
-            filter: _myFilter,
-          );
-
-    final hasFilter = _query.trim().isNotEmpty ||
-        (isAvailableTab ? _category != null : _myFilter != MyTaskFilter.all);
+  Widget _buildContent(BuildContext context) {
+    final isAvailableTab = _vm.tab == TaskTab.available;
+    final visible = _vm.visibleTasks;
+    final feed = _vm.feed;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,33 +80,37 @@ class _TaskListPageState extends State<TaskListPage> {
           child: Text('All tasks',
               style: Theme.of(context).textTheme.headlineMedium),
         ),
+        if (feed.error != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ErrorBanner(message: feed.error!, onRetry: feed.retry),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SegmentedButton<TaskTab>(
             segments: [
               ButtonSegment(
                 value: TaskTab.available,
-                label: Text('Available ($availableCount)'),
+                label: Text('Available (${_vm.availableCount})'),
               ),
               ButtonSegment(
                 value: TaskTab.mine,
-                label: Text('My tasks ($activeMineCount)'),
+                label: Text('My tasks (${_vm.activeMineCount})'),
               ),
             ],
-            selected: {tab},
-            onSelectionChanged: (selection) =>
-                widget.tab.value = selection.first,
+            selected: {_vm.tab},
+            onSelectionChanged: (selection) => _vm.setTab(selection.first),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: SearchBar(
             controller: _searchController,
-            hintText: 'Search task',
+            hintText: 'Search by title, venue or ID',
             elevation: const WidgetStatePropertyAll(0),
-            onChanged: (value) => setState(() => _query = value),
+            onChanged: _vm.setQuery,
             trailing: [
-              if (_query.isEmpty)
+              if (_vm.query.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(right: 8),
                   child: Icon(Icons.search),
@@ -152,16 +127,23 @@ class _TaskListPageState extends State<TaskListPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: isAvailableTab
-              ? _buildCategoryChips(tasks)
+              ? _FilterChipRow<String?>(
+                  options: [
+                    (null, 'All'),
+                    for (final name in _vm.categoryNames) (name, name),
+                  ],
+                  selected: _vm.category,
+                  onSelected: _vm.setCategory,
+                )
               : _FilterChipRow<MyTaskFilter>(
                   options: [for (final f in MyTaskFilter.values) (f, f.label)],
-                  selected: _myFilter,
-                  onSelected: (value) => setState(() => _myFilter = value),
+                  selected: _vm.myFilter,
+                  onSelected: _vm.setMyFilter,
                 ),
         ),
         Expanded(
           child: visible.isEmpty
-              ? _buildEmpty(isAvailableTab, hasFilter)
+              ? _buildEmpty(isAvailableTab, _vm.hasFilter)
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   itemCount: visible.length,
@@ -174,29 +156,6 @@ class _TaskListPageState extends State<TaskListPage> {
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _buildCategoryChips(List<MaintenanceTask> tasks) {
-    return FutureBuilder<List<String>>(
-      future: _categoriesFuture,
-      builder: (context, snapshot) {
-        final names = snapshot.data ??
-            (tasks
-                .map((t) => t.categoryName)
-                .where((name) => name.isNotEmpty)
-                .toSet()
-                .toList()
-              ..sort());
-        return _FilterChipRow<String?>(
-          options: [
-            (null, 'All'),
-            for (final name in names) (name, name),
-          ],
-          selected: _category,
-          onSelected: (value) => setState(() => _category = value),
-        );
-      },
     );
   }
 
