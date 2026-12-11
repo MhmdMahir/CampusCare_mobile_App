@@ -18,7 +18,6 @@ class AppUser {
     required this.email,
     required this.role,
     this.fcmToken,
-    this.isActive = true,
     this.createdAt,
   });
 
@@ -28,7 +27,6 @@ class AppUser {
   final String email;
   final UserRole role;
   final String? fcmToken;
-  final bool isActive;
   final DateTime? createdAt;
 
   Map<String, Object?> toMap() => {
@@ -38,7 +36,6 @@ class AppUser {
     'email': email,
     'role': role.name,
     'fcm_token': fcmToken,
-    'is_active': isActive ? 1 : 0,
     if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
   };
 
@@ -49,7 +46,6 @@ class AppUser {
     email: m['email'] as String,
     role: UserRole.values.byName(m['role'] as String),
     fcmToken: m['fcm_token'] as String?,
-    isActive: dbBool(m['is_active']),
     createdAt: dbDate(m['created_at']),
   );
 

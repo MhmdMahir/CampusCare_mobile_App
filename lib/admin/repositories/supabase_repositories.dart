@@ -80,8 +80,7 @@ Future<void> _notifyRole(
   final rows = await _db
       .from('users')
       .select('user_id')
-      .eq('role', role.name)
-      .eq('is_active', true);
+      .eq('role', role.name);
   if (rows.isEmpty) return;
   await _db.from('notifications').insert([
     for (final r in rows)
