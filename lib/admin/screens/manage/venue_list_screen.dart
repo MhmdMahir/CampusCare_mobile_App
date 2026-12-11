@@ -40,7 +40,17 @@ class VenueListScreen extends StatelessWidget {
                 v.label,
                 'Existing reports keep this venue, but new reports can’t select it. This can’t be undone.',
               );
-              if (ok) await ManageService.deleteVenue(v.id);
+              if (!ok) return;
+              try {
+                await ManageService.deleteVenue(v.id);
+              } catch (_) {
+                if (context.mounted) {
+                  showMessage(
+                    context,
+                    'Couldn’t delete. Check your connection and try again.',
+                  );
+                }
+              }
             },
           ),
       ],

@@ -28,7 +28,17 @@ class CategoryListScreen extends StatelessWidget {
                 c.name,
                 'Existing reports keep this category, but new reports can’t use it. This can’t be undone.',
               );
-              if (ok) await ManageService.deleteCategory(c.id);
+              if (!ok) return;
+              try {
+                await ManageService.deleteCategory(c.id);
+              } catch (_) {
+                if (context.mounted) {
+                  showMessage(
+                    context,
+                    'Couldn’t delete. Check your connection and try again.',
+                  );
+                }
+              }
             },
           ),
       ],

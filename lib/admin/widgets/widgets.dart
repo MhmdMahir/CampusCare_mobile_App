@@ -9,6 +9,11 @@ import '../repositories/repositories.dart';
 void push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
+void showMessage(BuildContext context, String message) =>
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+
 /// "20 Nov"
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 

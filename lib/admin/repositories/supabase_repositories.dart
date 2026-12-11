@@ -9,6 +9,7 @@ import '../../shared/models/report_feedback.dart';
 import '../../shared/models/task.dart';
 import '../../shared/models/task_submission.dart';
 import '../../shared/models/venue.dart';
+import '../../shared/services/firebase_push_notification_service.dart';
 import 'repositories.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -64,12 +65,19 @@ Future<void> _notify(
   NotificationType type,
   String message, {
   String? reportId,
-}) => _db.from('notifications').insert({
-  'recipient_id': recipientId,
-  'report_id': reportId,
-  'type': type.name,
-  'message': message,
-});
+}) async {
+  await _db.from('notifications').insert({
+    'recipient_id': recipientId,
+    'report_id': reportId,
+    'type': type.name,
+    'message': message,
+  });
+  await pushNotification(
+    recipientIds: [recipientId],
+    title: 'Campus Care',
+    body: message,
+  );
+}
 
 Future<void> _notifyRole(
   UserRole role,
@@ -91,6 +99,7 @@ Future<void> _notifyRole(
         'message': message,
       },
   ]);
+  await pushNotification(role: role, title: 'Campus Care', body: message);
 }
 
 Future<void> _notifyReporter(
@@ -308,7 +317,7 @@ class SupabaseTaskRepository implements TaskRepository {
         .from('tasks')
         .update({'status': TaskStatus.completed.value, 'completed_at': now})
         .eq('task_id', taskId)
-        .select('report_id')
+        .select('assigned_to, report_id')
         .single();
     await _db
         .from('task_submissions')
@@ -322,6 +331,15 @@ class SupabaseTaskRepository implements TaskRepository {
       NotificationType.reportResolved,
       'Your report has been resolved.',
     );
+    final assignee = task['assigned_to'] as String?;
+    if (assignee != null) {
+      await _notify(
+        assignee,
+        NotificationType.reportResolved,
+        'Your completed task was approved.',
+        reportId: reportId,
+      );
+    }
     _changed();
   }
 

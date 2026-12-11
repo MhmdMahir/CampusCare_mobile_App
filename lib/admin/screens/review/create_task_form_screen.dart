@@ -32,7 +32,7 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
     final d = await showDatePicker(
       context: context,
       firstDate: now,
-      lastDate: DateTime(now.year + 1),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
       initialDate: _model.dueDate ?? now,
     );
     if (d == null) return;

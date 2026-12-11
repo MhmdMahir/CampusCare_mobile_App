@@ -7,11 +7,20 @@ import 'reject_reason_form_screen.dart';
 import '../task_detail_screen.dart';
 import '../../widgets/widgets.dart';
 
-class PendingTaskDetailScreen extends StatelessWidget {
+class PendingTaskDetailScreen extends StatefulWidget {
   const PendingTaskDetailScreen({super.key, required this.task});
   final Task task;
 
-  Future<void> _confirmComplete(BuildContext context) async {
+  @override
+  State<PendingTaskDetailScreen> createState() =>
+      _PendingTaskDetailScreenState();
+}
+
+class _PendingTaskDetailScreenState extends State<PendingTaskDetailScreen> {
+  bool _busy = false;
+
+  Future<void> _confirmComplete() async {
+    final task = widget.task;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -31,26 +40,39 @@ class PendingTaskDetailScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok != true) return;
-    await Repos.tasks.approveCompletion(task.id);
-    if (!context.mounted) return;
+    if (ok != true || _busy || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await Repos.tasks.approveCompletion(task.id);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Couldn’t approve. Check your connection and try again.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     Navigator.pop(context);
-    messenger.showSnackBar(
-        const SnackBar(content: Text('Task Approved.')
-        )
-    );
+    messenger.showSnackBar(const SnackBar(content: Text('Task Approved.')));
   }
 
   @override
   Widget build(BuildContext context) => TaskDetailScreen(
-    task: task,
+    task: widget.task,
     title: 'Review task',
     bottomBar: BottomActions(
       secondary: 'Reject',
-      onSecondary: () => push(context, RejectReasonFormScreen.task(task)),
+      onSecondary: _busy
+          ? null
+          : () => push(context, RejectReasonFormScreen.task(widget.task)),
       primary: 'Approve',
-      onPrimary: () => _confirmComplete(context),
+      onPrimary: _busy ? null : _confirmComplete,
     ),
   );
 }
