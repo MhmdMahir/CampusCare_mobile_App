@@ -14,9 +14,10 @@ class ChatPanel extends StatefulWidget {
 
 class _ChatPanelState extends State<ChatPanel> {
   static const _suggestions = [
+    'Which place has the most reports, and what should we do?',
+    'Which issue type is most common?',
     "What's overdue?",
     'Who has the most tasks in progress?',
-    'How many reports are pending?',
   ];
 
   final _input = TextEditingController();
@@ -226,6 +227,15 @@ class _ChatPanelState extends State<ChatPanel> {
             subtitle: Text(
               '${w['overdue']} overdue · ${w['inProgress']} in progress',
             ),
+          ),
+        );
+      case 'hotspot_row':
+        return Card(
+          child: ListTile(
+            title: Text(
+              [w['venue'], w['category']].whereType<String>().join(' · '),
+            ),
+            trailing: Text('${w['count']}'),
           ),
         );
       default:
