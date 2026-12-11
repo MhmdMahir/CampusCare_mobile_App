@@ -10,9 +10,55 @@ import '../report_detail_screen.dart';
 import '../task_detail_screen.dart';
 import '../../widgets/chat_panel.dart';
 import '../../widgets/widgets.dart';
+import '../../../maintenance/pages/notifications_page.dart';
+import '../../../maintenance/services/notification_service.dart';
+import '../../../maintenance/viewmodels/notifications_view_model.dart';
+import '../../../shared/services/firebase_push_notification_service.dart';
+import '../../../shared/services/supabase_auth_service.dart';
+import '../review/pending_report_detail_screen.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  NotificationsViewModel? _notifications;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    final email = SupabaseAuthService.instance.currentUser?.email;
+    final user = email == null ? null : await Repos.users.getByEmail(email);
+    if (user == null || !mounted) return;
+    setState(() {
+      _notifications = NotificationsViewModel(
+        userId: user.userId,
+        notificationService: NotificationService(),
+        onReportOnly: (id) async {
+          final report = await Repos.reports.getById(id);
+          if (mounted) push(context, PendingReportDetailScreen(report: report));
+        },
+      )..start();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifications?.dispose();
+    super.dispose();
+  }
+
+  void _openNotifications() => push(
+    context,
+    NotificationsPage(viewModel: _notifications!, onOpenTask: openTask),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -46,10 +92,23 @@ class DashboardScreen extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Hi, Admin', style: text.headlineMedium),
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(child: Text('Hi, Admin', style: text.headlineMedium)),
+                  if (_notifications != null)
+                    ListenableBuilder(
+                      listenable: _notifications!,
+                      builder: (context, _) => IconButton(
+                        onPressed: _openNotifications,
+                        icon: Badge(
+                          isLabelVisible: _notifications!.unreadCount > 0,
+                          label: Text('${_notifications!.unreadCount}'),
+                          child: const Icon(Icons.notifications_outlined),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             Expanded(

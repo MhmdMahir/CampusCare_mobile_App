@@ -94,52 +94,6 @@ Future<void> _showForegroundPushes(FirebaseMessaging messaging) async {
   });
 }
 
-Future<void> pushNotification({
-  UserRole? role,
-  List<String>? recipientIds,
-  required String title,
-  required String body,
-  String? taskId,
-}) async {
-  try {
-    final db = Supabase.instance.client;
-    final authIds = <Object>{};
-    if (role != null) {
-      await db.rpc(
-        'push_to_role',
-        params: {
-          'p_role': role.name,
-          'p_title': title,
-          'p_body': body,
-          if (taskId != null) 'p_task_id': taskId,
-        },
-      );
-    }
-    if (recipientIds != null && recipientIds.isNotEmpty) {
-      final rows = await db
-          .from('users')
-          .select('auth_id')
-          .inFilter('user_id', recipientIds);
-      authIds.addAll(_authIds(rows));
-    }
-    if (authIds.isEmpty) return;
-    await db.from('push_notifications').insert([
-      for (final id in authIds)
-        {
-          'user_id': id,
-          'title': title,
-          'body': body,
-          if (taskId != null) 'task_id': taskId,
-        },
-    ]);
-  } catch (_) {}
-}
-
-Iterable<Object> _authIds(List<Map<String, dynamic>> rows) => [
-  for (final r in rows)
-    if (r['auth_id'] != null) r['auth_id'],
-];
-
 Future<void> _saveToken(String token) async {
   final uid = SupabaseAuthService.instance.currentUser?.id;
   if (uid == null) return;

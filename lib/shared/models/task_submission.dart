@@ -39,11 +39,11 @@ class TaskSubmission {
     'submitted_by': submittedBy,
     'details': details,
     'photo_url': photoUrl,
-    'submitted_at': submittedAt.toIso8601String(),
+    'submitted_at': submittedAt.toUtc().toIso8601String(),
     'status': status.name,
     'rejection_reason': rejectionReason,
     'reviewed_by': reviewedBy,
-    'reviewed_at': reviewedAt?.toIso8601String(),
+    'reviewed_at': reviewedAt?.toUtc().toIso8601String(),
   };
 
   factory TaskSubmission.fromMap(Map<String, Object?> m) => TaskSubmission(

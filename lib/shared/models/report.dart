@@ -65,8 +65,8 @@ class Report {
     'status': status.value,
     'rejection_reason': rejectionReason,
     'reviewed_by': reviewedBy,
-    'created_at': createdAt.toIso8601String(),
-    if (updatedAt != null) 'updated_at': updatedAt!.toIso8601String(),
+    'created_at': createdAt.toUtc().toIso8601String(),
+    if (updatedAt != null) 'updated_at': updatedAt!.toUtc().toIso8601String(),
   };
 
   factory Report.fromMap(Map<String, Object?> m) => Report(

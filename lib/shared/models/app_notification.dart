@@ -35,7 +35,7 @@ class AppNotification {
     'type': type.name,
     'message': message,
     'is_read': isRead ? 1 : 0,
-    'created_at': createdAt.toIso8601String(),
+    'created_at': createdAt.toUtc().toIso8601String(),
   };
 
   factory AppNotification.fromMap(Map<String, Object?> m) => AppNotification(

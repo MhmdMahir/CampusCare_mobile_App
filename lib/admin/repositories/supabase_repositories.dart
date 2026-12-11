@@ -9,14 +9,13 @@ import '../../shared/models/report_feedback.dart';
 import '../../shared/models/task.dart';
 import '../../shared/models/task_submission.dart';
 import '../../shared/models/venue.dart';
-import '../../shared/services/firebase_push_notification_service.dart';
 import 'repositories.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
 void _changed() => Repos.changes.value++;
 
-String _now() => DateTime.now().toIso8601String();
+String _now() => DateTime.now().toUtc().toIso8601String();
 
 String? _venueLabel(Object? venue) {
   final v = venue as Map<String, dynamic>?;
@@ -70,15 +69,10 @@ Future<void> _notify(
   await _db.from('notifications').insert({
     'recipient_id': recipientId,
     'report_id': reportId,
+    'task_id': taskId,
     'type': type.name,
     'message': message,
   });
-  await pushNotification(
-    recipientIds: [recipientId],
-    title: 'Campus Care',
-    body: message,
-    taskId: taskId,
-  );
 }
 
 Future<void> _notifyRole(
@@ -95,16 +89,11 @@ Future<void> _notifyRole(
       {
         'recipient_id': r['user_id'],
         'report_id': reportId,
+        'task_id': taskId,
         'type': type.name,
         'message': message,
       },
   ]);
-  await pushNotification(
-    role: role,
-    title: 'Campus Care',
-    body: message,
-    taskId: taskId,
-  );
 }
 
 Future<void> _notifyReporter(

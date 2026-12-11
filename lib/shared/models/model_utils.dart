@@ -13,4 +13,5 @@ String newId() {
 
 bool dbBool(Object? v) => v == true || v == 1;
 
-DateTime? dbDate(Object? v) => v == null ? null : DateTime.parse(v as String);
+DateTime? dbDate(Object? v) =>
+    v == null ? null : DateTime.parse(v as String).toLocal();
