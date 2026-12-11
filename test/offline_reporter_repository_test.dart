@@ -7,13 +7,19 @@ import 'package:campus_care_app/reporter/database/local_record_codec.dart';
 import 'package:campus_care_app/reporter/database/reporter_local_store.dart';
 import 'package:campus_care_app/reporter/database/reporter_session_store.dart';
 import 'package:campus_care_app/reporter/models/campus_reports.dart';
+import 'package:campus_care_app/reporter/models/pending_operation.dart';
+import 'package:campus_care_app/reporter/models/reporter_campus_map.dart';
+import 'package:campus_care_app/reporter/views/reporter_home.dart';
+import 'package:campus_care_app/reporter/widgets/reporter_design.dart';
 import 'package:campus_care_app/reporter/repositories/offline_reporter_repository.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:campus_care_app/reporter/services/supabase_reporter_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const _photo =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQIHWP4DwABAgEAHZsowQAAAABJRU5ErkJggg==';
@@ -30,6 +36,7 @@ ReportDraft _draft(String id, {List<String> photos = const []}) => ReportDraft(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory directory;
   late LocalRecordCodec codec;
   late _TestSupabase server;
@@ -48,7 +55,10 @@ void main() {
     ({OfflineReporterRepository repository, StreamController<bool> network})
   >
   open({bool online = true, bool normalized = false}) async {
-    final file = await openReporterDatabase('test', directoryPath: directory.path);
+    final file = await openReporterDatabase(
+      'test',
+      directoryPath: directory.path,
+    );
     final local = ReporterLocalStore(file, codec);
     final network = StreamController<bool>();
     final repository = OfflineReporterRepository(
@@ -86,6 +96,183 @@ void main() {
       repo.syncStatus.removeListener(watch);
     }
   }
+
+  test(
+    'v1 encrypted rows migrate transactionally without replaying failed work',
+    () async {
+      final old = await databaseFactoryFfi.openDatabase(
+        '${directory.path}/campuscare-test.sqlite',
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) => db.execute(
+            'CREATE TABLE local_records (store_name TEXT NOT NULL, record_id TEXT NOT NULL, '
+            'payload TEXT NOT NULL, PRIMARY KEY (store_name, record_id)) WITHOUT ROWID',
+          ),
+        ),
+      );
+      final saved = _draft('resolved');
+      final pending = PendingOperation.report(
+        _draft('pending', photos: [_photo]),
+      );
+      final feedback = PendingOperation.feedback('resolved', (
+        rating: 4,
+        comment: 'Legacy feedback',
+      ));
+      final report = _remoteReport(saved, status: ReportStatus.resolved);
+      for (final (store, id, data) in <(String, String, Object)>[
+        ('reports-A', 'resolved', report),
+        ('photos-A', 'resolved', [_photo]),
+        ('catalog-A', 'draft', {'id': 'different', 'details': 'Legacy draft'}),
+        ('queue-A', pending.key, pending.toJson()),
+        (
+          'queue-A',
+          feedback.key,
+          {...feedback.toJson(), 'error': 'Requires review'},
+        ),
+      ]) {
+        await old.insert('local_records', {
+          'store_name': store,
+          'record_id': id,
+          'payload': codec.encode('$store/$id', data),
+        });
+      }
+      await old.close();
+      final first = await open(online: false);
+      try {
+        await first.repository.signIn(
+          email: 'a@example.invalid',
+          password: 'password',
+        );
+        await whenReady(
+          first.repository,
+          (status) => status.pending.length == 2,
+        );
+        expect(
+          first.repository.syncStatus.value.pending.last.error,
+          'Requires review',
+        );
+        final reports = await first.repository.reports();
+        expect(
+          reports.map((row) => row.draft.id),
+          containsAll(['resolved', 'pending']),
+        );
+        expect(
+          await first.repository.photosFor(
+            reports.singleWhere((row) => row.draft.id == 'resolved'),
+          ),
+          [_photo],
+        );
+        expect((await first.repository.draft())?['details'], 'Legacy draft');
+      } finally {
+        await first.repository.close();
+        await first.network.close();
+      }
+      final second = await open(online: false);
+      try {
+        expect((await second.repository.restore())?.id, 'A');
+        await whenReady(
+          second.repository,
+          (status) => status.pending.length == 2,
+        );
+        expect(server.reportPostCount, 0);
+      } finally {
+        await second.repository.close();
+        await second.network.close();
+      }
+      final upgraded = await openReporterDatabase(
+        'test',
+        directoryPath: directory.path,
+      );
+      expect(await upgraded.getVersion(), 2);
+      expect(
+        await upgraded.query(
+          'local_records',
+          where: 'store_name = ?',
+          whereArgs: ['queue-A'],
+        ),
+        isEmpty,
+      );
+      final rows = await upgraded.query('ofs_queue');
+      expect(rows, hasLength(2));
+      expect(rows.first['payload'], isNot(contains(_photo)));
+      await upgraded.close();
+    },
+  );
+
+  testWidgets(
+    'Reporter synchronization sheet shows offline, progress and last sync',
+    (tester) async {
+      final repo = _SyncScreenRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: reporterTheme(),
+          home: ReporterHome(
+            repository: repo,
+            reporter: repo.account.value!,
+            onSignOut: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Offline · Showing saved data'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sync now'));
+      await tester.pump();
+      expect(
+        find.text('You are offline. Your changes are saved on this device.'),
+        findsOneWidget,
+      );
+
+      repo.setStatus(online: true);
+      await tester.pump();
+      await tester.tap(find.text('Sync now'));
+      await tester.pump();
+      expect(repo.manualRequests, 2);
+      expect(find.text('Syncing…'), findsWidgets);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Syncing…'))
+            .onPressed,
+        isNull,
+      );
+
+      repo.completeSync();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Last synced'), findsOneWidget);
+      expect(find.text('No queued changes'), findsOneWidget);
+
+      repo.setStatus(
+        online: true,
+        queued: [PendingOperation.report(_draft('failed'))],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting to sync'), findsOneWidget);
+      final failure = PendingOperation.report(_draft('failed'));
+      repo.setStatus(
+        online: true,
+        queued: [
+          PendingOperation(
+            kind: failure.kind,
+            reportId: failure.reportId,
+            createdAt: failure.createdAt,
+            payload: failure.payload,
+            error: 'The server rejected this report.',
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this local change?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repo.syncStatus.value.pending, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+      repo.account.dispose();
+      repo.syncStatus.dispose();
+    },
+  );
 
   test('shared backend uses canonical category and venue IDs', () async {
     final client = await open(normalized: true);
@@ -257,7 +444,9 @@ void main() {
         await third.repository.close();
         await third.network.close();
       }
-      final bytes = await File('${directory.path}/campuscare-test.sqlite').readAsBytes();
+      final bytes = await File(
+        '${directory.path}/campuscare-test.sqlite',
+      ).readAsBytes();
       expect(ascii.decode(bytes.take(16).toList()), 'SQLite format 3\u0000');
       final persisted = latin1.decode(bytes);
       expect(persisted, isNot(contains('Broken lamp')));
@@ -310,6 +499,76 @@ void main() {
       }
     },
   );
+}
+
+class _SyncScreenRepository implements OfflineReporterRepository {
+  _SyncScreenRepository() {
+    setStatus(online: false);
+  }
+
+  @override
+  final account = ValueNotifier<Reporter?>(const (
+    id: 'A',
+    email: 'a@example.invalid',
+    role: ReporterRole.student,
+  ));
+  @override
+  final syncStatus = ValueNotifier<ReporterSyncStatus>((
+    online: false,
+    syncing: false,
+    error: null,
+    lastSync: null,
+    pending: const [],
+  ));
+
+  int manualRequests = 0;
+  Completer<void>? _running;
+
+  void setStatus({
+    required bool online,
+    bool syncing = false,
+    DateTime? lastSync,
+    String? error,
+    List<PendingOperation> queued = const [],
+  }) {
+    syncStatus.value = (
+      online: online,
+      syncing: syncing,
+      error: error,
+      lastSync: lastSync,
+      pending: queued,
+    );
+  }
+
+  @override
+  Future<void> synchronize() async {
+    manualRequests++;
+    if (!syncStatus.value.online) {
+      setStatus(
+        online: false,
+        error: 'You are offline. Your changes are saved on this device.',
+      );
+      return;
+    }
+    _running = Completer<void>();
+    setStatus(online: true, syncing: true);
+    return _running!.future;
+  }
+
+  void completeSync() {
+    setStatus(online: true, lastSync: DateTime.utc(2026, 12, 11));
+    _running!.complete();
+  }
+
+  @override
+  bool get directTables => false;
+  @override
+  Future<List<CampusReport>> reports() async => const [];
+  @override
+  Future<List<ReporterCampusMap>> campusMaps() async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _TestSessions implements ReporterSessionStore {

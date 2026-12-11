@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../models/campus_reports.dart';
@@ -29,8 +30,22 @@ class ReporterHomeViewModel extends ChangeNotifier {
   ReporterSyncStatus? get sync => _offline?.syncStatus.value;
   List<ReporterCampusMap> maps = const [];
 
+  ReporterSyncStatus? _lastStatus;
+
   void _syncChanged() {
-    if (_offline!.account.value != null) unawaited(_load());
+    if (_offline!.account.value == null) return;
+    final previous = _lastStatus;
+    final current = sync!;
+    _lastStatus = current;
+    notifyListeners();
+    if (previous == null ||
+        (previous.syncing && !current.syncing) ||
+        !listEquals(
+          previous.pending.map((item) => (item.key, item.error)).toList(),
+          current.pending.map((item) => (item.key, item.error)).toList(),
+        )) {
+      unawaited(_load());
+    }
   }
 
   Future<void> retryChange(String key) async {

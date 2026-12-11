@@ -31,17 +31,16 @@ Deploy both generated files, `sqlite3.wasm` and `sqflite_sw.js`, with the web bu
 1. Sign in while online and use **Sync now** in **Synchronization** so the app has a saved session, assigned locations, and categories. To open the synchronization sheet, tap the connection status on **Home**.
 2. Turn off Wi-Fi and mobile data on the test device, then create and submit a report with a unique title. Keep USB connected if you plan to inspect the SQLite file. Find it in **My reports** and in the synchronization queue. Those screens show readable data from the encrypted SQLite cache. You can restart the app while offline to check that it restores the session and the pending report.
 3. For the raw SQLite rows on an Android debug build, open **View → Tool Windows → Device Explorer** and save a copy of `/data/data/com.campuscare.app.campus_care_app/files/campuscare-<namespace>.sqlite`. If the device shows a matching `-wal` file, copy it alongside the database under the same basename. Open the copy with the `sqlite3` CLI in read-only mode, for example `sqlite3 -readonly campuscare-local.sqlite` if you saved it under that name. The app bundles SQLite through FFI, so Android Studio's Database Inspector cannot attach to it. [Device Explorer](https://developer.android.com/studio/debug/device-file-explorer) · [Database Inspector](https://developer.android.com/studio/inspect/database)
-4. Run this read-only SQLite query to inspect the record IDs and encrypted payload sizes. Before sync, the report UUID appears as `report:<uuid>` in the account's `queue-…` store.
+4. Inspect the operation ID, report ID, and encrypted payload size in SQLite.
 
 ```sql
-SELECT store_name, record_id, length(payload) AS encrypted_length
-FROM local_records
-ORDER BY store_name, record_id;
+SELECT operation_id, record_id, status, retry_count, length(payload) AS encrypted_length
+FROM ofs_queue
+WHERE table_name = 'reporter_reports'
+ORDER BY sequence;
 ```
 
-5. On a separate online computer or browser, open **Table Editor → public.reports** in the same Supabase project. Filter by the unique title or the UUID from SQLite. The report should be absent before sync. Reconnect the test device, tap **Sync now**, and refresh the table. Verify that the queue entry is gone, the SQLite `reports-…` store has the report, and Supabase shows one row. The standalone schema uses `public.campus_reports` with an `id` column. The shared schema uses `public.reports.report_id`. [Supabase Table Editor](https://supabase.com/docs/guides/api/creating-routes)
-
-To see decoded local report fields in the Flutter debugger, set a breakpoint at the return statement in `ReporterLocalAccount.reports()` in [`reporter_local_store.dart`](../lib/reporter/database/reporter_local_store.dart). Open **My reports** and inspect `byId` for the signed-in account.
+5. In your development Supabase project's table editor, find the report by UUID. It should be absent before sync. Reconnect and tap **Sync now**. Verify one remote row, a synced row in `ofs_data_reporter_reports`, and the removal of its queue entry. Standalone installs use `public.campus_reports.id` and shared installs use `public.reports.report_id`. [Supabase Table Editor](https://supabase.com/docs/guides/api/creating-routes)
 
 ## Startup and configuration
 
@@ -60,10 +59,11 @@ The live dashboard requires project access. The shared contract was verified aga
 
 ## Architecture and storage
 
-- `lib/main.dart` validates configuration and initializes the Supabase HTTPS client, secure storage, the local database, and the offline repository. The HTTP client accepts public project keys. The developer environment should provide the public key through build configuration. Keep service-role and secret keys on trusted servers.
-- `reporter/views` renders the existing Material 3 screens. Provider constructs and exposes ChangeNotifier view models for the session, dashboard, report editor, report detail, registration, and feedback. Screen routes handle navigation and dialog state.
-- `reporter/repositories/offline_reporter_repository.dart` provides the application's data access and owns the synchronization loop. The cloud repository in `services/reporter_repository.dart` maps PostgREST operations to the existing schema. `services/supabase_reporter_auth.dart` handles signup, password sign-in, token refresh, password reset and sign-out. `services/supabase_api.dart` centralizes HTTP handling.
-- `reporter/database/local_database.dart` creates the versioned SQLite database. Native platforms store `campuscare-<namespace>.sqlite` in the app support directory. On web, the SQLite WASM worker persists database files in IndexedDB. The `local_records` table uses `(store_name, record_id)` as its primary key. Each Supabase origin and schema mode has a separate file. Account-specific stores hold drafts, reports, photos, catalogs and queued changes.
+- `lib/main.dart` initializes the shared SQLite, Supabase transport, and synchronization manager. [Reusable Offline-First Support](REUSABLE_OFFLINE_FIRST_SUPPORT.md)
+- Reporter screens own their ChangeNotifier view models and render them with Flutter's ListenableBuilder.
+- `OfflineReporterRepository` registers Reporter's custom push and pull handlers. Reporter keeps its existing authentication, RPCs, Storage, and three schema modes. The shared sync manager handles scheduling and queue replay.
+- Native platforms store `campuscare-<namespace>.sqlite` in the app support directory. Web builds use the SQLite WASM worker and IndexedDB. Each Supabase origin and schema mode retains a separate encrypted database.
+
 - Signed-in reporter payloads remain AES-GCM encrypted with authenticated store and record identifiers. The encryption key and saved session still use secure storage. Browser storage is origin-scoped. Clearing it removes the local cache and unsent work, and an offline web restart also requires the browser to have cached the application shell.
 - `ReporterSessionViewModel` restores the saved session before rendering an account. A returning user can work offline using that account's local cache. A first sign-in, account switch, signup and password reset require an online connection. Refresh tokens rotate when Supabase renews the session. Sign-out clears the saved session and closes the account's navigation stack, while its encrypted queued changes remain available when that user signs in again. Supabase is asked to revoke the session when reachable. A revoked or expired online session requires sign-in again.
 
@@ -88,7 +88,7 @@ The shared RPCs resolve the active student/staff profile from `auth.uid()` and s
 
 ## Upgrading an existing installation
 
-Update in place using the same app ID, Supabase URL, schema mode, and browser origin if applicable. Existing SQLite caches carry forward. If your installation predates SQLite, sync any queued changes before upgrading. The current version creates a fresh reporter cache when no SQLite database exists, and unsynced drafts and reports from older reporter caches are unavailable in this version.
+Update in place using the same app ID, Supabase URL, schema mode, and browser origin if applicable. SQLite v2 migrates reports, photos, and pending operations in place after account restoration or sign-in. Existing drafts, catalogs, and secure sessions retain their storage and keys. If your installation predates SQLite, sync any queued changes before upgrading. The current version creates a fresh reporter cache when no SQLite database exists, and unsynced drafts and reports from older reporter caches are unavailable in this version.
 
 ## Operations
 

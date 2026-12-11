@@ -11,6 +11,7 @@ class ReporterSessionViewModel extends ChangeNotifier {
     if (_repository case final OfflineReporterRepository offline) {
       _offline = offline;
       offline.account.addListener(_accountChanged);
+      offline.syncStatus.addListener(_syncChanged);
       unawaited(_restore());
     }
   }
@@ -40,10 +41,19 @@ class ReporterSessionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _syncChanged() {
+    if (reporter != null) return;
+    final message = _offline!.syncStatus.value.error;
+    if (message == null || message == error) return;
+    error = message;
+    if (!_disposed) notifyListeners();
+  }
+
   Future<void> signIn(String email, String password) async {
     if (loading) return;
-    if (email.trim().isEmpty || password.isEmpty) {
-      error = 'Enter your campus email and password.';
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.trim()) ||
+        password.trim().isEmpty) {
+      error = 'Enter a valid campus email and your password.';
       notifyListeners();
       return;
     }
@@ -91,6 +101,7 @@ class ReporterSessionViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _offline?.account.removeListener(_accountChanged);
+    _offline?.syncStatus.removeListener(_syncChanged);
     super.dispose();
   }
 }

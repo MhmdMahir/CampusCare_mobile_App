@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
 import '../services/reporter_repository.dart';
@@ -74,14 +73,22 @@ class _ReportDetailState extends State<ReportDetail> {
   }
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider.value(
-    value: _model,
-    child: Consumer<ReportDetailViewModel>(
-      builder: (context, _, _) => _screen(context),
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _model,
+    builder: (context, _) => _screen(context),
   );
 
   Widget _screen(BuildContext context) {
+    if (_model.unavailable) {
+      return Scaffold(
+        appBar: reporterHeader(
+          'Report details',
+          'Report unavailable',
+          onBack: () => Navigator.maybePop(context),
+        ),
+        body: const Center(child: Text('This report is no longer available.')),
+      );
+    }
     if (widget.fromMap) return _mapDetails(context);
     final reference = reportReference(_report.draft.id);
     final (title, subtitle) = switch (_report.status) {
@@ -510,18 +517,18 @@ class _FeedbackPage extends StatefulWidget {
 
 class _FeedbackPageState extends State<_FeedbackPage> {
   final _comment = TextEditingController();
+  late final _model = FeedbackViewModel(widget.onSave);
   @override
   void dispose() {
     _comment.dispose();
+    _model.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => FeedbackViewModel(widget.onSave),
-    child: Consumer<FeedbackViewModel>(
-      builder: (context, model, _) => _form(context, model),
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _model,
+    builder: (context, _) => _form(context, _model),
   );
 
   Widget _form(BuildContext context, FeedbackViewModel model) => PopScope(

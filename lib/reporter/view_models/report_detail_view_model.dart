@@ -21,6 +21,7 @@ class ReportDetailViewModel extends ChangeNotifier {
   CampusReport report;
   late Future<List<String>> photos;
   String? error;
+  bool unavailable = false;
   int _request = 0;
   bool _disposed = false;
 
@@ -31,7 +32,10 @@ class ReportDetailViewModel extends ChangeNotifier {
       const [];
 
   void _reload() {
-    if (_offline!.account.value != null) unawaited(_read());
+    if (_offline!.account.value != null &&
+        !_offline!.syncStatus.value.syncing) {
+      unawaited(_read());
+    }
   }
 
   Future<void> _read({bool loadPhotos = false}) async {
@@ -42,8 +46,9 @@ class ReportDetailViewModel extends ChangeNotifier {
       final updated = reports
           .where((item) => item.draft.id == report.draft.id)
           .firstOrNull;
+      unavailable = updated == null && _offline != null;
       if (updated != null) report = updated;
-      if (loadPhotos) photos = _repository.photosFor(report);
+      if (loadPhotos && !unavailable) photos = _repository.photosFor(report);
       error = null;
     } catch (failure) {
       if (_disposed || request != _request) return;

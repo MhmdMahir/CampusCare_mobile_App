@@ -1,9 +1,10 @@
 import 'dart:async';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
+import 'core/offline_first/offline_first.dart';
 import 'reporter/database/reporter_local_store.dart';
+import 'reporter/database/reporter_session_store.dart';
 import 'reporter/repositories/offline_reporter_repository.dart';
 import 'reporter/views/reporter_app.dart';
 import 'reporter/widgets/reporter_design.dart';
@@ -48,43 +49,51 @@ class _CampusStartupState extends State<_CampusStartup> {
     if (legacy && direct) {
       throw const ReporterException('Choose one database mode.');
     }
-    final cloud = SharedReporterRepository(
-      project,
-      key,
-      normalized: !legacy,
-      directTables: direct,
-    );
-    final local = await ReporterLocalStore.open(
+    final SharedReporterRepository cloud;
+    try {
+      cloud = SharedReporterRepository(
+        project,
+        key,
+        normalized: !legacy,
+        directTables: direct,
+      );
+    } on ArgumentError {
+      throw const ReporterException(
+        'Set a valid HTTPS Supabase URL and publishable key.',
+      );
+    } on FormatException {
+      throw const ReporterException(
+        'Set a valid HTTPS Supabase URL and publishable key.',
+      );
+    }
+    final namespace = ReporterLocalStore.namespace(
       cloud.project,
       legacy: legacy,
       directTables: direct,
     );
-    final connectivity = Connectivity();
-    Stream<bool> networkChanges() async* {
-      try {
-        yield _connected(await connectivity.checkConnectivity());
-      } catch (_) {
-        // HTTP requests also detect unavailability when no network monitor is installed.
-        yield true;
-      }
-      yield* connectivity.onConnectivityChanged.map(_connected);
-    }
-
+    final offline = await OfflineFirst.initialize(
+      namespace: namespace,
+      remote: cloud.remote,
+    );
     final repository = OfflineReporterRepository(
       cloud,
-      local.database,
-      local.sessions,
-      networkChanges(),
+      ReporterLocalStore.shared(offline.local),
+      SecureReporterSessionStore(namespace, OfflineFirst.secureStorage),
+      null,
+      offline: offline,
     );
+    try {
+      await repository.ready;
+    } catch (_) {
+      await repository.close();
+      rethrow;
+    }
     _offline = repository;
     if (!mounted) unawaited(repository.close());
     return repository;
   }
 
   OfflineReporterRepository? _offline;
-
-  bool _connected(List<ConnectivityResult> results) =>
-      results.any((result) => result != ConnectivityResult.none);
 
   @override
   void dispose() {

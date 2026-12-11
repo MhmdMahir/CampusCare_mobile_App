@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
 import '../models/tarumt_campus.dart';
@@ -328,9 +327,19 @@ class _ReporterHomeState extends State<ReporterHome> {
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: status?.syncing == true ? null : _refresh,
-                  child: Text(
-                    status?.syncing == true ? 'Syncing…' : 'Sync now',
-                  ),
+                  child: status?.syncing == true
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 10,
+                          children: [
+                            SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            Text('Syncing…'),
+                          ],
+                        )
+                      : const Text('Sync now'),
                 ),
               ],
             ),
@@ -644,77 +653,96 @@ class _ReporterHomeState extends State<ReporterHome> {
     }).toList();
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView(
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _search,
-            onChanged: _model.search,
-            decoration: InputDecoration(
-              hintText: 'Search your reports',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () {
-                        _search.clear();
-                        _model.search('');
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-              border: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(28)),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 9),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 6,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverList.list(
               children: [
-                for (final status in [
-                  null,
-                  ReportStatus.pending,
-                  ReportStatus.inProgress,
-                  ReportStatus.resolved,
-                  ReportStatus.invalid,
-                ])
-                  ChoiceChip(
-                    label: Text(status?.label ?? 'All'),
-                    selected: status == _model.filter,
-                    onSelected: (_) => _model.selectFilter(status),
-                    backgroundColor: status == null
-                        ? reporterTint
-                        : statusColors(status).$1,
-                    selectedColor: reporterPrimary,
-                    labelStyle: TextStyle(
-                      fontSize: 11,
-                      color: status == _model.filter
-                          ? Colors.white
-                          : status == null
-                          ? reporterPrimary
-                          : statusColors(status).$2,
+                TextField(
+                  controller: _search,
+                  onChanged: _model.search,
+                  decoration: InputDecoration(
+                    hintText: 'Search your reports',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            onPressed: () {
+                              _search.clear();
+                              _model.search('');
+                            },
+                            icon: const Icon(Icons.close),
+                          ),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(28)),
+                      borderSide: BorderSide.none,
                     ),
-                    visualDensity: VisualDensity.compact,
-                    side: BorderSide.none,
-                    showCheckmark: false,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      for (final status in [
+                        null,
+                        ReportStatus.pending,
+                        ReportStatus.inProgress,
+                        ReportStatus.resolved,
+                        ReportStatus.invalid,
+                      ])
+                        ChoiceChip(
+                          label: Text(status?.label ?? 'All'),
+                          selected: status == _model.filter,
+                          onSelected: (_) => _model.selectFilter(status),
+                          backgroundColor: status == null
+                              ? reporterTint
+                              : statusColors(status).$1,
+                          selectedColor: reporterPrimary,
+                          labelStyle: TextStyle(
+                            fontSize: 11,
+                            color: status == _model.filter
+                                ? Colors.white
+                                : status == null
+                                ? reporterPrimary
+                                : statusColors(status).$2,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          side: BorderSide.none,
+                          showCheckmark: false,
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (_model.initialLoading) const LinearProgressIndicator(),
+                if (!_model.initialLoading && visible.isEmpty)
+                  ReporterCard(
+                    child: Text(
+                      _model.reports.isEmpty &&
+                              _model.sync?.lastSync == null &&
+                              _model.sync != null
+                          ? 'No reports saved on this device. Connect and sync to load your reports.'
+                          : 'No matching reports',
+                    ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          if (_model.initialLoading) const LinearProgressIndicator(),
-          if (!_model.initialLoading && visible.isEmpty)
-            const ReporterCard(child: Text('No matching reports')),
-          for (final report in visible)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 11),
-              child: _reportCard(report),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            sliver: SliverList.builder(
+              itemCount: visible.length,
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.only(bottom: 11),
+                child: _reportCard(visible[index]),
+              ),
             ),
+          ),
         ],
       ),
     );
@@ -835,10 +863,8 @@ class _ReporterHomeState extends State<ReporterHome> {
   );
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider.value(
-    value: _model,
-    child: Consumer<ReporterHomeViewModel>(builder: (_, _, _) => _dashboard()),
-  );
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _model, builder: (_, _) => _dashboard());
 
   Widget _dashboard() {
     final (title, subtitle) = switch (_model.tab) {

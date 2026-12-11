@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../repositories/offline_reporter_repository.dart';
 import '../services/reporter_repository.dart';
@@ -8,40 +7,63 @@ import '../widgets/reporter_design.dart';
 import 'reporter_home.dart';
 import 'registration_page.dart';
 
-class ReporterApp extends StatelessWidget {
+class ReporterApp extends StatefulWidget {
   const ReporterApp({super.key, required this.repository});
 
   final ReporterRepository repository;
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => ReporterSessionViewModel(repository),
-    child: Consumer<ReporterSessionViewModel>(
-      builder: (context, model, _) {
-        if (model.restoring) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: 'Restoring session',
-              ),
+  State<ReporterApp> createState() => _ReporterAppState();
+}
+
+class _ReporterAppState extends State<ReporterApp> {
+  late ReporterSessionViewModel _model = ReporterSessionViewModel(
+    widget.repository,
+  );
+
+  @override
+  void didUpdateWidget(covariant ReporterApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.repository, oldWidget.repository)) {
+      _model.dispose();
+      _model = ReporterSessionViewModel(widget.repository);
+    }
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _model,
+    builder: (context, _) {
+      final repository = widget.repository;
+      if (_model.restoring) {
+        return const Scaffold(
+          body: Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: 'Restoring session',
             ),
-          );
+          ),
+        );
+      }
+      if (_model.reporter case final reporter?) {
+        final home = ReporterHome(
+          key: ValueKey(reporter.id),
+          repository: repository,
+          reporter: reporter,
+          onSignOut: _model.signOut,
+        );
+        if (repository is OfflineReporterRepository) {
+          return _ReporterNavigator(key: ValueKey(reporter.id), home: home);
         }
-        if (model.reporter case final reporter?) {
-          final home = ReporterHome(
-            key: ValueKey(reporter.id),
-            repository: repository,
-            reporter: reporter,
-            onSignOut: model.signOut,
-          );
-          if (repository is OfflineReporterRepository) {
-            return _ReporterNavigator(key: ValueKey(reporter.id), home: home);
-          }
-          return home;
-        }
-        return _ReporterSignIn(repository: repository, model: model);
-      },
-    ),
+        return home;
+      }
+      return _ReporterSignIn(repository: repository, model: _model);
+    },
   );
 }
 

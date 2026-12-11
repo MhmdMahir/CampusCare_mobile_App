@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:sqflite_common/sqlite_api.dart';
 
+import '../../core/offline_first/offline_first.dart';
 import '../database/reporter_local_store.dart';
 import '../database/reporter_session_store.dart';
 import '../models/assigned_location.dart';
@@ -10,6 +12,7 @@ import '../models/pending_operation.dart';
 import '../models/reporter_campus_map.dart';
 import '../models/tarumt_campus.dart';
 import '../services/reporter_repository.dart';
+import '../services/supabase_reporter_auth.dart';
 
 typedef ReporterSyncStatus = ({
   bool online,
@@ -25,24 +28,41 @@ class OfflineReporterRepository
     this._cloud,
     this._local,
     this._sessions,
-    Stream<bool> connectivity,
-  ) {
-    _connection = connectivity.distinct().listen(
-      (available) {
-        _online = available;
-        _publish();
-        if (available) unawaited(synchronize());
-      },
-      onError: (Object _) {
-        // Keep periodic HTTP synchronization when the platform monitor is unavailable.
-      },
-    );
+    Stream<bool>? connectivity, {
+    OfflineFirst? offline,
+  }) : _offline =
+           offline ??
+           OfflineFirst.attach(
+             _local.shared,
+             _cloud.remote,
+             connectivity: connectivity,
+           ) {
+    _offline.sync.status.addListener(_publish);
+    _ready = _register();
   }
 
   final SharedReporterRepository _cloud;
   final ReporterLocalStore _local;
   final ReporterSessionStore _sessions;
-  late final StreamSubscription<bool> _connection;
+  final OfflineFirst _offline;
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _register() async {
+    await _offline.registerCustom(
+      ReporterLocalStore.reportSchema,
+      SyncJob(
+        ReporterLocalStore.reportSchema.name,
+        before: _syncCategories,
+        push: _push,
+        pull: _pull,
+        onFailure: (txn, op, failure) =>
+            _local.forAccount(op.account).fail(txn, op, failure),
+      ),
+    );
+    await _offline.local.register(ReporterLocalStore.photoSchema);
+  }
+
   final account = ValueNotifier<Reporter?>(null);
   final syncStatus = ValueNotifier<ReporterSyncStatus>((
     online: true,
@@ -52,17 +72,12 @@ class OfflineReporterRepository
     pending: const [],
   ));
 
-  Future<void>? _running;
   Future<void> _sessionWrites = Future.value();
-  Timer? _poll;
   int _generation = 0;
-  bool _rerun = false;
-  bool _online = true;
   bool _disposed = false;
-  String? _error;
-  DateTime? _lastSync;
-  List<PendingOperation> _pending = const [];
+  String? _sessionError;
 
+  bool get _online => _offline.sync.online;
   bool get directTables => _cloud.directTables;
 
   ({int generation, ReporterLocalAccount local}) get _active {
@@ -84,48 +99,57 @@ class OfflineReporterRepository
 
   Future<Reporter?> restore() async {
     final generation = _generation;
+    await _ready;
     final saved = await _sessions.read();
     if (saved == null || !_current(generation)) return null;
-    _cloud.session = saved;
-    _activate(saved.reporter);
-    return saved.reporter;
+    return _activate(saved, generation);
   }
 
   @override
-  Future<Reporter> signIn({
-    String email = '',
-    String password = '',
-  }) async {
+  Future<Reporter> signIn({String email = '', String password = ''}) async {
     final generation = ++_generation;
     final session = await _cloud.auth.signIn(email, password);
     if (!_current(generation)) throw const ReporterSessionExpired();
-    await _writeSession(() async {
-      if (_current(generation)) await _sessions.write(session);
-    });
-    if (!_current(generation)) throw const ReporterSessionExpired();
-    _cloud.session = session;
-    _activate(session.reporter);
-    return session.reporter;
+    return _activate(session, generation, persist: true);
   }
 
-  void _activate(Reporter reporter) {
-    _generation++;
-    _error = null;
-    _pending = const [];
-    _lastSync = null;
-    _poll?.cancel();
-    account.value = reporter;
-    _poll = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => unawaited(synchronize()),
+  Future<Reporter> _activate(
+    SupabaseReporterSession session,
+    int generation, {
+    bool persist = false,
+  }) async {
+    await _ready;
+    await _local.forAccount(session.reporter.id).migrate();
+    if (!_current(generation)) throw const ReporterSessionExpired();
+    if (persist) {
+      await _writeSession(() async {
+        if (_current(generation)) await _sessions.write(session);
+      });
+    }
+    if (!_current(generation)) throw const ReporterSessionExpired();
+    final activeGeneration = ++_generation;
+    _sessionError = null;
+    _cloud.session = session;
+    account.value = session.reporter;
+    _offline.sync.setSession(
+      OfflineSession(
+        session.reporter.id,
+        accessToken: () =>
+            _cloud.session?.accessToken ??
+            (throw const ReporterSessionExpired()),
+        prepare: (force) => _renew(activeGeneration, force: force),
+        expired: _expire,
+        classify: _classify,
+      ),
     );
-    unawaited(_reloadQueueAndSync(_active));
+    return session.reporter;
   }
 
   @override
   void signOut() => unawaited(
     endSession().catchError((Object error) {
-      _error = 'Could not clear the saved session. Try signing out again.';
+      _sessionError =
+          'Could not clear the saved session. Try signing out again.';
       _publish();
     }),
   );
@@ -133,13 +157,10 @@ class OfflineReporterRepository
   Future<void> endSession() async {
     final session = _cloud.session;
     _generation++;
-    _poll?.cancel();
     _cloud.signOut();
-    _pending = const [];
-    _lastSync = null;
-    _error = null;
+    _sessionError = null;
     account.value = null;
-    _publish();
+    _offline.sync.setSession(null);
     await _writeSession(_sessions.clear);
     if (session != null && _online) {
       unawaited(_cloud.auth.signOut(session).catchError((Object _) {}));
@@ -159,12 +180,18 @@ class OfflineReporterRepository
       _cloud.resetPassword(email, code, password);
 
   @override
-  Future<List<CampusReport>> reports() => _active.local.reports();
+  Future<List<CampusReport>> reports() async {
+    final active = _active;
+    final reports = await active.local.reports();
+    if (!_current(active.generation)) throw const ReporterSessionExpired();
+    return reports;
+  }
 
   @override
   Future<List<AssignedLocation>> assignedLocations() async {
     final active = _active;
     final saved = await active.local.locations();
+    if (!_current(active.generation)) throw const ReporterSessionExpired();
     if (saved != null) return saved;
     await synchronize();
     if (!_current(active.generation)) throw const ReporterSessionExpired();
@@ -221,6 +248,7 @@ class OfflineReporterRepository
     if (!_cloud.normalized) return _cloud.categories();
     final active = _active;
     final cached = await active.local.categories();
+    if (!_current(active.generation)) throw const ReporterSessionExpired();
     if (cached != null) return cached;
     await synchronize();
     if (!_current(active.generation)) throw const ReporterSessionExpired();
@@ -242,8 +270,12 @@ class OfflineReporterRepository
 
   @override
   Future<void> submit(ReportDraft draft) async {
-    if (directTables && draft.photos.length > 1) {
-      throw const ReporterException('Attach at most one report photo.');
+    if (draft.photos.length > (directTables ? 1 : 3)) {
+      throw ReporterException(
+        directTables
+            ? 'Attach at most one report photo.'
+            : 'Attach at most three report photos.',
+      );
     }
     if (draft.locationId == null ||
         draft.category.trim().isEmpty ||
@@ -266,7 +298,7 @@ class OfflineReporterRepository
     if (!_current(active.generation)) throw const ReporterSessionExpired();
     if (valid != true) throw const LocationAssignmentException();
     await active.local.enqueue(PendingOperation.report(draft));
-    unawaited(_reloadQueueAndSync(active));
+    if (_current(active.generation)) _offline.sync.changed();
   }
 
   @override
@@ -297,7 +329,7 @@ class OfflineReporterRepository
       );
     }
     await active.local.enqueue(PendingOperation.feedback(reportId, feedback));
-    unawaited(_reloadQueueAndSync(active));
+    if (_current(active.generation)) _offline.sync.changed();
   }
 
   @override
@@ -323,54 +355,19 @@ class OfflineReporterRepository
 
   Future<void> retryFailed(String key) async {
     final active = _active;
-    if (!_pending.any((item) => item.key == key && item.error != null)) return;
     await active.local.retry(key);
-    await _reloadQueueAndSync(active);
+    if (_current(active.generation)) _offline.sync.changed();
   }
 
   Future<void> discardFailed(String key) async {
     final active = _active;
-    if (!_pending.any((item) => item.key == key && item.error != null)) return;
     await active.local.discard(key);
-    await _reloadQueue(active);
-  }
-
-  Future<void> _reloadQueueAndSync(
-    ({int generation, ReporterLocalAccount local}) active,
-  ) async {
-    try {
-      await _reloadQueue(active);
-      if (!_current(active.generation)) return;
-      if (_running != null) _rerun = true;
-      await synchronize();
-    } catch (_) {
-      if (!_current(active.generation)) return;
-      _error = 'Could not read the local synchronization queue.';
-      _publish();
-    }
-  }
-
-  Future<void> _reloadQueue(
-    ({int generation, ReporterLocalAccount local}) active,
-  ) async {
-    final items = await active.local.pending();
     if (_current(active.generation)) {
-      _pending = items;
-      _publish();
+      await _offline.sync.refreshStatus(_offline.sync.generation);
     }
   }
 
-  Future<void> synchronize() {
-    if (_disposed || account.value == null || !_online) return Future.value();
-    return _running ??= _run(_active).whenComplete(() {
-      _running = null;
-      _publish();
-      if (_rerun) {
-        _rerun = false;
-        unawaited(synchronize());
-      }
-    });
-  }
+  Future<void> synchronize() => _offline.syncNow();
 
   Future<void> _renew(int generation, {bool force = false}) async {
     final session = _cloud.session!;
@@ -386,131 +383,151 @@ class OfflineReporterRepository
     if (_current(generation)) _cloud.session = refreshed;
   }
 
-  Future<void> _run(
-    ({int generation, ReporterLocalAccount local}) active,
-  ) async {
-    // Defer the first notification until synchronize() has stored the in-flight future.
-    await Future<void>.value();
-    if (!_current(active.generation)) return;
-    _publish();
-    try {
-      await _renew(active.generation);
-      if (!_current(active.generation)) return;
-      try {
-        await _synchronizeAccount(active);
-      } on ReporterApiException catch (error) {
-        if (error.status != 401 || !_current(active.generation)) rethrow;
-        await _renew(active.generation, force: true);
-        if (_current(active.generation)) await _synchronizeAccount(active);
-      }
-      if (_current(active.generation)) {
-        _lastSync = DateTime.now();
-        _error = null;
-      }
-    } on ReporterNetworkException catch (error) {
-      if (_current(active.generation)) _error = error.message;
-    } on ReporterSessionExpired catch (error) {
-      if (_current(active.generation)) await _expire(error);
-    } on ReporterAccessRevoked catch (error) {
-      if (_current(active.generation)) await _expire(error);
-    } catch (error) {
-      if (_current(active.generation)) {
-        _error = error is ReporterException
-            ? error.message
-            : 'Could not synchronize. Your unsent changes are still saved.';
-      }
-    } finally {
-      try {
-        if (_current(active.generation)) await _reloadQueue(active);
-      } catch (_) {
-        if (_current(active.generation)) {
-          _error = 'Could not read the local synchronization queue.';
-        }
-      }
-    }
-  }
+  SyncFailure? _classify(Object error) => switch (error) {
+    ReporterSessionExpired(:final message) ||
+    ReporterAccessRevoked(
+      :final message,
+    ) => SyncFailure(SyncFailureKind.expired, message),
+    ReporterNetworkException(:final message) => SyncFailure(
+      SyncFailureKind.temporary,
+      message,
+    ),
+    ReporterApiException(:final message, :final status, :final retryable) =>
+      SyncFailure(
+        status == 401
+            ? SyncFailureKind.expired
+            : (retryable
+                  ? SyncFailureKind.temporary
+                  : SyncFailureKind.rejected),
+        message,
+      ),
+    ReporterException(:final message) => SyncFailure(
+      SyncFailureKind.rejected,
+      message,
+    ),
+    _ => null,
+  };
 
-  Future<void> _expire(ReporterException error) async {
+  Future<void> _expire(String message) async {
     try {
       await endSession();
       if (account.value != null) return;
-      _error = error.message;
+      _sessionError = message;
     } catch (_) {
       if (account.value != null) return;
-      _error =
+      _sessionError =
           'The session ended, but saved sign-in details could not be cleared.';
+    }
+    _publish();
+  }
+
+  Future<void> _syncCategories(SyncContext context) async {
+    final session = _cloud.session ?? (throw const ReporterSessionExpired());
+    await _cloud.auth.checkProfile(session);
+    if (!context.isCurrent() || !context.isOnline()) return;
+    final categories = await _cloud.categories();
+    if (context.isCurrent()) {
+      await _local.forAccount(context.account).storeCategories(categories);
     }
   }
 
-  Future<void> _synchronizeAccount(
-    ({int generation, ReporterLocalAccount local}) active,
+  Future<Future<void> Function(Transaction)> _push(
+    SyncContext context,
+    QueuedWrite change,
   ) async {
-    final local = active.local;
-    await _cloud.auth.checkProfile(_cloud.session!);
-    if (!_current(active.generation)) return;
-    final categories = await _cloud.categories();
-    if (!_current(active.generation)) return;
-    await local.storeCategories(categories);
-    for (final operation in await local.pending()) {
-      if (!_current(active.generation) || !_online) return;
-      if (operation.error != null) continue;
-      try {
-        switch (operation.kind) {
-          case SyncOperationKind.report:
-            await _cloud.submit(operation.draft);
-          case SyncOperationKind.feedback:
-            await _cloud.giveFeedback(operation.reportId, operation.feedback);
-        }
-      } on LocationAssignmentException catch (error) {
-        if (_current(active.generation)) {
-          await local.fail(operation, error.message);
-        }
-        continue;
-      } on ReporterApiException catch (error) {
-        if (error.status == 401 || error.retryable) rethrow;
-        if (_current(active.generation)) {
-          await local.fail(operation, error.message);
-        }
-        continue;
-      }
-      if (!_current(active.generation)) return;
-      final canonical = await _cloud.report(operation.reportId);
-      if (!_current(active.generation)) return;
-      await local.confirm(operation, canonical);
+    final operation = ReporterLocalAccount.fromQueue(change);
+    switch (operation.kind) {
+      case SyncOperationKind.report:
+        await _cloud.submit(operation.draft);
+      case SyncOperationKind.feedback:
+        await _cloud.giveFeedback(operation.reportId, operation.feedback);
     }
-    if (!_current(active.generation) || !_online) return;
+    if (!context.isCurrent()) throw const ReporterSessionExpired();
+    final canonical = await _cloud.findReport(operation.reportId);
+    if (canonical == null) {
+      throw const SyncFailure(
+        SyncFailureKind.temporary,
+        'The server has not returned the report yet.',
+      );
+    }
+    if (operation.kind == SyncOperationKind.report &&
+        (canonical.draft.title.trim() != operation.draft.title.trim() ||
+            canonical.draft.details.trim() != operation.draft.details.trim())) {
+      throw const SyncFailure(
+        SyncFailureKind.conflict,
+        'A different report already uses this reference.',
+      );
+    }
+    if (operation.kind == SyncOperationKind.feedback &&
+        canonical.feedback != operation.feedback) {
+      if (canonical.feedback == null) {
+        throw const SyncFailure(
+          SyncFailureKind.temporary,
+          'The server has not returned the feedback yet.',
+        );
+      }
+      throw const SyncFailure(
+        SyncFailureKind.conflict,
+        'Feedback was already submitted for this report.',
+      );
+    }
+    return (txn) =>
+        _local.forAccount(context.account).confirm(txn, change, canonical);
+  }
+
+  Future<void> _pull(SyncContext context) async {
+    final local = _local.forAccount(context.account);
     final reports = await _cloud.reports();
-    if (!_current(active.generation)) return;
+    if (!context.isCurrent() || !context.isOnline()) return;
     await local.replaceReports(reports);
-    if (!_current(active.generation)) return;
+    if (!context.isCurrent() || !context.isOnline()) return;
     final locations = await _cloud.assignedLocations();
-    if (!_current(active.generation)) return;
+    if (!context.isCurrent() || !context.isOnline()) return;
     await local.storeLocations(locations);
-    if (!_current(active.generation)) return;
+    if (!context.isCurrent() || !context.isOnline()) return;
     final maps = await _cloud.campusMaps();
-    if (_current(active.generation)) await local.storeMaps(maps);
+    if (!context.isCurrent() || !context.isOnline()) return;
+    await local.storeMaps(maps);
+    if (!context.isCurrent()) return;
+    await _offline.local.transaction(
+      (txn) => _offline.local.saveSync(
+        txn,
+        context.account,
+        ReporterLocalStore.reportSchema.name,
+        DateTime.now(),
+      ),
+    );
   }
 
   void _publish() {
     if (_disposed) return;
+    final status = _offline.sync.status.value;
     syncStatus.value = (
-      online: _online,
-      syncing: _running != null,
-      error: _error,
-      lastSync: _lastSync,
-      pending: List.unmodifiable(_pending),
+      online: status.online,
+      syncing: status.syncing,
+      error: _sessionError ?? status.error,
+      lastSync: status.lastSync,
+      pending: List.unmodifiable(
+        status.pending
+            .where(
+              (change) => change.table == ReporterLocalStore.reportSchema.name,
+            )
+            .map(ReporterLocalAccount.fromQueue),
+      ),
     );
   }
 
   Future<void> close() async {
     _disposed = true;
     _generation++;
-    _poll?.cancel();
-    await _connection.cancel();
-    await _running;
-    await _sessionWrites;
-    account.dispose();
-    syncStatus.dispose();
-    await _local.close();
+    _offline.sync.status.removeListener(_publish);
+    try {
+      await _ready;
+      await _sessionWrites;
+    } finally {
+      await _offline.close();
+      account.dispose();
+      syncStatus.dispose();
+    }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/offline_first/remote_database.dart';
 import '../models/assigned_location.dart';
 import '../models/campus_reports.dart';
 
@@ -18,10 +19,7 @@ abstract interface class ReporterAccountActions {
 }
 
 abstract interface class ReporterRepository {
-  Future<Reporter> signIn({
-    String email = '',
-    String password = '',
-  });
+  Future<Reporter> signIn({String email = '', String password = ''});
   Future<List<CampusReport>> reports();
   Future<List<AssignedLocation>> assignedLocations();
   Future<void> submit(ReportDraft draft);
@@ -44,6 +42,7 @@ class SharedReporterRepository
   final bool normalized;
   final bool directTables;
   Uri get project => _api.project;
+  RemoteDatabase get remote => _api;
   late final auth = SupabaseReporterAuth(
     _api,
     normalized: normalized,
@@ -52,10 +51,7 @@ class SharedReporterRepository
   SupabaseReporterSession? session;
 
   @override
-  Future<Reporter> signIn({
-    String email = '',
-    String password = '',
-  }) async {
+  Future<Reporter> signIn({String email = '', String password = ''}) async {
     session = await auth.signIn(email, password);
     return session!.reporter;
   }
@@ -66,10 +62,11 @@ class SharedReporterRepository
   Future<List<Map<String, dynamic>>> _list(
     String path, {
     Map<String, String> query = const {},
+    String? requestToken,
     String fallback = 'Could not load data from Supabase.',
   }) async {
     const size = 100;
-    final token = session?.accessToken;
+    final token = requestToken ?? session?.accessToken;
     if (token == null) throw const ReporterSessionExpired();
     final result = <Map<String, dynamic>>[];
     for (var offset = 0; ; offset += size) {
@@ -148,16 +145,14 @@ class SharedReporterRepository
     )).map(CampusReport.fromJson).toList();
   }
 
-  Future<CampusReport> report(String id) async {
-    if (directTables) {
-      final reports = await _directReports(id);
-      if (reports.isEmpty) {
-        throw const ReporterException(
-          'The server has not returned the report yet.',
-        );
-      }
-      return reports.single;
-    }
+  Future<CampusReport> report(String id) async =>
+      await findReport(id) ??
+      (throw const ReporterException(
+        'The server has not returned the report yet.',
+      ));
+
+  Future<CampusReport?> findReport(String id) async {
+    if (directTables) return (await _directReports(id)).singleOrNull;
     final rows = await _list(
       normalized
           ? '/rest/v1/rpc/cc_reporter_reports'
@@ -166,12 +161,7 @@ class SharedReporterRepository
           ? {'target': id}
           : {'select': _reportSelect, 'id': 'eq.$id'},
     );
-    if (rows.isEmpty) {
-      throw const ReporterException(
-        'The server has not returned the report yet.',
-      );
-    }
-    return CampusReport.fromJson(rows.single);
+    return rows.isEmpty ? null : CampusReport.fromJson(rows.single);
   }
 
   AssignedLocation _catalogLocation(Map<String, dynamic> row) =>
@@ -186,9 +176,11 @@ class SharedReporterRepository
       );
 
   Future<List<CampusReport>> _directReports([String? id]) async {
-    final owner = await _directOwner();
+    final current = session ?? (throw const ReporterSessionExpired());
+    final owner = await _directOwner(current);
     final rows = await _list(
       '/rest/v1/reports',
+      requestToken: current.accessToken,
       query: {
         'select':
             'report_id,category_id,venue_id,title,description,status,created_at,updated_at,rejection_reason,photo_url,categories(name),venues(venue_id,building,floor,room_code,latitude,longitude)',
@@ -226,8 +218,7 @@ class SharedReporterRepository
     }).toList();
   }
 
-  Future<Object> _directOwner() async {
-    final current = session ?? (throw const ReporterSessionExpired());
+  Future<Object> _directOwner(SupabaseReporterSession current) async {
     final profile = await auth.directProfile(
       current.reporter.id,
       current.accessToken,
@@ -242,8 +233,9 @@ class SharedReporterRepository
   @override
   Future<void> submit(ReportDraft draft) async {
     if (directTables) {
-      final owner = await _directOwner();
-      final current = session!;
+      final current = session ?? (throw const ReporterSessionExpired());
+      final owner = await _directOwner(current);
+      if (!identical(session, current)) throw const ReporterSessionExpired();
       String? photoReference;
       if (draft.photos.isNotEmpty) {
         photoReference = await _uploadDirectPhoto(draft, current);
@@ -251,7 +243,7 @@ class SharedReporterRepository
       }
       await _api.request(
         '/rest/v1/reports',
-        token: _token,
+        token: current.accessToken,
         query: {'on_conflict': 'report_id'},
         prefer: 'resolution=ignore-duplicates,return=minimal',
         body: {

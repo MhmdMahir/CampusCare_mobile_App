@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:provider/provider.dart';
 
 import '../models/campus_reports.dart';
 import '../services/reporter_repository.dart';
@@ -16,11 +15,7 @@ typedef ReportSubmission = ({
 });
 
 class ReportForm extends StatefulWidget {
-  const ReportForm({
-    super.key,
-    required this.repository,
-    this.canShowOnMap,
-  });
+  const ReportForm({super.key, required this.repository, this.canShowOnMap});
 
   final bool Function(LatLng?)? canShowOnMap;
   final ReporterRepository repository;
@@ -135,11 +130,9 @@ class _ReportFormState extends State<ReportForm> {
   }
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider.value(
-    value: _model,
-    child: Consumer<ReportFormViewModel>(
-      builder: (context, _, _) => _formScreen(context),
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _model,
+    builder: (context, _) => _formScreen(context),
   );
 
   bool get _usesQueue => widget.repository is OfflineReporterRepository;
