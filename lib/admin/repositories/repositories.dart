@@ -48,6 +48,7 @@ abstract interface class ReportRepository {
 /// Maintenance tasks and their review workflow.
 abstract interface class TaskRepository {
   Future<List<Task>> getAll({TaskStatus? status, int? limit});
+  Future<Task> getById(String id);
   Future<int> count({TaskStatus? status});
 
   /// Admin: approve report + create task → task open, report in progress.
