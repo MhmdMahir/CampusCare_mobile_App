@@ -4,13 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../admin/repositories/repositories.dart';
 import '../../admin/screens/admin_main_page.dart';
 import '../../admin/widgets/widgets.dart';
-import '../../maintenance/screens/maintenance_home_page.dart';
 import '../../reporter/models/tarumt_campus.dart';
 import '../../reporter/services/reporter_repository.dart';
 import '../../reporter/views/reporter_home.dart';
 import '../../reporter/widgets/reporter_design.dart';
 import '../models/app_user.dart';
 import '../services/supabase_auth_service.dart';
+import '../../maintenance/maintenance_shell.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -51,10 +51,23 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 
   Future<void> _routeByRole(String email, String? password) async {
-    final role = (await Repos.users.getByEmail(email))?.role;
+    final user = await Repos.users.getByEmail(email);
+    final role = user?.role;
     if (!mounted) return;
     if (role == UserRole.admin) return _open(const AdminMainPage());
-    if (role == UserRole.maintenance) return _open(const MaintenanceHomePage());
+    if (role == UserRole.maintenance) {
+      final navigator = Navigator.of(context);
+      return _open(
+        MaintenanceShell(
+          userId: user!.userId,
+          userName: user.name,
+          onLogout: () => navigator.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+            (_) => false,
+          ),
+        ),
+      );
+    }
     if (role == UserRole.student || role == UserRole.staff) {
       if (password != null) await _openReporterHome(email, password);
       return;
