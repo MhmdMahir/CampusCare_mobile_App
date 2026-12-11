@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../admin/services/chatbot_service.dart';
+import '../services/chatbot_service.dart';
 import 'widgets.dart';
 
 class ChatPanel extends StatefulWidget {

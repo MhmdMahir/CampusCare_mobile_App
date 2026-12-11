@@ -13,7 +13,7 @@ import '../../admin/screens/task_detail_screen.dart';
 import '../../maintenance/pages/task_detail_page.dart';
 import '../../maintenance/services/task_service.dart';
 import '../models/app_user.dart';
-import '../models/task.dart';
+import '../../admin/models/task.dart';
 import 'supabase_auth_service.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();

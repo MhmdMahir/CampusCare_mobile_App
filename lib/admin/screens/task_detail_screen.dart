@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../maintenance/models/task_submission.dart';
 import '../../maintenance/services/task_service.dart';
-import '../../shared/models/task.dart';
+import '../models/task.dart';
 import '../widgets/widgets.dart';
 
 /// Task detail. View-only from Dashboard; the Review flow passes a title

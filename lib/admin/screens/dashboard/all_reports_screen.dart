@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../repositories/repositories.dart';
 
-import '../../../shared/models/report.dart';
+import '../../models/report.dart';
 import '../report_detail_screen.dart';
 import '../../widgets/widgets.dart';
 

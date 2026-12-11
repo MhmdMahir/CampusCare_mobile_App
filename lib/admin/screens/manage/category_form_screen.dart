@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/models/category.dart';
+import '../../models/category.dart';
 import '../../view_models/category_form_view_model.dart';
 import '../../widgets/widgets.dart';
 

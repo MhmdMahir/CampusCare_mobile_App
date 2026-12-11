@@ -1,4 +1,4 @@
-import 'model_utils.dart';
+import '../../shared/models/model_utils.dart';
 
 enum NotificationType {
   newReport,

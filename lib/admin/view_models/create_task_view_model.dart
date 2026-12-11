@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../shared/models/model_utils.dart';
-import '../../shared/models/report.dart';
-import '../../shared/models/task.dart';
+import '../models/report.dart';
+import '../models/task.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import '../repositories/repositories.dart';
 

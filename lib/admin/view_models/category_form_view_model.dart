@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../shared/models/category.dart';
+import '../models/category.dart';
 import '../services/manage_service.dart';
 
 class CategoryFormViewModel extends ChangeNotifier {

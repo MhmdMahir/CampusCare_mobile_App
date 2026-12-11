@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../repositories/repositories.dart';
 
-import '../../../shared/models/report.dart';
-import '../../../shared/models/task.dart';
+import '../../models/report.dart';
+import '../../models/task.dart';
 import '../../view_models/reject_reason_view_model.dart';
 import '../../widgets/widgets.dart';
 

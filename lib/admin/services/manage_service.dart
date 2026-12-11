@@ -1,6 +1,6 @@
-import '../../shared/models/category.dart';
+import '../models/category.dart';
 import '../../shared/models/model_utils.dart';
-import '../../shared/models/venue.dart';
+import '../models/venue.dart';
 import '../repositories/repositories.dart';
 
 String? _blankToNull(String? s) {

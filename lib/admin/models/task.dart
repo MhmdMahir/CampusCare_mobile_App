@@ -1,4 +1,4 @@
-import 'model_utils.dart';
+import '../../shared/models/model_utils.dart';
 import 'task_submission.dart';
 
 enum TaskStatus {
