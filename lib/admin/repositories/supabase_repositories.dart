@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/app_notification.dart';
 import '../../shared/models/app_user.dart';
 import '../models/category.dart';
-import '../../shared/models/model_utils.dart';
+import 'package:uuid/uuid.dart';
 import '../models/report.dart';
 import '../models/report_feedback.dart';
 import '../models/task.dart';
@@ -293,7 +293,7 @@ class SupabaseTaskRepository implements TaskRepository {
         .from('task_submissions')
         .insert(
           TaskSubmission(
-            id: newId(),
+            id: const Uuid().v4(),
             taskId: taskId,
             submittedBy: assignee,
             details: note,

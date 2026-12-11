@@ -1,4 +1,3 @@
-import 'model_utils.dart';
 
 enum UserRole {
   student('Student'),
@@ -46,7 +45,7 @@ class AppUser {
     email: m['email'] as String,
     role: UserRole.values.byName(m['role'] as String),
     fcmToken: m['fcm_token'] as String?,
-    createdAt: dbDate(m['created_at']),
+    createdAt: DateTime.tryParse('${m['created_at']}')?.toLocal(),
   );
 
   @override

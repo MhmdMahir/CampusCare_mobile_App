@@ -1,4 +1,3 @@
-import '../../shared/models/model_utils.dart';
 
 enum ReportStatus {
   pending('Pending', 'pending'),
@@ -81,7 +80,7 @@ class Report {
     rejectionReason: m['rejection_reason'] as String?,
     reviewedBy: m['reviewed_by'] as String?,
     createdAt: DateTime.parse(m['created_at'] as String),
-    updatedAt: dbDate(m['updated_at']),
+    updatedAt: DateTime.tryParse('${m['updated_at']}')?.toLocal(),
     reporterName: m['reporter_name'] as String?,
     categoryName: m['category_name'] as String?,
     venueLabel: m['venue_label'] as String?,

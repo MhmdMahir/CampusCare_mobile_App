@@ -1,4 +1,3 @@
-import '../../shared/models/model_utils.dart';
 
 enum SubmissionStatus {
   pending,
@@ -56,7 +55,7 @@ class TaskSubmission {
     status: SubmissionStatus.fromValue(m['status'] as String),
     rejectionReason: m['rejection_reason'] as String?,
     reviewedBy: m['reviewed_by'] as String?,
-    reviewedAt: dbDate(m['reviewed_at']),
+    reviewedAt: DateTime.tryParse('${m['reviewed_at']}')?.toLocal(),
   );
 
   static TaskSubmission? latest(Iterable<TaskSubmission> all) => all.isEmpty
