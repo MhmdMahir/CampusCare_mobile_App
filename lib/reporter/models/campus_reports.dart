@@ -22,7 +22,12 @@ const reportCategories = [
   'Other facilities issue',
 ];
 
-typedef Reporter = ({String id, String email, ReporterRole role});
+typedef Reporter = ({
+  String id,
+  String email,
+  ReporterRole role,
+  String? name,
+});
 typedef ResolutionFeedback = ({int rating, String comment});
 typedef ReportUpdate = ({ReportStatus status, DateTime date, String? note});
 

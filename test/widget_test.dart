@@ -250,6 +250,7 @@ void main() {
       await tester.enterText(find.byType(TextField).at(0), 'reporter@example.invalid');
       await tester.enterText(find.byType(TextField).at(1), 'test-password');
       await tap(find.text('Sign in'));
+      expect(find.text('Welcome, Campus Reporter'), findsOneWidget);
       await tap(find.text('Reports'));
       await tap(find.text('Fan fixed'));
       expect(find.text('Issue resolved'), findsOneWidget);
@@ -279,7 +280,12 @@ class _MemoryRepository implements ReporterRepository {
   Future<Reporter> signIn({
     String email = '',
     String password = '',
-  }) async => (email: email, id: 'reporter-id', role: ReporterRole.student);
+  }) async => (
+    email: email,
+    id: 'reporter-id',
+    role: ReporterRole.student,
+    name: 'Campus Reporter',
+  );
 
   @override
   Future<List<CampusReport>> reports() async => List.of(_reports);

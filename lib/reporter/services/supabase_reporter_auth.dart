@@ -21,6 +21,7 @@ class SupabaseReporterSession {
           id: json['id'] as String,
           email: json['email'] as String,
           role: ReporterRole.values.byName(json['role'] as String),
+          name: json['name'] as String?,
         ),
         json['access_token'] as String,
         json['refresh_token'] as String,
@@ -31,6 +32,7 @@ class SupabaseReporterSession {
     'id': reporter.id,
     'email': reporter.email,
     'role': reporter.role.name,
+    'name': ?reporter.name,
     'access_token': accessToken,
     'refresh_token': refreshToken,
     'expires_at': expiresAt.toUtc().toIso8601String(),
@@ -94,7 +96,10 @@ class SupabaseReporterAuth {
         await _api.request(
               '/rest/v1/users',
               token: token,
-              query: {'select': 'user_id,role,is_active', 'auth_id': 'eq.$id'},
+              query: {
+                'select': 'user_id,role,is_active,name',
+                'auth_id': 'eq.$id',
+              },
               fallback:
                   'Could not read your CampusCare profile from the users table.',
             )
@@ -116,6 +121,7 @@ class SupabaseReporterAuth {
         id: id,
         email: email,
         role: ReporterRole.values.byName(profile['role'] as String),
+        name: profile['name'] as String?,
       );
     }
     final profiles =
@@ -134,6 +140,7 @@ class SupabaseReporterAuth {
       id: id,
       email: email,
       role: ReporterRole.values.byName(profiles.single['role'] as String),
+      name: profiles.single['name'] as String?,
     );
   }
 

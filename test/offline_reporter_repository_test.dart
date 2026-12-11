@@ -511,6 +511,7 @@ class _SyncScreenRepository implements OfflineReporterRepository {
     id: 'A',
     email: 'a@example.invalid',
     role: ReporterRole.student,
+    name: null,
   ));
   @override
   final syncStatus = ValueNotifier<ReporterSyncStatus>((

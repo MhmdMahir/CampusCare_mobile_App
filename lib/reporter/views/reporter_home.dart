@@ -33,8 +33,10 @@ class _ReporterHomeState extends State<ReporterHome> {
   final _search = TextEditingController();
   late final ReporterHomeViewModel _model;
 
-  String get _role =>
-      widget.reporter.role == ReporterRole.student ? 'Student' : 'Staff';
+  String get _displayName {
+    final name = widget.reporter.name?.trim();
+    return name == null || name.isEmpty ? widget.reporter.email : name;
+  }
 
   @override
   void initState() {
@@ -754,7 +756,7 @@ class _ReporterHomeState extends State<ReporterHome> {
       useRootNavigator: false,
       builder: (context) => AlertDialog(
         title: const Text('Personal information'),
-        content: Text('${widget.reporter.email}\n$_role · TARUMT'),
+        content: Text({_displayName, widget.reporter.email}.join('\n')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -801,7 +803,7 @@ class _ReporterHomeState extends State<ReporterHome> {
                       radius: 34,
                       backgroundColor: reporterTint,
                       child: Text(
-                        _role[0],
+                        _displayName.characters.firstOrNull?.toUpperCase() ?? '?',
                         style: const TextStyle(
                           fontSize: 32,
                           color: reporterPrimary,
@@ -814,8 +816,8 @@ class _ReporterHomeState extends State<ReporterHome> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 5,
                         children: [
-                          const Text('Campus user', style: reporterTitle),
-                          Text('$_role · TARUMT', style: reporterCaption),
+                          Text(_displayName, style: reporterTitle),
+                          const Text('TARUMT', style: reporterCaption),
                         ],
                       ),
                     ),
@@ -870,7 +872,7 @@ class _ReporterHomeState extends State<ReporterHome> {
     final (title, subtitle) = switch (_model.tab) {
       1 => ('My reports', 'Track all the issues you reported'),
       3 => ('My profile', 'Account and notification preferences'),
-      _ => ('CampusCare', 'Welcome, $_role'),
+      _ => ('CampusCare', 'Welcome, $_displayName'),
     };
     return Scaffold(
       appBar: reporterHeader(
