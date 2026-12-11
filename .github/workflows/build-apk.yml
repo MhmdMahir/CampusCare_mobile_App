@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -29,3 +32,7 @@ jobs:
         with:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - run: gh release create "v${{ github.run_number }}" build/app/outputs/flutter-apk/app-release.apk --title "Build ${{ github.run_number }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
