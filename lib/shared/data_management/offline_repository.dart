@@ -11,8 +11,6 @@ import 'sync_manager.dart';
 
 const _ids = Uuid();
 
-/// Configuration for a PostgREST collection. Use a SyncJob for custom
-/// workflows that combine RPC, storage or more than one server table.
 class OfflineTable {
   const OfflineTable(
     this.schema, {
@@ -112,7 +110,6 @@ class OfflineRepository {
     }
   }
 
-  /// Read the current cache immediately, then request a background refresh.
   Future<List<OfflineRecord>> getAll({
     Map<String, Object?> equals = const {},
     String? orderBy,
@@ -311,7 +308,6 @@ class OfflineRepository {
     return result;
   }
 
-  /// Retry a rejected operation with its original concurrency guard.
   Future<void> retry(String operationId) async {
     final (account, generation) = _account();
     await _local.transaction((txn) async {
@@ -354,7 +350,6 @@ class OfflineRepository {
     _sync.changed();
   }
 
-  /// Explicitly discard rejected or conflicting edits and reload the server row.
   Future<void> keepServer(Object id) async {
     final (account, generation) = _account();
     await _local.transaction((txn) async {
@@ -618,7 +613,6 @@ class OfflineRepository {
           if (incoming.containsKey(row.id)) continue;
           final op = first[row.id];
           if (op != null) {
-            // A create has no server snapshot to revoke. Keep the user's draft.
             if (op.kind == OfflineWrite.create.name) continue;
             if (!denied && op.retryAt != null) continue;
             if (!op.conflict) {

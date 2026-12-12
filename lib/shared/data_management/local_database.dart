@@ -18,8 +18,6 @@ enum OfflineState {
   conflict,
 }
 
-/// A persisted relationship to another registered collection. Only the key is
-/// stored in clear text so SQLite can enforce same-account foreign keys.
 class OfflineReference {
   const OfflineReference(
     this.column,
@@ -385,7 +383,6 @@ class LocalDatabase {
       for (final ref in schema.references)
         'ref_${ref.column}': record.data[ref.column]?.toString(),
     };
-    // Updating in place avoids REPLACE's implicit delete and FK cascades.
     final matched = await db.update(
       _physical(table),
       values,
@@ -564,7 +561,6 @@ class LocalDatabase {
     );
   }
 
-  /// The v1 projection remains readable with its original AES-GCM binding.
   Future<List<({String id, Object? value})>> legacyRows(
     DatabaseExecutor db,
     String store,

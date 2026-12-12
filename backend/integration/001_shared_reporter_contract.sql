@@ -1,5 +1,4 @@
--- Apply only to the shared Admin/Maintenance schema after a live schema review.
--- This contract uses the existing normalized business tables and leaves their RLS in place.
+
 begin;
 
 do $$
@@ -78,8 +77,7 @@ alter table public.campuses add constraint cc_campus_map_shape check (
 );
 alter table public.venues add column if not exists campus_id uuid references public.campuses(campus_id);
 
--- Supplemental metadata for reporter UI and offline replay. Canonical reports,
--- status, feedback, categories and venues remain in the shared tables.
+
 create table public.cc_reporter_report_details (
   report_id uuid primary key references public.reports(report_id) on delete cascade,
   venue_label text,

@@ -70,7 +70,6 @@ class SyncJob {
   )?
   push;
   final Future<void> Function(SyncContext context)? pull;
-  // Merge parent rows in registration order, then prune in reverse order.
   final Future<Future<void> Function()?> Function(SyncContext context)?
   stagePull;
   final Future<void> Function(
@@ -97,7 +96,6 @@ class SyncManager with WidgetsBindingObserver {
         if (online) changed();
       },
       onError: (Object _) {
-        // HTTP failures and the foreground timer still provide recovery.
       },
     );
   }
@@ -110,7 +108,6 @@ class SyncManager with WidgetsBindingObserver {
       yield connected(await monitor.checkConnectivity());
       yield* monitor.onConnectivityChanged.map(connected);
     } catch (_) {
-      // The platform may not supply a connectivity plugin.
     }
   }
 
@@ -406,8 +403,6 @@ class SyncManager with WidgetsBindingObserver {
           }
         });
         if (temporary) {
-          // A lost response may have accepted this write. Retry it before pulling
-          // more data for this collection or sending dependent writes.
           unavailable.add(operation.table);
           warning ??= failure.message;
         }

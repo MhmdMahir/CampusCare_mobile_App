@@ -286,7 +286,6 @@ class SharedReporterRepository
     );
   }
 
-  // A report keeps its stable ID through sync retries and owns one private object.
   String _directPhotoPrefix(String authId, String reportId) =>
       'report-photos/$authId/$reportId';
 

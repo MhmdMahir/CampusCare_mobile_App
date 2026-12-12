@@ -31,11 +31,10 @@ revoke all on public.reporter_campuses, public.reporter_locations,
 grant select, insert, update, delete on public.reporter_campuses,
   public.reporter_locations, public.reporter_location_assignments to service_role;
 
--- Keep the original location label and coordinates as a snapshot on each report.
 alter table public.campus_reports add column location_id uuid references public.reporter_locations(id);
 create index campus_reports_by_location on public.campus_reports(location_id);
 
--- The original KL polygon still applies to historical map-based reports.
+
 do $$
 declare
   boundary_name text;
@@ -85,7 +84,7 @@ begin
     raise exception 'A reporter profile is required';
   end if;
 
-  -- An already committed report remains retryable after an admin changes access.
+
   if exists (select 1 from public.campus_reports where id = target_id and reporter_id = owner_id) then
     return;
   end if;

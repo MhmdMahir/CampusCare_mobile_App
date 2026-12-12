@@ -12,12 +12,9 @@ import 'offline_first.dart';
 
 export '../../reporter/views/reporter_app.dart' show ReporterApp;
 
-// This publishable key is intended for the client. Supabase Auth and RLS
-// authorize user requests.
 const _teamProjectUrl = 'https://gxuddxxqlkqkujnatpqi.supabase.co';
 const _teamPublishableKey = 'sb_publishable_4Y0ysiNXHCqLlHxnEfWZiA_zwm7pWgs';
 
-/// Keep the deployed team's schema and cache namespace stable even offline.
 bool useDirectSharedSchema(
   Uri project, {
   required bool legacy,

@@ -1,5 +1,3 @@
--- Run against a disposable Supabase database after schema.sql and migrations 001–003.
--- Fixtures and changes are rolled back. No production or personal data is required.
 begin;
 
 insert into auth.users (id, email)

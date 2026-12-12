@@ -36,7 +36,6 @@ class SupabaseApi extends RemoteDatabase {
     try {
       payload = jsonDecode(response.body);
     } on FormatException {
-      // Proxies can return non-JSON errors.
     }
     final details = payload is Map ? payload : const {};
     final code = [details['code'], details['error']]
@@ -48,7 +47,6 @@ class SupabaseApi extends RemoteDatabase {
     final status =
         int.tryParse('${details['statusCode']}') ?? response.statusCode;
 
-    // A retry can encounter the same object after an interrupted report insert.
     if ((status == 400 || status == 409) &&
         (code == 'Duplicate' ||
             code == 'ResourceAlreadyExists' ||

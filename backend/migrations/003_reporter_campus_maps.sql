@@ -1,6 +1,5 @@
 begin;
 
--- Preserve existing campuses and allow an administrator to publish a map per campus.
 alter table public.reporter_campuses
   add column map_geojson jsonb,
   add constraint reporter_campus_map_feature_collection check (

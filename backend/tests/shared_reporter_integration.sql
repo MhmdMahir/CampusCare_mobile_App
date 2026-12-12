@@ -1,4 +1,3 @@
--- Use a disposable shared database with the Admin/Maintenance schema and reporter contract installed.
 begin;
 
 insert into auth.users (id, email)
