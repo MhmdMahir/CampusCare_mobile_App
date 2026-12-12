@@ -1,6 +1,6 @@
 import 'package:campus_care_app/reporter/models/assigned_location.dart';
 import 'package:campus_care_app/reporter/models/campus_reports.dart';
-import 'package:campus_care_app/main.dart';
+import 'package:campus_care_app/reporter/views/reporter_app.dart';
 import 'package:campus_care_app/reporter/widgets/reporter_design.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:campus_care_app/reporter/views/campus_issue_map.dart';
