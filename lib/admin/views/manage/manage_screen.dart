@@ -6,7 +6,6 @@ import 'venue_form_screen.dart';
 import 'venue_list_screen.dart';
 import '../../widgets/widgets.dart';
 
-/// Manage tab: segmented switch between categories and venues, FAB adds one.
 class ManageScreen extends StatefulWidget {
   const ManageScreen({super.key});
 

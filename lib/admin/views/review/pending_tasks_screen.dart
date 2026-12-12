@@ -4,7 +4,6 @@ import '../../models/task.dart';
 import 'pending_task_detail_screen.dart';
 import '../../widgets/widgets.dart';
 
-/// List of tasks waiting for review. Shown inside the Review tab.
 class PendingTasksScreen extends StatelessWidget {
   const PendingTasksScreen({super.key, required this.tasks});
   final List<Task> tasks;

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:campus_care_app/core/offline_first/offline_first.dart';
+import 'package:campus_care_app/shared/data_management/offline_first.dart';
 import 'package:campus_care_app/maintenance/models/maintenance_task.dart';
 import 'package:campus_care_app/maintenance/models/task_detail.dart';
 import 'package:campus_care_app/maintenance/offline/maintenance_offline.dart';

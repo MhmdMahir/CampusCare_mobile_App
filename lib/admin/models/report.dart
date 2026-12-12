@@ -1,4 +1,3 @@
-
 enum ReportStatus {
   pending('Pending', 'pending'),
   inProgress('In progress', 'in_progress'),
@@ -52,21 +51,6 @@ class Report {
   String get location => venueLabel ?? '-';
 
   String get subtitle => '$location · ${categoryName ?? '-'}';
-
-  Map<String, Object?> toMap() => {
-    'report_id': id,
-    'reporter_id': reporterId,
-    'category_id': categoryId,
-    'venue_id': venueId,
-    'title': title,
-    'description': description,
-    'photo_url': photoUrl,
-    'status': status.value,
-    'rejection_reason': rejectionReason,
-    'reviewed_by': reviewedBy,
-    'created_at': createdAt.toUtc().toIso8601String(),
-    if (updatedAt != null) 'updated_at': updatedAt!.toUtc().toIso8601String(),
-  };
 
   factory Report.fromMap(Map<String, Object?> m) => Report(
     id: m['report_id'] as String,

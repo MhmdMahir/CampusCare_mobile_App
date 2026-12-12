@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusCare offline-first: Admin vs Maintenance vs Reporter</title>
+<style>
+body { margin: 0; background: #eaeef3; font: 15px/1.4 Roboto, -apple-system, "Segoe UI", sans-serif; color: #3f4451; }
+main { box-sizing: border-box; max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.sub { margin: 0 0 16px; color: #5f6672; }
+.key { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-bottom: 18px; }
+.key span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid; }
+.k-ui::before { background: #f6f8fe; border-color: #5b8def; }
+.k-local::before { background: #f1fbf4; border-color: #2f9e57; }
+.k-net::before { background: #fff6ee; border-color: #e0792b; }
+.k-core::before { background: #efeafd; border-color: #7c3aed; }
+
+.stack { display: grid; grid-template-columns: 110px repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.head { text-align: center; font-weight: 700; font-size: 16px; padding-bottom: 2px; }
+.head small { display: block; font-weight: 400; font-size: 12.5px; color: #6b7280; }
+.layer { align-self: center; color: #5b5bd6; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.layer small { display: block; font-weight: 400; font-size: 12px; color: #6b7280; margin-top: 2px; }
+.box { border: 2px solid #5b8def; background: #f6f8fe; border-radius: 10px; padding: 10px 10px; font-size: 13.5px; overflow-wrap: anywhere; }
+.box b { display: block; font-size: 14px; margin-bottom: 3px; }
+.box small { display: block; color: #6b7280; font-size: 12.5px; margin-top: 3px; }
+.box code { font: 12.5px ui-monospace, Menlo, monospace; background: rgba(0,0,0,.06); padding: 0 4px; border-radius: 4px; }
+.local { border-color: #2f9e57; background: #f1fbf4; }
+.net { border-color: #e0792b; background: #fff6ee; }
+.core { border-color: #7c3aed; background: #efeafd; text-align: center; }
+.span { grid-column: 2 / 5; }
+.core .parts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.core .parts span { background: #fff; border: 1px solid #7c3aed; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.down { grid-column: 1 / 5; text-align: center; color: #9aa1ad; font-size: 18px; line-height: 1; height: 14px; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; margin-bottom: 4px; }
+.p-no { background: #ffd9b8; color: #8a3d00; }
+.p-yes { background: #bfe8cb; color: #14532d; }
+
+.note { margin-top: 22px; background: #fff; border-radius: 10px; padding: 14px 18px; }
+.note h2 { font-size: 15px; margin: 0 0 6px; }
+.note ul { margin: 0; padding-left: 20px; }
+.note li { margin: 3px 0; }
+@media (max-width: 760px) {
+  .stack { grid-template-columns: 1fr; }
+  .span, .down { grid-column: 1; }
+  .layer { margin-top: 10px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Offline-first: three modules, one engine</h1>
+<p class="sub">Read top to bottom. Each module has its own top layers; all three sit on the same shared engine.</p>
+<div class="key">
+  <span class="k-ui">Module code</span>
+  <span class="k-local">Works offline (local)</span>
+  <span class="k-net">Needs network</span>
+  <span class="k-core">Shared engine <code>shared/data_management</code></span>
+</div>
+
+<div class="stack">
+  <div></div>
+  <div class="head">Admin<small>queued writes</small></div>
+  <div class="head">Maintenance<small>queued submissions</small></div>
+  <div class="head">Reporter<small>queued reports</small></div>
+
+  <div class="layer">1. Screens<small>views + view models</small></div>
+  <div class="box"><b>Admin screens</b>Approve, reject, create task, manage categories and venues. Spinner circle (like pull-to-refresh) while changes sync; banner shows offline state or a failed change with Retry / Discard.</div>
+  <div class="box"><b>Maintenance screens</b>Task list, task detail, notifications.</div>
+  <div class="box"><b>Reporter screens</b>Report list, new report form, sync banner.</div>
+
+  <div class="down">▼</div>
+
+  <div class="layer">2. Repository<small>what the UI calls</small></div>
+  <div class="box"><b>AdminDataEntity + AdminDataOperation</b><code>AdminDataEntity.reports()</code>, <code>tasks()</code>, <code>categories()</code>… read the cache. <code>AdminDataOperation.approveTask()</code>, <code>saveCategory()</code>… patch the local row + queue a command.<small>admin_data_entity.dart, admin_data_operation.dart</small></div>
+  <div class="box"><b>MaintenanceOffline</b><code>cachedTasks()</code>, <code>queueSubmission()</code>, <code>retrySubmission()</code>.<small>maintenance_offline.dart</small></div>
+  <div class="box"><b>OfflineReporterRepository</b><code>reports()</code>, <code>submit()</code>, <code>retryFailed()</code>, per-account sessions.<small>offline_reporter_repository.dart</small></div>
+
+  <div class="down">▼</div>
+
+  <div class="layer">3. SyncJob<small>registered with the engine</small></div>
+  <div class="box"><b>6 × SyncJob</b>one per <code>admin_*</code> table.<br><code>push</code>: <code>AdminDataOperation.push</code> (one switch on command kind; table creates are routed by <code>create:&lt;table&gt;</code>)<br><code>pull</code>: generic <code>stagePull</code><small>admin_session.dart</small></div>
+  <div class="box"><b>4 × SyncJob</b>tasks (pull), submissions (push), notifications (pull), profile (pull). <code>registerCustom()</code></div>
+  <div class="box"><b>SyncJob + 2 schemas</b>reports (<code>_push</code> / <code>_pull</code> / <code>before</code>), photos. <code>registerCustom()</code></div>
+
+  <div class="down">▼</div>
+
+  <div class="layer">4. Replay<small>what push calls when online</small></div>
+  <div class="box net"><b>Postgres functions via RemoteDatabase</b><code>reject_report</code>, <code>create_task_from_report</code>, <code>approve_task</code>, <code>reject_task</code> run each workflow in one transaction. Category and venue use plain table calls.<small>admin_data_operation.dart</small></div>
+  <div class="box net"><b>TaskService</b>Uploads photos, then <code>submitCompletionOnce</code>.</div>
+  <div class="box net"><b>SharedReporterRepository</b><code>_cloud.submit()</code>, <code>giveFeedback()</code>.</div>
+
+  <div class="down">▼</div>
+
+  <div class="layer">5. Engine<small>shared</small></div>
+  <div class="box core span">
+    <b>OfflineFirst</b>
+    One object per namespace: Admin <code>admin</code>, Maintenance <code>maintenance</code>, Reporter hash of project URL.
+    <div class="parts">
+      <span><b>LocalDatabase</b>schemas, rows, pending queue</span>
+      <span><b>SyncManager</b>push first, then pull; 30s timer, retry</span>
+      <span><b>OfflineSession</b>user id, token, refresh</span>
+      <span><b>RemoteDatabase</b>Supabase REST (pull)</span>
+    </div>
+  </div>
+
+  <div class="down">▼</div>
+
+  <div class="layer">6. Storage<small>device and cloud</small></div>
+  <div class="box local span"><b>Encrypted SQLite on device</b>Key kept in secure storage. Layers 1 to 5 read from here, so screens still work with no signal.</div>
+  <div></div>
+  <div class="box net span"><b>Supabase (Postgres + auth + storage)</b>Only pull and replay talk to it.</div>
+
+  <div class="layer">Writing while offline</div>
+  <div class="box local"><span class="pill p-yes">QUEUED</span><br>Reject report, create task, approve / reject task, category and venue edits. Saved locally, replayed later. Retry or discard if it fails.</div>
+  <div class="box local"><span class="pill p-yes">QUEUED</span><br>Task completion (details + photos as base64) is saved locally, pushed later. Retry or discard if it fails.</div>
+  <div class="box local"><span class="pill p-yes">QUEUED</span><br>New report is saved as a pending operation, pushed later. Retry or discard if it fails.</div>
+</div>
+
+<div class="note">
+  <h2>How to read it</h2>
+  <ul>
+    <li><b>Same engine, same shape.</b> All three modules now read from the local cache and queue writes. Layers 5 and 6 are identical for all three.</li>
+    <li><b>A write goes down, a read stays local.</b> Screen → repository → local row patched + command queued → later <code>SyncManager</code> runs <code>push</code> → replay layer talks to Supabase → pull refreshes the cache.</li>
+    <li><b>Admin writes are commands.</b> Each action (approve, reject, create…) is one queued command that replays the existing multi-step Supabase code.</li>
+    <li><b>Still online-only in Admin:</b> CSV account import and the chatbot.</li>
+    <li><b>Setup differs.</b> Admin and Reporter use the <code>OfflineFirst.initialize</code> singleton; Maintenance builds its own with <code>attach</code>.</li>
+  </ul>
+</div>
+</main>
+</body>
+</html>

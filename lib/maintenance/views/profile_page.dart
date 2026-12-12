@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
 import '../offline/maintenance_offline.dart';
 import '../services/user_service.dart';
-import '../viewmodels/profile_view_model.dart';
+import '../view_models/profile_view_model.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/info_row.dart';
 import '../widgets/message_view.dart';
@@ -14,14 +14,12 @@ class ProfilePage extends StatefulWidget {
     required this.userId,
     required this.userService,
     this.onLogout,
-    this.onTestReminder,
     this.offline,
   });
 
   final String userId;
   final UserService userService;
   final VoidCallback? onLogout;
-  final VoidCallback? onTestReminder;
   final MaintenanceOffline? offline;
 
   @override
@@ -149,17 +147,6 @@ class _ProfilePageState extends State<ProfilePage> {
           value: completed == null ? '–' : '$completed',
         ),
         const SizedBox(height: 32),
-        if (widget.onTestReminder != null) ...[
-          SizedBox(
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: widget.onTestReminder,
-              icon: const Icon(Icons.notifications_active_outlined),
-              label: const Text('Send test reminder'),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
         SizedBox(
           height: 48,
           child: OutlinedButton(

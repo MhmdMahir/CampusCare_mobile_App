@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../shared/models/app_user.dart';
-import '../repositories/repositories.dart';
+import '../repositories/admin_data_operation.dart';
 
 enum ImportPhase { loading, success, failed }
 
@@ -28,7 +28,7 @@ class CsvImportViewModel extends ChangeNotifier {
     phase = ImportPhase.loading;
     notifyListeners();
     try {
-      final imported = await Repos.users.insertAll(users);
+      final imported = await AdminDataOperation.importUsers(users);
       if (_disposed) return;
       result = imported;
       phase = ImportPhase.success;

@@ -4,7 +4,6 @@ import '../../models/report.dart';
 import 'pending_report_detail_screen.dart';
 import '../../widgets/widgets.dart';
 
-/// List of reports waiting for review. Shown inside the Review tab.
 class PendingReportsScreen extends StatelessWidget {
   const PendingReportsScreen({super.key, required this.reports});
   final List<Report> reports;

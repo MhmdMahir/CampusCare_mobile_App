@@ -4,26 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../repositories/admin_offline.dart';
-import '../repositories/repositories.dart';
-
-/// Shared bits reused across admin views.
+import '../view_models/sync_status_view_model.dart';
 
 void push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
-void showMessage(BuildContext context, String message) =>
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+void showMessage(BuildContext context, String message) => ScaffoldMessenger.of(
+  context,
+).showSnackBar(SnackBar(content: Text(message)));
 
-/// "20 Nov"
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
-/// "19 Nov 2026"
 String longDate(DateTime d) => '${shortDate(d)} ${d.year}';
 
-/// "12 Nov 2026, 10:24"
 String dateTime(DateTime d) =>
     '${longDate(d)}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -42,7 +35,6 @@ const _months = [
   'Dec',
 ];
 
-/// Runs [load] (a repository call) and runs it again whenever data changes.
 class DbBuilder<T> extends StatefulWidget {
   const DbBuilder({
     super.key,
@@ -52,9 +44,6 @@ class DbBuilder<T> extends StatefulWidget {
   });
   final Future<T> Function() load;
 
-  /// Wraps the result in a [RefreshIndicator]: pulling down at the top of the
-  /// list reloads it with a spinner at the top centre. The built child must
-  /// be scrollable with AlwaysScrollableScrollPhysics so short lists can pull.
   final bool pullToRefresh;
   final Widget Function(BuildContext context, T data) builder;
 
@@ -63,13 +52,13 @@ class DbBuilder<T> extends StatefulWidget {
 }
 
 class _DbBuilderState<T> extends State<DbBuilder<T>> {
-  final _changes = Repos.changes;
+  final _changes = const SyncStatusViewModel().changes;
   late Future<T> _future = widget.load();
 
   void _reload() => _refresh();
 
   Future<void> _pull() async {
-    await AdminOffline.syncNow();
+    await const SyncStatusViewModel().syncNow();
     if (mounted) await _refresh();
   }
 
@@ -111,7 +100,6 @@ class _DbBuilderState<T> extends State<DbBuilder<T>> {
   );
 }
 
-/// Grey rounded box with an image icon, used where the design shows a photo/logo slot.
 class PhotoPlaceholder extends StatelessWidget {
   const PhotoPlaceholder({super.key, required this.label, this.height = 190});
   final String label;
@@ -144,7 +132,6 @@ class PhotoPlaceholder extends StatelessWidget {
   }
 }
 
-/// "Label ........ value" row with a bottom divider.
 class DetailRow extends StatelessWidget {
   const DetailRow(this.label, this.value, {super.key});
   final String label;
@@ -183,7 +170,6 @@ class DetailRow extends StatelessWidget {
   }
 }
 
-/// "Delete “X”?" confirm dialog. Resolves true when the user taps Delete.
 Future<bool> confirmDelete(
   BuildContext context,
   String name,
@@ -215,7 +201,7 @@ class OnlineOnly extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = AdminOffline.status;
+    final status = const SyncStatusViewModel().status;
     if (status == null) return builder(context, true);
     return ValueListenableBuilder(
       valueListenable: status,
@@ -224,8 +210,6 @@ class OnlineOnly extends StatelessWidget {
   }
 }
 
-/// Footer buttons pinned to the bottom of a screen. Pass as Scaffold.bottomNavigationBar.
-/// With [secondary] null, only the full-width filled button is shown.
 class BottomActions extends StatelessWidget {
   const BottomActions({
     super.key,
@@ -283,7 +267,6 @@ class BottomActions extends StatelessWidget {
   }
 }
 
-/// Grey summary card at the top of forms ("R-0142 · Broken ceiling fan").
 class SummaryCard extends StatelessWidget {
   const SummaryCard(this.title, this.subtitle, {super.key});
   final String title;
@@ -299,7 +282,6 @@ class SummaryCard extends StatelessWidget {
   );
 }
 
-/// Bold section heading inside a body ("Description", "Assignment"...).
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key});
   final String text;
@@ -311,7 +293,6 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
-/// List row with title, subtitle and "status >" trailing.
 class StatusTile extends StatelessWidget {
   const StatusTile({
     super.key,
@@ -323,7 +304,7 @@ class StatusTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final String status;
-  final VoidCallback? onTap; // null = no chevron
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -340,7 +321,6 @@ class StatusTile extends StatelessWidget {
   );
 }
 
-/// Search bar + single-select filter chips + filtered list. Used by the "All …" list views.
 class FilteredList<T> extends StatefulWidget {
   const FilteredList({
     super.key,
@@ -351,10 +331,10 @@ class FilteredList<T> extends StatefulWidget {
     required this.itemBuilder,
     this.scrollChips = false,
   });
-  final String? hint; // null = no search bar
+  final String? hint;
   final bool
-  scrollChips; // true = one horizontally scrollable row instead of wrapping
-  final List<String> filters; // first one is "All"
+  scrollChips;
+  final List<String> filters;
   final List<T> items;
   final bool Function(T item, String filter, String query) matches;
   final Widget Function(BuildContext, T) itemBuilder;
@@ -455,7 +435,8 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
           child: ListView.builder(
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: (_visible < shown.length ? _visible : shown.length) +
+            itemCount:
+                (_visible < shown.length ? _visible : shown.length) +
                 (_visible < shown.length ? 1 : 0),
             itemBuilder: (context, i) => i < _visible
                 ? widget.itemBuilder(context, shown[i])
@@ -470,7 +451,6 @@ class _FilteredListState<T> extends State<FilteredList<T>> {
   }
 }
 
-/// Grey circle avatar with name and email underneath (User detail, Profile).
 class AvatarHeader extends StatelessWidget {
   const AvatarHeader(this.name, this.email, {super.key});
   final String name;
@@ -505,8 +485,6 @@ class AvatarHeader extends StatelessWidget {
   }
 }
 
-/// OpenStreetMap view with a pin per venue (flutter_map).
-/// With [onTap], tapping the map reports the tapped coordinates.
 class VenueMap extends StatelessWidget {
   const VenueMap({
     super.key,
@@ -533,7 +511,6 @@ class VenueMap extends StatelessWidget {
             height: height,
             child: FlutterMap(
               options: MapOptions(
-                // One pin (form) → centre on it; several (list) → fit them all.
                 initialCenter: pins.length == 1 ? pins.first : campusCentre,
                 initialZoom: 17,
                 initialCameraFit: pins.length > 1
@@ -548,7 +525,6 @@ class VenueMap extends StatelessWidget {
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  // OSM tile policy: identify the app.
                   userAgentPackageName: 'com.campuscare.app.campus_care_app',
                 ),
                 MarkerLayer(
@@ -558,7 +534,7 @@ class VenueMap extends StatelessWidget {
                         point: p,
                         width: 36,
                         height: 36,
-                        alignment: Alignment.topCenter, // pin tip on the spot
+                        alignment: Alignment.topCenter,
                         child: Icon(
                           Icons.location_on,
                           size: 36,
@@ -586,12 +562,10 @@ class VenueMap extends StatelessWidget {
   }
 }
 
-/// One-row app bar for the top-level tabs, with a large headline title.
 AppBar tabAppBar(BuildContext context, String title, {List<Widget>? actions}) =>
     AppBar(
       title: Text(title, style: Theme.of(context).textTheme.headlineMedium),
       actions: actions,
     );
 
-/// Default map centre (TAR UMT KL campus) for a new venue.
 const campusCentre = LatLng(3.2155, 101.7265);

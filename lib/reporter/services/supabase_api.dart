@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../../core/offline_first/remote_database.dart';
+import '../../shared/data_management/remote_database.dart';
 import 'reporter_errors.dart';
 
 class SupabaseApi extends RemoteDatabase {

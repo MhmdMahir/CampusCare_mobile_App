@@ -1,1 +1,1 @@
-export '../../core/offline_first/local_record_codec.dart';
+export '../../shared/data_management/local_record_codec.dart';

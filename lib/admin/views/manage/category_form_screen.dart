@@ -4,7 +4,6 @@ import '../../models/category.dart';
 import '../../view_models/category_form_view_model.dart';
 import '../../widgets/widgets.dart';
 
-/// Add a category, or edit [category] when given.
 class CategoryFormScreen extends StatefulWidget {
   const CategoryFormScreen({super.key, this.category});
   final ReportCategory? category;
@@ -64,17 +63,14 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
         title: Text(widget.category == null ? 'Add category' : 'Edit category'),
         actions: [
           if (widget.category != null)
-            OnlineOnly(
-              builder: (context, online) => IconButton(
-                tooltip: 'Delete category',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: online ? _delete : null,
-              ),
+            IconButton(
+              tooltip: 'Delete category',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _delete,
             ),
         ],
       ),
       bottomNavigationBar: BottomActions(
-        onlineOnly: true,
         primary: 'Save category',
         onPrimary: _save,
       ),

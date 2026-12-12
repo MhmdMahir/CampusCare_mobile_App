@@ -8,7 +8,7 @@ import '../models/completion_form.dart';
 import '../models/maintenance_task.dart';
 import '../services/draft_store.dart';
 import '../services/task_service.dart';
-import '../viewmodels/submit_completion_view_model.dart';
+import '../view_models/submit_completion_view_model.dart';
 
 enum _LeaveChoice { keepEditing, saveAndLeave, discard }
 

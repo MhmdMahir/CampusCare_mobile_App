@@ -6,11 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../admin/repositories/repositories.dart';
+import '../../admin/repositories/admin_data_entity.dart';
 import '../../admin/views/review/pending_report_detail_screen.dart';
 import '../../admin/views/review/pending_task_detail_screen.dart';
 import '../../admin/views/task_detail_screen.dart';
-import '../../maintenance/pages/task_detail_page.dart';
+import '../../maintenance/views/task_detail_page.dart';
 import '../../maintenance/services/task_service.dart';
 import '../models/app_user.dart';
 import '../../admin/models/task.dart';
@@ -44,7 +44,7 @@ Future<void> openPush(Map<String, dynamic> data) async {
 
 Future<void> openAdminReport(String id) async {
   try {
-    final report = await Repos.reports.getById(id);
+    final report = await AdminDataEntity.report(id);
     navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => PendingReportDetailScreen(report: report),
@@ -57,7 +57,7 @@ Future<void> openTask(String? id) async {
   if (id == null) return;
   try {
     final email = SupabaseAuthService.instance.currentUser?.email;
-    final user = email == null ? null : await Repos.users.getByEmail(email);
+    final user = email == null ? null : await AdminDataEntity.userByEmail(email);
     if (user?.role == UserRole.student || user?.role == UserRole.staff) return;
     if (user?.role == UserRole.maintenance) {
       navigatorKey.currentState?.push(
@@ -71,7 +71,7 @@ Future<void> openTask(String? id) async {
       );
       return;
     }
-    final task = await Repos.tasks.getById(id);
+    final task = await AdminDataEntity.task(id);
     final page = task.status == TaskStatus.pendingReview
         ? PendingTaskDetailScreen(task: task)
         : TaskDetailScreen(task: task);

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../viewmodels/task_feed_view_model.dart';
+import '../view_models/task_feed_view_model.dart';
 import 'message_view.dart';
 
 class FeedGate extends StatelessWidget {

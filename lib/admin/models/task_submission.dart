@@ -1,4 +1,3 @@
-
 enum SubmissionStatus {
   pending,
   approved,
@@ -31,19 +30,6 @@ class TaskSubmission {
   final String? rejectionReason;
   final String? reviewedBy;
   final DateTime? reviewedAt;
-
-  Map<String, Object?> toMap() => {
-    'submission_id': id,
-    'task_id': taskId,
-    'submitted_by': submittedBy,
-    'details': details,
-    'photo_url': photoUrl,
-    'submitted_at': submittedAt.toUtc().toIso8601String(),
-    'status': status.name,
-    'rejection_reason': rejectionReason,
-    'reviewed_by': reviewedBy,
-    'reviewed_at': reviewedAt?.toUtc().toIso8601String(),
-  };
 
   factory TaskSubmission.fromMap(Map<String, Object?> m) => TaskSubmission(
     id: m['submission_id'] as String,

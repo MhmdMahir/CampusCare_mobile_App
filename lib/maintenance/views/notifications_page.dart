@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/app_notification.dart';
 import '../utils/date_format.dart';
 import '../utils/errors.dart';
-import '../viewmodels/notifications_view_model.dart';
+import '../view_models/notifications_view_model.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/message_view.dart';
 import '../widgets/pullable_message.dart';

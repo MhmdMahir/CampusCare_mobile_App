@@ -13,8 +13,6 @@ class ReminderService {
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
 
-  static const _testId = 1;
-
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
       'task_due',
@@ -60,7 +58,7 @@ class ReminderService {
 
     final pending = await _plugin.pendingNotificationRequests();
     for (final request in pending) {
-      if (request.id != _testId && !wanted.contains(request.id)) {
+      if (!wanted.contains(request.id)) {
         await _plugin.cancel(id: request.id);
       }
     }
@@ -68,16 +66,6 @@ class ReminderService {
     for (final plan in plans) {
       await _schedule(plan.id, plan.at, plan.title, plan.body);
     }
-  }
-
-  Future<void> sendTestReminder() async {
-    if (!_ready) return;
-    await _schedule(
-      _testId,
-      DateTime.now().add(const Duration(seconds: 10)),
-      'Test reminder',
-      'Due-date reminders are working.',
-    );
   }
 
   Future<void> _schedule(int id, DateTime at, String title, String body) {

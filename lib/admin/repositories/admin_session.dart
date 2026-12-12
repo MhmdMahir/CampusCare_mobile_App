@@ -1,11 +1,9 @@
 import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-import '../../core/offline_first/offline_first.dart';
+import '../../shared/data_management/offline_first.dart';
 import '../../shared/services/supabase_auth_service.dart';
-import 'repositories.dart';
+import 'admin_data_operation.dart';
 
 const _tables = <OfflineTable>[
   OfflineTable(
@@ -94,39 +92,53 @@ const _tables = <OfflineTable>[
     ),
     remoteTable: 'task_submissions',
   ),
-  OfflineTable(
-    OfflineSchema(
-      'admin_notifications',
-      primaryKey: 'notification_id',
-      columns: {
-        'recipient_id',
-        'report_id',
-        'task_id',
-        'type',
-        'message',
-        'is_read',
-        'created_at',
-      },
-      requiredColumns: {'recipient_id', 'type', 'message'},
-    ),
-    remoteTable: 'notifications',
-    ownerColumn: 'recipient_id',
-  ),
 ];
 
-abstract final class AdminOffline {
+abstract final class AdminSession {
+  static final changes = ValueNotifier(0);
+
   static OfflineFirst? _active;
+
   static DateTime? _seen;
+
+  static final _repositories = <String, OfflineRepository>{};
 
   static bool get isActive => _active != null;
 
-  static bool get online => _active?.sync.online ?? true;
+  static OfflineFirst get offline =>
+      _active ?? (throw StateError('Call start after login.'));
+
+  static bool get hasPending =>
+      _active?.sync.status.value.pending.isNotEmpty ?? false;
 
   static ValueListenable<SyncStatus>? get status => _active?.sync.status;
 
   static OfflineRepository collection(String name) =>
-      (_active ?? (throw StateError('Call AdminOffline.start after login.')))
-          .repository(name);
+      _repositories[name] ?? (throw StateError('Call start after login.'));
+
+  @visibleForTesting
+  static Future<void> use(OfflineFirst offline) async {
+    if (identical(_active, offline)) return;
+    for (final table in _tables) {
+      final repository = OfflineRepository(
+        table,
+        offline.local,
+        offline.remote,
+        offline.sync,
+      );
+      await offline.registerCustom(
+        table.schema,
+        SyncJob(
+          table.schema.name,
+          push: AdminDataOperation.push,
+          stagePull: repository.job.stagePull,
+        ),
+      );
+      _repositories[table.schema.name] = repository;
+    }
+    _active = offline;
+    offline.sync.status.addListener(_onStatus);
+  }
 
   static Future<void> start(String adminId) async {
     final offline = await OfflineFirst.initialize(
@@ -136,13 +148,7 @@ abstract final class AdminOffline {
         SupabaseAuthService.publishableKey,
       ),
     );
-    if (!identical(_active, offline)) {
-      for (final table in _tables) {
-        await offline.registerTable(table);
-      }
-      _active = offline;
-      offline.sync.status.addListener(_onStatus);
-    }
+    await use(offline);
     final auth = Supabase.instance.client.auth;
     offline.sync.setSession(
       OfflineSession(
@@ -171,16 +177,26 @@ abstract final class AdminOffline {
     final last = _active?.sync.status.value.lastSync;
     if (last == _seen) return;
     _seen = last;
-    Repos.changes.value++;
+    changes.value++;
   }
 
   static Future<void> stop() async {
     final offline = _active;
     _active = null;
     _seen = null;
+    _repositories.clear();
     if (offline == null) return;
     offline.sync.status.removeListener(_onStatus);
     offline.sync.setSession(null);
     await offline.close();
   }
+
+  static final direct = RemoteDatabase(
+    SupabaseAuthService.url,
+    SupabaseAuthService.publishableKey,
+  );
+
+  static String get token =>
+      Supabase.instance.client.auth.currentSession?.accessToken ??
+      (throw const SyncFailure(SyncFailureKind.expired, 'Sign in again.'));
 }

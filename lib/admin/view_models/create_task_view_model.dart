@@ -4,7 +4,8 @@ import 'package:uuid/uuid.dart';
 import '../models/report.dart';
 import '../models/task.dart';
 import '../../shared/services/supabase_auth_service.dart';
-import '../repositories/repositories.dart';
+import '../repositories/admin_data_operation.dart';
+import '../repositories/admin_data_entity.dart';
 
 class CreateTaskViewModel extends ChangeNotifier {
   CreateTaskViewModel(this.report);
@@ -39,10 +40,10 @@ class CreateTaskViewModel extends ChangeNotifier {
       return false;
     }
     final notes = instructions.trim();
-    final me = await Repos.users.getByEmail(
+    final me = await AdminDataEntity.userByEmail(
       SupabaseAuthService.instance.currentUser!.email!,
     );
-    await Repos.tasks.createFromReport(
+    await AdminDataOperation.createTask(
       Task(
         id: const Uuid().v4(),
         reportId: report.id,

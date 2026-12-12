@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../maintenance/models/task_submission.dart';
-import '../../maintenance/services/task_service.dart';
 import '../models/task.dart';
+import '../view_models/completion_photos_view_model.dart';
 import '../widgets/widgets.dart';
 
-/// Task detail. View-only from Dashboard; the Review flow passes a title
-/// and [bottomBar] with Reject / Approve.
 class TaskDetailScreen extends StatelessWidget {
   const TaskDetailScreen({
     super.key,
@@ -65,23 +62,10 @@ class _CompletionPhotos extends StatelessWidget {
   const _CompletionPhotos(this.raw);
   final String? raw;
 
-  Future<List<String>> _urls() async {
-    final service = TaskService();
-    final urls = <String>[];
-    for (final v in TaskSubmission.parsePhotoUrls(raw)) {
-      final url = await service.resolvePhotoUrl(
-        v,
-        bucket: TaskService.completionBucket,
-      );
-      if (url != null) urls.add(url);
-    }
-    return urls;
-  }
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<String>>(
-      future: _urls(),
+      future: CompletionPhotosViewModel().urls(raw),
       builder: (context, snap) {
         final urls = snap.data;
         if (urls == null || urls.isEmpty) {

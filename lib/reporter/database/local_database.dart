@@ -1,6 +1,6 @@
 import 'package:sqflite_common/sqlite_api.dart';
 
-import '../../core/offline_first/local_database.dart';
+import '../../shared/data_management/local_database.dart';
 
 const localRecordsTable = legacyRecordsTable;
 

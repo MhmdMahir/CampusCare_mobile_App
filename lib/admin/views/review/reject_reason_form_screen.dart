@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/repositories.dart';
-
+import '../../view_models/review_view_model.dart';
 import '../../models/report.dart';
 import '../../models/task.dart';
 import '../../view_models/reject_reason_view_model.dart';
@@ -21,7 +20,6 @@ const taskRejectReasons = [
   'Other',
 ];
 
-/// Reject form shared by reports and tasks. Use the named constructors.
 class RejectReasonFormScreen extends StatefulWidget {
   const RejectReasonFormScreen({
     super.key,
@@ -43,9 +41,9 @@ class RejectReasonFormScreen extends StatefulWidget {
       helper = 'The reporter will see this reason.',
       submitLabel = 'Submit rejection',
       doneMessage = 'Report rejected.',
-      onSubmit = ((reason) => Repos.reports.reject(r.id, reason));
+      onSubmit = ((reason) =>
+          const ReviewViewModel().rejectReport(r.id, reason));
 
-  /// Sends the task back to maintenance staff for rework.
   RejectReasonFormScreen.task(Task t, {super.key})
     : title = 'Reject task',
       summary = (t.heading, '${t.assigneeLabel} · ${t.location ?? ''}'),
@@ -54,13 +52,12 @@ class RejectReasonFormScreen extends StatefulWidget {
       helper = 'The task goes back to the maintenance staff.',
       submitLabel = 'Send back',
       doneMessage = 'Task sent back for rework.',
-      onSubmit = ((reason) => Repos.tasks.rejectCompletion(t.id, reason));
+      onSubmit = ((reason) => const ReviewViewModel().rejectTask(t.id, reason));
 
   final String title, detailsHint, helper, submitLabel, doneMessage;
-  final (String, String) summary; // (title, subtitle)
+  final (String, String) summary;
   final List<String> reasons;
 
-  /// Saves the rejection. Receives "Reason: details" (details may be empty).
   final Future<void> Function(String reason) onSubmit;
 
   @override
@@ -97,7 +94,6 @@ class _RejectReasonFormScreenState extends State<RejectReasonFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       bottomNavigationBar: BottomActions(
-        onlineOnly: true,
         primary: widget.submitLabel,
         onPrimary: _submit,
       ),

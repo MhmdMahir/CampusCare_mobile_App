@@ -7,21 +7,21 @@ import '../shared/services/firebase_push_notification_service.dart';
 import 'models/maintenance_task.dart';
 import 'models/task_filter.dart';
 import 'offline/maintenance_offline.dart';
-import 'pages/dashboard_page.dart';
-import 'pages/notifications_page.dart';
-import 'pages/profile_page.dart';
-import 'pages/submit_completion_page.dart';
-import 'pages/task_detail_page.dart';
-import 'pages/task_list_page.dart';
+import 'views/dashboard_page.dart';
+import 'views/notifications_page.dart';
+import 'views/profile_page.dart';
+import 'views/submit_completion_page.dart';
+import 'views/task_detail_page.dart';
+import 'views/task_list_page.dart';
 import 'services/draft_store.dart';
 import 'services/notification_service.dart';
 import 'services/reminder_service.dart';
 import 'services/task_service.dart';
 import 'services/user_service.dart';
 import 'utils/errors.dart';
-import 'viewmodels/notifications_view_model.dart';
-import 'viewmodels/task_feed_view_model.dart';
-import 'viewmodels/task_list_view_model.dart';
+import 'view_models/notifications_view_model.dart';
+import 'view_models/task_feed_view_model.dart';
+import 'view_models/task_list_view_model.dart';
 import 'widgets/message_view.dart';
 
 class MaintenanceShell extends StatefulWidget {
@@ -151,21 +151,6 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
     }
   }
 
-  Future<void> _sendTestReminder() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await _reminderService.sendTestReminder();
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Test reminder scheduled for 10 seconds from now.'),
-      ));
-    } catch (error) {
-      logError('TestReminder', error);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not schedule a reminder.')),
-      );
-    }
-  }
-
   void _goTo(int index) {
     if (_index == index) return;
     setState(() => _index = index);
@@ -254,9 +239,6 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
             userService: _userService,
             offline: _offline,
             onLogout: widget.onLogout,
-            onTestReminder: kDebugMode && ReminderService.isSupported
-                ? _sendTestReminder
-                : null,
           ),
         ],
       ),

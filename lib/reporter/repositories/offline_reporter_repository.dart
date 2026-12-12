@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 
-import '../../core/offline_first/offline_first.dart';
+import '../../shared/data_management/offline_first.dart';
 import '../database/reporter_local_store.dart';
 import '../database/reporter_session_store.dart';
 import '../models/assigned_location.dart';

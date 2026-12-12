@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/repositories.dart';
-
+import '../../view_models/record_list_view_model.dart';
 import '../../models/task.dart';
 import '../task_detail_screen.dart';
 import '../../widgets/widgets.dart';
@@ -15,7 +14,7 @@ class AllTasksScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('All tasks')),
       body: DbBuilder(
         pullToRefresh: true,
-        load: () => Repos.tasks.getAll(),
+        load: () => const RecordListViewModel().tasks(),
         builder: (context, tasks) => FilteredList<Task>(
           hint: 'Search tasks',
           scrollChips: true,

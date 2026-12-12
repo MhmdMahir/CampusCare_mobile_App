@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../repositories/repositories.dart';
 import '../view_models/admin_session_view_model.dart';
+import '../view_models/sync_status_view_model.dart';
 import '../../shared/screens/login_screen.dart';
-import '../../shared/services/supabase_auth_service.dart';
 import '../widgets/widgets.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -28,14 +27,15 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    await SupabaseAuthService.instance.signOut();
+    final model = AdminSessionViewModel();
+    await model.signOut();
     if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
         (_) => false,
       );
     }
-    await AdminSessionViewModel().stop();
+    await model.stop();
   }
 
   @override
@@ -48,9 +48,8 @@ class ProfileScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverToBoxAdapter(
               child: DbBuilder(
-                load: () async => (await Repos.users.getByEmail(
-                  SupabaseAuthService.instance.currentUser!.email!,
-                ))!,
+                load: () async =>
+                    (await AdminSessionViewModel().currentUser())!,
                 builder: (context, me) => Column(
                   children: [
                     AvatarHeader(me.name, me.email),
@@ -79,11 +78,18 @@ class ProfileScreen extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(40),
                         ),
-                        onPressed: online ? () => _logout(context) : null,
+                        onPressed:
+                            online && !const SyncStatusViewModel().hasPending
+                            ? () => _logout(context)
+                            : null,
                         child: const Text('Log out'),
                       ),
                       if (!online)
-                        const Text('Connect to the internet to log out.'),
+                        const Text('Connect to the internet to log out.')
+                      else if (const SyncStatusViewModel().hasPending)
+                        const Text(
+                          'Wait for your changes to sync before logging out.',
+                        ),
                     ],
                   ),
                 ),

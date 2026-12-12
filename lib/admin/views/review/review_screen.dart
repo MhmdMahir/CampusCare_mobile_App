@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/repositories.dart';
-
-import '../../models/report.dart';
-import '../../models/task.dart';
+import '../../view_models/review_view_model.dart';
 import 'pending_reports_screen.dart';
 import 'pending_tasks_screen.dart';
 import '../../widgets/widgets.dart';
 
-/// Review tab: segmented switch between pending reports and tasks awaiting review.
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key});
 
@@ -25,10 +21,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       appBar: tabAppBar(context, 'Review'),
       body: DbBuilder(
         pullToRefresh: true,
-        load: () async => (
-          reports: await Repos.reports.getAll(status: ReportStatus.pending),
-          tasks: await Repos.tasks.getAll(status: TaskStatus.pendingReview),
-        ),
+        load: const ReviewViewModel().pending,
         builder: (context, data) => Column(
           children: [
             Padding(
