@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../admin/repositories/repositories.dart';
+import '../../admin/repositories/admin_data_entity.dart';
 import '../../admin/views/admin_main_page.dart';
 import '../models/app_user.dart';
 import '../../core/offline_first/main.dart' show initializeReporter;
@@ -48,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 
   Future<void> _routeByRole(String email, String? password) async {
-    final user = await Repos.users.getByEmail(email);
+    final user = await AdminDataEntity.userByEmail(email);
     final role = user?.role;
     if (!mounted) return;
     if (role == UserRole.admin) return _open(const AdminMainPage());

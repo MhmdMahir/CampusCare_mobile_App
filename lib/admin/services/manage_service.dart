@@ -1,7 +1,8 @@
 import '../models/category.dart';
 import 'package:uuid/uuid.dart';
 import '../models/venue.dart';
-import '../repositories/repositories.dart';
+import '../repositories/admin_data_operation.dart';
+import '../repositories/admin_data_entity.dart';
 
 String? _blankToNull(String? s) {
   final t = s?.trim() ?? '';
@@ -9,9 +10,10 @@ String? _blankToNull(String? s) {
 }
 
 abstract final class ManageService {
-  static Future<List<ReportCategory>> categories() => Repos.categories.getAll();
+  static Future<List<ReportCategory>> categories() =>
+      AdminDataEntity.categories();
 
-  static Future<List<Venue>> venues() => Repos.venues.getAll();
+  static Future<List<Venue>> venues() => AdminDataEntity.venues();
 
   static Future<void> saveCategory({
     ReportCategory? existing,
@@ -23,9 +25,7 @@ abstract final class ManageService {
       name: name.trim(),
       description: _blankToNull(description),
     );
-    return existing == null
-        ? Repos.categories.insert(category)
-        : Repos.categories.update(category);
+    return AdminDataOperation.saveCategory(category, isNew: existing == null);
   }
 
   static Future<void> saveVenue({
@@ -44,12 +44,12 @@ abstract final class ManageService {
       latitude: latitude,
       longitude: longitude,
     );
-    return existing == null
-        ? Repos.venues.insert(venue)
-        : Repos.venues.update(venue);
+    return AdminDataOperation.saveVenue(venue, isNew: existing == null);
   }
 
-  static Future<void> deleteCategory(String id) => Repos.categories.delete(id);
+  static Future<void> deleteCategory(String id) =>
+      AdminDataOperation.deleteCategory(id);
 
-  static Future<void> deleteVenue(String id) => Repos.venues.delete(id);
+  static Future<void> deleteVenue(String id) =>
+      AdminDataOperation.deleteVenue(id);
 }
