@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusCare offline-first: follow one edit</title>
+<style>
+body { margin: 0; background: #eaeef3; font: 16px/1.35 Roboto, -apple-system, "Segoe UI", sans-serif; color: #3f4451; }
+main { box-sizing: border-box; max-width: 1000px; margin: 0 auto; padding: 24px 24px 40px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.sub { margin: 0 0 18px; color: #5f6672; }
+.key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-bottom: 16px; }
+.key span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.k-local::before { background: #bfe8cb; border: 1px solid #2f9e57; }
+.k-net::before { background: #ffd9b8; border: 1px solid #e0792b; }
+
+.grid { display: grid; grid-template-columns: 100px minmax(0,1fr) 36px minmax(0,1fr) 36px minmax(0,1fr); align-items: center; transition: opacity .2s; }
+.label { color: #5b5bd6; font-size: 17px; padding-right: 10px; }
+.box {
+  background: #f6f8fe; border: 2px solid #5b8def; border-radius: 10px; padding: 13px 6px; text-align: center;
+  position: relative; font-size: 14px; overflow-wrap: break-word; transition: all .2s;
+}
+.box small { display: block; font-size: 12.5px; color: #6b7280; margin-top: 3px; }
+.box.local { border-color: #2f9e57; background: #f1fbf4; }
+.box.net { border-color: #e0792b; background: #fff6ee; }
+.c1 { grid-column: 2; } .c2 { grid-column: 4; } .c3 { grid-column: 6; }
+.wide { grid-column: 2 / 7; }
+.ar { justify-self: center; width: 8px; height: 18px; background: #3f4451; position: relative; margin: 6px 0 26px; transition: all .2s; }
+.ar::after { content: ""; position: absolute; left: -7px; bottom: -10px; border: 11px solid transparent; border-top: 11px solid currentColor; border-bottom: 0; color: #3f4451; }
+.band { grid-column: 2 / 7; display: grid; grid-template-columns: subgrid; align-items: center; position: relative; z-index: 0; }
+.band::before { content: ""; position: absolute; inset: -12px -14px; background: #dfe4ec; border-radius: 12px; z-index: -1; }
+.h { text-align: center; font-size: 28px; line-height: 1; transition: all .2s; }
+
+/* step highlighting */
+.guided .box, .guided .ar, .guided .h { opacity: .28; }
+.guided .on { opacity: 1; }
+.guided .box.on { box-shadow: 0 0 0 4px rgba(124, 58, 237, .45); }
+.guided .ar.on, .guided .h.on { color: #7c3aed; }
+.guided .ar.on { background: #7c3aed; }
+.guided .ar.on::after { color: #7c3aed; }
+
+.panel { margin-top: 26px; background: #fff; border: 1px solid #d3d9e2; border-radius: 12px; padding: 16px 18px; }
+.panel .n { font-size: 13px; color: #7c3aed; font-weight: 700; letter-spacing: .04em; }
+.panel h2 { font-size: 18px; margin: 2px 0 6px; }
+.panel p { margin: 0; color: #4b5563; }
+.state { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; margin-left: 8px; vertical-align: 1px; }
+.s-off { background: #fde3e3; color: #b91c1c; } .s-on { background: #dcf7e3; color: #15803d; }
+.ctl { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+button { font: inherit; border: 1px solid #5b8def; background: #f6f8fe; color: #2b3a67; border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: #5b5bd6; border-color: #5b5bd6; color: #fff; }
+.dots { display: flex; gap: 6px; margin-left: 8px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: #c5ccd8; cursor: pointer; }
+.dots i.cur { background: #7c3aed; }
+</style>
+</head>
+<body>
+<main>
+<h1>Offline-first: follow one edit</h1>
+<p class="sub">The UI only ever talks to the local database. The network is touched only by the background sync. Press Next to walk one report edit through every layer.</p>
+<div class="key"><span class="k-local">works offline (on device)</span><span class="k-net">needs network</span></div>
+
+<div class="grid" id="g">
+  <div class="label">Apps</div>
+  <div class="box c1" id="reporter">Reporter<small>initializeReporter()</small></div>
+  <div class="box c3" id="admin">Admin<small>AdminOffline.start()</small></div>
+
+  <span class="ar c1" id="a1l"></span><span class="ar c3" id="a1r"></span>
+
+  <div class="label">Facade</div>
+  <div class="box wide" id="facade">OfflineFirst<small>one per namespace · registers collections · owns the core</small></div>
+
+  <span class="ar c1" id="a2l"></span><span class="ar c3" id="a2r"></span>
+
+  <div class="label">Collections</div>
+  <div class="box c1 local" id="syncjob">SyncJob<small>reporter_reports: validate, write local</small></div>
+  <div class="box c3 local" id="repo">OfflineRepository<small>7 admin_* tables (read-only)</small></div>
+
+  <span class="ar c1" id="a3l"></span><span class="ar c3" id="a3r"></span>
+
+  <div class="label">Offline core<br>(shared)</div>
+  <div class="band">
+    <div class="box local" id="local" style="grid-column:1">LocalDatabase<small>rows (cache)<br>+ outbox queue</small></div>
+    <div class="h" id="h1" style="grid-column:2">⇄</div>
+    <div class="box local" id="sync" style="grid-column:3">SyncManager<small>before → push → pull → prune<br>retries with backoff</small></div>
+    <div class="h" id="h2" style="grid-column:4">→</div>
+    <div class="box net" id="remote" style="grid-column:5">RemoteDatabase<small>PostgREST over HTTPS</small></div>
+  </div>
+
+  <span class="ar c1" id="a4l"></span><span class="ar c3" id="a4r"></span>
+
+  <div class="label">External<br>services</div>
+  <div class="box c1 local" id="sqlite">SQLite<small>encrypted · AES-256-GCM</small></div>
+  <div class="box c3 net" id="supabase">Supabase<small>Auth + RLS + Postgres</small></div>
+</div>
+
+<div class="panel">
+  <div class="n" id="num"></div>
+  <h2 id="title"></h2>
+  <p id="text"></p>
+  <div class="ctl">
+    <button id="prev">◀ Back</button>
+    <button id="next" class="primary">Next ▶</button>
+    <button id="all">Show all</button>
+    <div class="dots" id="dots"></div>
+  </div>
+</div>
+</main>
+<script>
+const steps = [
+  { t: "User edits a report", s: "on", on: ["reporter","a1l"],
+    d: "The Reporter app calls update on its collection. It never calls the network directly." },
+  { t: "The collection checks the change", s: "on", on: ["a1l","facade","a2l","syncjob"],
+    d: "OfflineFirst registered this collection at startup. It checks the change is allowed, columns are writable and parent rows exist." },
+  { t: "Save locally: row + outbox op, one transaction", s: "on", on: ["syncjob","a3l","local","a4l","sqlite"],
+    d: "The row is stored as pendingUpdate and an operation is appended to the outbox (ofs_queue), atomically, encrypted on disk. The UI re-reads the local row and shows the edit instantly." },
+  { t: "Wake the sync engine", s: "on", on: ["syncjob","a3l","local","h1","sync"],
+    d: "changed() tells SyncManager there is work. Other triggers: 30 s timer, app resumed, connectivity back, retry time reached." },
+  { t: "Offline? Nothing breaks", s: "off", on: ["local","h1","sync","sqlite"],
+    d: "SyncManager sees no network and does nothing. The edit waits in the outbox. The user keeps reading and editing local data. Nothing is lost." },
+  { t: "Back online: a sync run starts", s: "on", on: ["sync","h1","local"],
+    d: "One run at a time. Order: before hooks, then push the outbox in order, then pull, then prune." },
+  { t: "Push to the server with a version guard", s: "on", on: ["sync","h2","remote","a3r","a4r","supabase"],
+    d: "The op is sent through RemoteDatabase using the base version it was made from. If the server row changed meanwhile, the update matches nothing and it becomes a conflict." },
+  { t: "Confirm: server row replaces the local row", s: "on", on: ["supabase","a4r","remote","h2","sync","h1","local","sqlite"],
+    d: "In one transaction the local row becomes the server's row (state synced) and the op is removed from the outbox." },
+  { t: "Pull: refresh the cache", s: "on", on: ["supabase","a4r","remote","h2","sync","h1","local"],
+    d: "Server rows are fetched 100 at a time. Rows that still have pending local ops are not overwritten. Rows gone from the server are pruned." },
+  { t: "When it fails", s: "on", on: ["sync","h1","local"],
+    d: "Temporary error: retry later with backoff (up to 6 tries). Rejected or conflict: the row is marked failed or conflict and the user must retry or keep the server version. 401: refresh the token once, else sign out." }
+];
+const g = document.getElementById("g"), $ = id => document.getElementById(id);
+const dots = $("dots");
+steps.forEach((_, i) => { const d = document.createElement("i"); d.onclick = () => go(i); dots.appendChild(d); });
+let cur = 0, all = false;
+function go(i) {
+  cur = Math.max(0, Math.min(steps.length - 1, i)); all = false; render();
+}
+function render() {
+  document.querySelectorAll(".on").forEach(e => e.classList.remove("on"));
+  g.classList.toggle("guided", !all);
+  const s = steps[cur];
+  if (!all) s.on.forEach(id => $(id).classList.add("on"));
+  $("num").textContent = all ? "ALL LAYERS" : `STEP ${cur + 1} OF ${steps.length}`;
+  $("title").innerHTML = all ? "Whole architecture" :
+    s.t + `<span class="state ${s.s === "off" ? "s-off" : "s-on"}">${s.s === "off" ? "OFFLINE" : "ONLINE"}</span>`;
+  $("text").textContent = all
+    ? "Green = on device and works offline. Orange = needs the network. Only SyncManager moves data between the two."
+    : s.d;
+  $("prev").disabled = !all && cur === 0;
+  $("next").disabled = !all && cur === steps.length - 1;
+  [...dots.children].forEach((d, i) => d.classList.toggle("cur", !all && i === cur));
+}
+$("prev").onclick = () => go(all ? 0 : cur - 1);
+$("next").onclick = () => go(all ? 0 : cur + 1);
+$("all").onclick = () => { all = true; render(); };
+render();
+</script>
+</body>
+</html>

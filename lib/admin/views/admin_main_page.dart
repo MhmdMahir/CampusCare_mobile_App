@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/services/firebase_push_notification_service.dart';
-import '../../shared/services/supabase_auth_service.dart';
-import '../repositories/admin_offline.dart';
-import '../repositories/repositories.dart';
+import '../view_models/admin_session_view_model.dart';
 import '../widgets/widgets.dart';
 import 'accounts/user_list_screen.dart';
 import 'dashboard/dashboard_screen.dart';
@@ -22,6 +20,7 @@ class AdminMainPage extends StatefulWidget {
 class _AdminMainPageState extends State<AdminMainPage> {
   int _index = 2; // Dashboard is the middle tab and opens first
   final _pager = PageController(initialPage: 2);
+  final _model = AdminSessionViewModel();
   late final Future<void> _ready;
 
   static const _pages = [
@@ -35,7 +34,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
   @override
   void initState() {
     super.initState();
-    _ready = _start();
+    _ready = _model.start();
     final id = pendingTaskId;
     final reportId = pendingReportId;
     pendingTaskId = null;
@@ -47,12 +46,6 @@ class _AdminMainPageState extends State<AdminMainPage> {
         (_) => openAdminReport(reportId),
       );
     }
-  }
-
-  Future<void> _start() async {
-    final email = SupabaseAuthService.instance.currentUser!.email!;
-    final me = await Repos.users.getByEmail(email);
-    await AdminOffline.start(me!.userId);
   }
 
   @override

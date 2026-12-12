@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusCare offline-first architecture</title>
+<style>
+:root {
+  --bg: #f6f6f4; --card: #ffffff; --ink: #1c1c1e; --muted: #55595f; --line: #d9d9d4;
+  --apps: #e3eefc; --apps-b: #2563eb;
+  --facade: #eee9ff; --facade-b: #7c3aed;
+  --coll: #d9f5f0; --coll-b: #0f766e;
+  --engine: #ffeadb; --engine-b: #ea580c;
+  --device: #dcf7e3; --device-b: #15803d;
+  --server: #e8eaef; --server-b: #475569;
+  --pend: #e3eefc; --warn: #fde3e3; --warn-b: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16171a; --card: #1f2024; --ink: #ececec; --muted: #a6aab1; --line: #33363d;
+    --apps: #1f2d48; --facade: #2a2442; --coll: #17363a; --engine: #3a2a1a;
+    --device: #18331f; --server: #2a2d34; --pend: #1f2d48; --warn: #3b1f1f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 44px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.sub, .note { color: var(--muted); margin: 0 0 14px; }
+.mono, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+code { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }
+
+/* Architecture diagram */
+.diagram { display: flex; flex-direction: column; gap: 0; }
+.tier, .engine-row, .split { display: flex; gap: 12px; flex-wrap: wrap; }
+.engine-row, .split { display: grid; gap: 12px; }
+.engine-row { grid-template-columns: 1fr 260px; }
+.split { grid-template-columns: 1fr 1fr; }
+.tier .node { flex: 1 1 240px; }
+.node {
+  background: var(--bg-c); border: 1px solid var(--line); border-left: 5px solid var(--c);
+  border-radius: 10px; padding: 12px 14px;
+}
+.node h3 { margin: 0 0 3px; font-size: 15px; }
+.node p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.node .code { display: block; margin-top: 6px; }
+.apps { --c: var(--apps-b); --bg-c: var(--apps); }
+.facade { --c: var(--facade-b); --bg-c: var(--facade); }
+.coll { --c: var(--coll-b); --bg-c: var(--coll); }
+.engine { --c: var(--engine-b); --bg-c: var(--engine); }
+.side { --c: var(--muted); --bg-c: var(--card); }
+.device { --c: var(--device-b); --bg-c: var(--device); }
+.server { --c: var(--server-b); --bg-c: var(--server); }
+.link { text-align: center; color: var(--muted); font-size: 13px; padding: 8px 0; }
+.link::before { content: "▼"; margin-right: 8px; }
+
+/* Numbered steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); counter-reset: s; }
+.steps li { counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.steps li::before {
+  content: counter(s); display: inline-grid; place-items: center; width: 26px; height: 26px;
+  border-radius: 50%; background: var(--coll-b); color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px;
+}
+.engine-steps li::before { background: var(--engine-b); }
+.steps b { display: block; margin-bottom: 4px; }
+.steps span { color: var(--muted); font-size: 13.5px; }
+.callouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+.callout { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: var(--muted); }
+.callout b { display: block; color: var(--ink); margin-bottom: 3px; }
+
+/* States */
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--muted); font-size: 13.5px; }
+.chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.chip.ok { background: var(--device); border-color: var(--device-b); }
+.chip.pend { background: var(--pend); border-color: var(--apps-b); }
+.chip.bad { background: var(--warn); border-color: var(--warn-b); }
+
+/* Tables and cards */
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--bg); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.card h3 { margin: 0 0 6px; font-size: 14px; }
+.card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+ul.plain { padding-left: 20px; margin: 0; }
+ul.plain li { margin: 6px 0; }
+.foot { color: var(--muted); font-size: 12.5px; margin-top: 40px; }
+
+@media (max-width: 720px) {
+  .engine-row, .split { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Offline-first data architecture</h1>
+<p class="sub">How <code>lib/core/offline_first/</code> stores, queues and syncs data. The reporter and admin apps both use it.</p>
+
+<h2>1. Layers at a glance</h2>
+<div class="diagram">
+  <div class="tier">
+    <div class="node apps"><h3>Reporter app</h3><p>main.dart → initializeReporter()</p><span class="code">OfflineReporterRepository</span></div>
+    <div class="node apps"><h3>Admin app</h3><p>Admin screens use the admin cache</p><span class="code">AdminOffline.start(adminId)</span></div>
+  </div>
+  <div class="link">OfflineFirst.initialize(namespace) · registerTable / registerCustom</div>
+  <div class="tier">
+    <div class="node facade"><h3>OfflineFirst (facade)</h3><p>One singleton per namespace. Opens the encrypted local database and owns the local store, the remote client and the SyncManager.</p></div>
+  </div>
+  <div class="link">one collection = one OfflineRepository or one SyncJob</div>
+  <div class="tier">
+    <div class="node coll"><h3>OfflineRepository</h3><p>Declarative CRUD from an OfflineTable config. Writes must be declared. Admin declares none, so admin is read-only offline.</p><span class="code">getAll · getById · create · update · delete · retry · keepServer</span></div>
+    <div class="node coll"><h3>SyncJob</h3><p>Custom workflow for one collection. Hooks: before · push · pull · stagePull · onFailure. The reporter uses this for reporter_reports.</p></div>
+  </div>
+  <div class="link">write rows and queue ops, then changed() · jobs supply the push and pull calls</div>
+  <div class="engine-row">
+    <div class="node engine"><h3>SyncManager</h3><p>Runs one sync at a time. Each run: before → push → pull → prune. Backs off on temporary errors. Ignores stale work after sign-out or an account switch. Publishes status.</p></div>
+    <div class="node side"><h3>Triggers</h3><p>local write · read older than 30 s · 30 s timer (foreground) · back online · app resumed · retry at the earliest retry time</p></div>
+  </div>
+  <div class="link">reads and confirms the outbox on device · sends HTTP through the jobs</div>
+  <div class="split">
+    <div class="node device"><h3>LocalDatabase · on device</h3><p>SQLite via sqflite. Holds collection rows, the ofs_queue outbox, sync cursors and schema versions. Every payload is encrypted per record.</p><span class="code">LocalRecordCodec · AES-256-GCM</span></div>
+    <div class="node server"><h3>RemoteDatabase · network</h3><p>HTTPS to Supabase PostgREST at /rest/v1/&lt;table&gt;. Sends the publishable key plus the user's JWT. 20 s timeout.</p></div>
+  </div>
+  <div class="link">HTTPS</div>
+  <div class="tier">
+    <div class="node server"><h3>Supabase Postgres</h3><p>Auth and row-level security decide what this user can read and write.</p></div>
+  </div>
+</div>
+
+<h2>2. Write path: a user edits a row (OfflineRepository)</h2>
+<p class="note">Reads never wait for the network. They return the local copy right away and, at most every 30 s, ask for a background sync.</p>
+<ol class="steps">
+  <li><b>Check</b><span>The collection must allow this kind of write. Columns must be writable. Parent rows (references) must exist and not be deleted.</span></li>
+  <li><b>Save locally, atomically</b><span>In one SQLite transaction: save the row as pendingCreate, pendingUpdate or pendingDelete, and append an op to ofs_queue.</span></li>
+  <li><b>Show it now</b><span>The UI reads the new local row. No network wait.</span></li>
+  <li><b>Wake the engine</b><span>sync.changed() asks SyncManager to run. If offline, the op waits in the queue.</span></li>
+  <li><b>Push and confirm</b><span>The op goes out with a version guard (base_version). On success, one transaction swaps in the server row and removes the op.</span></li>
+</ol>
+
+<h2>3. Sync cycle: what one SyncManager run does</h2>
+<ol class="steps engine-steps">
+  <li><b>Prepare</b><span>Run the session's prepare hook. Only one run at a time. A trigger during a run queues one more.</span></li>
+  <li><b>Before</b><span>Each job's before hook runs (the reporter refreshes categories). If it fails, that collection is skipped this run.</span></li>
+  <li><b>Push</b><span>Send queued ops in order. Later ops on the same record wait. Temporary error: retry later with backoff, up to 6 tries. Conflict or rejected: mark it, then call onFailure.</span></li>
+  <li><b>Pull</b><span>Fetch server rows 100 at a time, cursored by primary key. A row with a pending local op is never overwritten.</span></li>
+  <li><b>Prune</b><span>Apply pulled rows. Delete local rows the server no longer has. Pending creates are kept. Runs in reverse registration order, so child rows go before parents.</span></li>
+  <li><b>Publish</b><span>Update status: pending count, syncing, last sync time, error.</span></li>
+</ol>
+<div class="callouts">
+  <div class="callout"><b>Expired token (401)</b>Refresh once and retry the run. Still expired: the session is cleared and the user signs out.</div>
+  <div class="callout"><b>Temporary push error</b>That collection pauses for the rest of the run, so later writes never overtake an unconfirmed one.</div>
+  <div class="callout"><b>403 on pull</b>The collection's cached rows are cleared and it reports rejected.</div>
+</div>
+
+<h2>4. Record states</h2>
+<div class="chips">
+  <span class="chip ok">synced</span> → local edit → <span class="chip pend">pendingCreate / pendingUpdate / pendingDelete</span> → push succeeds → <span class="chip ok">synced</span>
+</div>
+<table>
+  <tr><th>State</th><th>Meaning</th><th>How it leaves</th></tr>
+  <tr><td><span class="chip ok">synced</span></td><td>Matches the server as of the last sync.</td><td>A local edit makes it pending.</td></tr>
+  <tr><td><span class="chip pend">pending…</span></td><td>Waiting in the outbox.</td><td>Push succeeds → synced. Temporary error → stays pending with a retry time.</td></tr>
+  <tr><td><span class="chip bad">failed</span></td><td>Server rejected the change (permission, bad data), or 6 temporary tries ran out.</td><td><code>retry</code> re-queues it. <code>keepServer</code> discards the local change.</td></tr>
+  <tr><td><span class="chip bad">conflict</span></td><td>The server row changed after this device read it.</td><td><code>keepServer</code> only. Edits are blocked until it is resolved.</td></tr>
+</table>
+
+<h2>5. On-device SQLite layout (one database file per namespace)</h2>
+<div class="cards">
+  <div class="card"><h3 class="mono">ofs_data_&lt;collection&gt;</h3><p>One table per collection. Key: (account_id, record_id). Holds the encrypted payload, sync status, local and server timestamps, server_version, is_deleted, and ref_* foreign-key columns.</p></div>
+  <div class="card"><h3 class="mono">ofs_queue</h3><p>The outbox, in order. operation_id, kind (create / update / delete), encrypted payload, base_version, retry_count, retry_at, status (pending · failed · conflict), last_error.</p></div>
+  <div class="card"><h3 class="mono">ofs_sync</h3><p>One row per account and collection: last successful sync time and the pull cursor.</p></div>
+  <div class="card"><h3 class="mono">ofs_schema</h3><p>Schema version per collection. A version change runs its migrate hook. An older app refuses data from a newer one.</p></div>
+  <div class="card"><h3 class="mono">local_records</h3><p>Legacy v1 store. Kept readable only so old data can be migrated.</p></div>
+</div>
+
+<h2>6. Security and isolation</h2>
+<ul class="plain">
+  <li>Every row is keyed by account_id. Switching accounts bumps a generation, so in-flight work for the old account stops.</li>
+  <li>Each payload is AES-256-GCM encrypted. The record key is bound as additional data, so a ciphertext cannot be moved into another row.</li>
+  <li>The 256-bit key is stored per namespace in flutter_secure_storage.</li>
+  <li>Only foreign-key IDs are stored in plain text, so SQLite can enforce references. Foreign keys are switched on.</li>
+  <li>The app ships only the publishable key. RemoteDatabase refuses any key that is not publishable or anon. Access control comes from the user's JWT and RLS on the server.</li>
+</ul>
+
+<h2>7. Who uses it</h2>
+<table>
+  <tr><th></th><th>Reporter</th><th>Admin</th></tr>
+  <tr><td>Entry point</td><td>main.dart → initializeReporter()</td><td>AdminOffline.start(adminId)</td></tr>
+  <tr><td>Namespace</td><td>Derived from the Supabase project and schema mode</td><td><code>admin</code></td></tr>
+  <tr><td>Collections</td><td>reporter_reports via a SyncJob. reporter_photos is local-only (no job) and cascades from reports.</td><td>Seven admin_* collections via OfflineTable: users, categories, venues, reports, tasks, task_submissions, notifications.</td></tr>
+  <tr><td>Writes</td><td>Custom push for reports.</td><td>None declared, so every offline write is rejected.</td></tr>
+  <tr><td>Session</td><td>SecureReporterSessionStore</td><td>OfflineSession with a token-refresh hook</td></tr>
+</table>
+
+<h2>8. File map (lib/core/offline_first/)</h2>
+<table>
+  <tr><th>File</th><th>Job</th></tr>
+  <tr><td><code>offline_first.dart</code></td><td>Facade. Opens the encrypted database, registers collections, closes everything.</td></tr>
+  <tr><td><code>local_database.dart</code></td><td>SQLite schema and migrations, row storage, outbox, sync cursors.</td></tr>
+  <tr><td><code>local_database_io.dart</code> · <code>local_database_web.dart</code></td><td>Platform SQLite factory and file path (native vs browser).</td></tr>
+  <tr><td><code>local_record_codec.dart</code></td><td>AES-256-GCM for each record.</td></tr>
+  <tr><td><code>offline_repository.dart</code></td><td>OfflineTable config, CRUD, and the push, pull and confirm logic for a table.</td></tr>
+  <tr><td><code>sync_manager.dart</code></td><td>Engine: triggers, single-flight runs, phases, backoff, status. Also defines SyncJob and OfflineSession.</td></tr>
+  <tr><td><code>remote_database.dart</code></td><td>PostgREST client, HTTPS checks, HTTP error mapping.</td></tr>
+  <tr><td><code>main.dart</code></td><td>Reporter startup wiring.</td></tr>
+</table>
+
+<p class="foot">Source: lib/core/offline_first/ (9 files), read from the code on 2026-12-12.</p>
+</main>
+</body>
+</html>
