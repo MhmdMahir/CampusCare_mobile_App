@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/chatbot_service.dart';
+import '../view_models/chat_view_model.dart';
 import 'widgets.dart';
 
 class ChatPanel extends StatefulWidget {
@@ -20,41 +21,29 @@ class _ChatPanelState extends State<ChatPanel> {
     'Who has the most tasks in progress?',
   ];
 
+  late final _model = ChatViewModel(widget.send);
   final _input = TextEditingController();
-  final _messages =
-      <({bool fromUser, String text, List<Map<String, dynamic>> widgets})>[];
-  bool _waiting = false;
 
   @override
   void dispose() {
+    _model.dispose();
     _input.dispose();
     super.dispose();
   }
 
   Future<void> _send(String raw) async {
-    final text = raw.trim();
-    if (text.isEmpty || _waiting) return;
+    if (!_model.canSend(raw)) return;
     _input.clear();
-    setState(() {
-      _messages.add((fromUser: true, text: text, widgets: const []));
-      _waiting = true;
-    });
-    final reply = await (widget.send ?? ChatService().send)(text);
-    if (!mounted) return;
-    setState(() {
-      _messages.add((
-        fromUser: false,
-        text: reply.text,
-        widgets: reply.widgets,
-      ));
-      _waiting = false;
-    });
+    await _model.send(raw);
   }
 
   void _close() => Navigator.maybePop(context);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _model, builder: (c, _) => _scaffold(c));
+
+  Widget _scaffold(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Scaffold(
@@ -101,7 +90,7 @@ class _ChatPanelState extends State<ChatPanel> {
                       ),
               ),
               Expanded(
-                child: _messages.isEmpty
+                child: _model.messages.isEmpty
                     ? Center(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.all(24),
@@ -136,14 +125,14 @@ class _ChatPanelState extends State<ChatPanel> {
                         reverse: true,
                         padding: const EdgeInsets.all(16),
                         children: [
-                          for (final m in _messages.reversed) ...[
+                          for (final m in _model.messages.reversed) ...[
                             for (final w in m.widgets.reversed) _card(w),
                             _bubble(m.fromUser, m.text, scheme),
                           ],
                         ],
                       ),
               ),
-              if (_waiting) const LinearProgressIndicator(),
+              if (_model.waiting) const LinearProgressIndicator(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
                 child: OnlineOnly(
@@ -164,7 +153,7 @@ class _ChatPanelState extends State<ChatPanel> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.send),
-                        onPressed: _waiting || !online
+                        onPressed: _model.waiting || !online
                             ? null
                             : () => _send(_input.text),
                       ),

@@ -5,7 +5,6 @@ import '../../models/task.dart';
 import '../../view_models/create_task_view_model.dart';
 import '../../widgets/widgets.dart';
 
-/// Approve a report by creating a maintenance task for it.
 class CreateTaskFormScreen extends StatefulWidget {
   const CreateTaskFormScreen({super.key, required this.report});
   final Report report;
@@ -60,7 +59,6 @@ class _CreateTaskFormScreenState extends State<CreateTaskFormScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Create task')),
       bottomNavigationBar: BottomActions(
-        onlineOnly: true,
         primary: 'Approve & create task',
         onPrimary: _submit,
       ),

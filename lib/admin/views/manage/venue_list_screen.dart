@@ -1,22 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../repositories/admin_offline.dart';
-import '../../services/manage_service.dart';
+import '../../view_models/manage_list_view_model.dart';
 import 'venue_form_screen.dart';
 import '../../widgets/widgets.dart';
 
-/// Venue map + list shown inside the Manage tab. Tap edits, long-press deletes.
 class VenueListScreen extends StatelessWidget {
   const VenueListScreen({super.key});
 
   @override
   Widget build(BuildContext context) => DbBuilder(
     pullToRefresh: true,
-    load: ManageService.venues,
+    load: const ManageListViewModel().venues,
     builder: (context, venues) => ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 88), // clear the FAB
+      padding: const EdgeInsets.only(bottom: 88),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -36,12 +34,6 @@ class VenueListScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => push(context, VenueFormScreen(venue: v)),
             onLongPress: () async {
-              if (!AdminOffline.online) {
-                return showMessage(
-                  context,
-                  'You’re offline. Connect to delete.',
-                );
-              }
               final ok = await confirmDelete(
                 context,
                 v.label,
@@ -49,14 +41,11 @@ class VenueListScreen extends StatelessWidget {
               );
               if (!ok) return;
               try {
-                await ManageService.deleteVenue(v.id);
+                await const ManageListViewModel().deleteVenue(v.id);
                 if (context.mounted) showMessage(context, 'Venue deleted');
               } catch (_) {
                 if (context.mounted) {
-                  showMessage(
-                    context,
-                    'Couldn’t delete. Check your connection and try again.',
-                  );
+                  showMessage(context, 'Couldn’t delete. Try again.');
                 }
               }
             },

@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../models/report.dart';
 import '../widgets/widgets.dart';
 
-/// Report detail. View-only from Dashboard; the Review flow passes a title
-/// and [bottomBar] with Reject / Approve.
 class ReportDetailScreen extends StatelessWidget {
   const ReportDetailScreen({
     super.key,

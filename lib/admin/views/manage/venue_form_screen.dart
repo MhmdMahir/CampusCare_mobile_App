@@ -6,7 +6,6 @@ import '../../models/venue.dart';
 import '../../view_models/venue_form_view_model.dart';
 import '../../widgets/widgets.dart';
 
-/// Add a venue, or edit [venue] when given.
 class VenueFormScreen extends StatefulWidget {
   const VenueFormScreen({super.key, this.venue});
   final Venue? venue;
@@ -57,7 +56,6 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
         title: Text(widget.venue == null ? 'Add venue' : 'Edit venue'),
       ),
       bottomNavigationBar: BottomActions(
-        onlineOnly: true,
         primary: 'Save venue',
         onPrimary: _save,
       ),

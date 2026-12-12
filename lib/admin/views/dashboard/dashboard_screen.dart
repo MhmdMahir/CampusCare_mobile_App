@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/repositories.dart';
-
-import '../../models/report.dart';
-import '../../models/task.dart';
+import '../../view_models/dashboard_view_model.dart';
 import 'all_reports_screen.dart';
 import 'all_tasks_screen.dart';
 import '../report_detail_screen.dart';
@@ -11,10 +8,8 @@ import '../task_detail_screen.dart';
 import '../../widgets/chat_panel.dart';
 import '../../widgets/widgets.dart';
 import '../../../maintenance/pages/notifications_page.dart';
-import '../../../maintenance/services/notification_service.dart';
 import '../../../maintenance/viewmodels/notifications_view_model.dart';
 import '../../../shared/services/firebase_push_notification_service.dart';
-import '../../../shared/services/supabase_auth_service.dart';
 import '../review/pending_report_detail_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -25,6 +20,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final _model = DashboardViewModel();
   NotificationsViewModel? _notifications;
 
   @override
@@ -34,19 +30,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadNotifications() async {
-    final email = SupabaseAuthService.instance.currentUser?.email;
-    final user = email == null ? null : await Repos.users.getByEmail(email);
-    if (user == null || !mounted) return;
-    setState(() {
-      _notifications = NotificationsViewModel(
-        userId: user.userId,
-        notificationService: NotificationService(),
-        onReportOnly: (id) async {
-          final report = await Repos.reports.getById(id);
-          if (mounted) push(context, PendingReportDetailScreen(report: report));
-        },
-      )..start();
-    });
+    final model = await _model.notifications(
+      onReportOnly: (id) async {
+        final report = await _model.report(id);
+        if (mounted) push(context, PendingReportDetailScreen(report: report));
+      },
+    );
+    if (model == null || !mounted) {
+      model?.dispose();
+      return;
+    }
+    setState(() => _notifications = model);
   }
 
   @override
@@ -99,7 +93,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
               child: Row(
                 children: [
-                  Expanded(child: Text('Hi, Admin', style: text.headlineMedium)),
+                  Expanded(
+                    child: Text('Hi, Admin', style: text.headlineMedium),
+                  ),
                   if (_notifications != null)
                     ListenableBuilder(
                       listenable: _notifications!,
@@ -118,29 +114,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: DbBuilder(
                 pullToRefresh: true,
-                load: () async => (
-                  stats: [
-                    (
-                      await Repos.reports.count(status: ReportStatus.pending),
-                      'Pending reports',
-                    ),
-                    (
-                      await Repos.tasks.count(status: TaskStatus.pendingReview),
-                      'Tasks to review',
-                    ),
-                    (await Repos.reports.count(), 'Total reports'),
-                    (
-                      await Repos.tasks.count(status: TaskStatus.completed),
-                      'Completed tasks',
-                    ),
-                  ],
-                  reports: await Repos.reports.getAll(limit: 2),
-                  tasks: await Repos.tasks.getAll(limit: 2),
-                ),
+                load: _model.summary,
                 builder: (context, data) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Stat tiles: 2 x 2 grid of M3 filled cards
                     GridView(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),

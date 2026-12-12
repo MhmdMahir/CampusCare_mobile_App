@@ -1,21 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../../repositories/admin_offline.dart';
-import '../../services/manage_service.dart';
+import '../../view_models/manage_list_view_model.dart';
 import 'category_form_screen.dart';
 import '../../widgets/widgets.dart';
 
-/// Category list shown inside the Manage tab. Tap edits, long-press deletes.
 class CategoryListScreen extends StatelessWidget {
   const CategoryListScreen({super.key});
 
   @override
   Widget build(BuildContext context) => DbBuilder(
     pullToRefresh: true,
-    load: ManageService.categories,
+    load: const ManageListViewModel().categories,
     builder: (context, categories) => ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 88), // clear the FAB
+      padding: const EdgeInsets.only(bottom: 88),
       children: [
         for (final c in categories)
           ListTile(
@@ -24,12 +22,6 @@ class CategoryListScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => push(context, CategoryFormScreen(category: c)),
             onLongPress: () async {
-              if (!AdminOffline.online) {
-                return showMessage(
-                  context,
-                  'You’re offline. Connect to delete.',
-                );
-              }
               final ok = await confirmDelete(
                 context,
                 c.name,
@@ -37,14 +29,11 @@ class CategoryListScreen extends StatelessWidget {
               );
               if (!ok) return;
               try {
-                await ManageService.deleteCategory(c.id);
+                await const ManageListViewModel().deleteCategory(c.id);
                 if (context.mounted) showMessage(context, 'Category deleted');
               } catch (_) {
                 if (context.mounted) {
-                  showMessage(
-                    context,
-                    'Couldn’t delete. Check your connection and try again.',
-                  );
+                  showMessage(context, 'Couldn’t delete. Try again.');
                 }
               }
             },
