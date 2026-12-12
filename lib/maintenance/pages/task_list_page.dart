@@ -4,8 +4,10 @@ import '../models/maintenance_task.dart';
 import '../models/task_filter.dart';
 import '../viewmodels/task_list_view_model.dart';
 import '../widgets/error_banner.dart';
+import '../widgets/feed_gate.dart';
 import '../widgets/message_view.dart';
 import '../widgets/pullable_message.dart';
+import '../widgets/sync_label.dart';
 
 class TaskListPage extends StatefulWidget {
   const TaskListPage({super.key, required this.viewModel, this.onTaskTap});
@@ -47,22 +49,10 @@ class _TaskListPageState extends State<TaskListPage> {
       body: SafeArea(
         child: ListenableBuilder(
           listenable: _listenable,
-          builder: (context, _) {
-            final feed = _vm.feed;
-            if (!feed.hasLoaded) {
-              if (feed.error != null) {
-                return MessageView(
-                  icon: Icons.cloud_off,
-                  title: 'Could not load tasks',
-                  message: feed.error!,
-                  actionLabel: 'Try again',
-                  onAction: feed.retry,
-                );
-              }
-              return const Center(child: CircularProgressIndicator());
-            }
-            return _buildContent(context);
-          },
+          builder: (context, _) => FeedGate(
+            feed: _vm.feed,
+            builder: _buildContent,
+          ),
         ),
       ),
     );
@@ -81,10 +71,13 @@ class _TaskListPageState extends State<TaskListPage> {
           child: Text('All tasks',
               style: Theme.of(context).textTheme.headlineMedium),
         ),
-        if (feed.error != null)
+        if (feed.bannerMessage != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: ErrorBanner(message: feed.error!, onRetry: feed.retry),
+            child: ErrorBanner(
+              message: feed.bannerMessage!,
+              onRetry: feed.retry,
+            ),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -282,6 +275,7 @@ class _TaskRow extends StatelessWidget {
                     'Overdue',
                     style: textTheme.labelMedium?.copyWith(color: errorColor),
                   ),
+                SyncLabel(task: task),
               ],
             ),
             const Icon(Icons.chevron_right),

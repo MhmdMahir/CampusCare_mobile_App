@@ -4,7 +4,8 @@ import '../models/dashboard_summary.dart';
 import '../models/maintenance_task.dart';
 import '../viewmodels/task_feed_view_model.dart';
 import '../widgets/error_banner.dart';
-import '../widgets/message_view.dart';
+import '../widgets/feed_gate.dart';
+import '../widgets/sync_label.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({
@@ -26,31 +27,20 @@ class DashboardPage extends StatelessWidget {
       body: SafeArea(
         child: ListenableBuilder(
           listenable: feed,
-          builder: (context, _) {
-            if (!feed.hasLoaded) {
-              if (feed.error != null) {
-                return MessageView(
-                  icon: Icons.cloud_off,
-                  title: 'Could not load your tasks',
-                  message: feed.error!,
-                  actionLabel: 'Try again',
-                  onAction: feed.retry,
-                );
-              }
-              return const Center(child: CircularProgressIndicator());
-            }
-            return RefreshIndicator(
+          builder: (context, _) => FeedGate(
+            feed: feed,
+            builder: (context) => RefreshIndicator(
               onRefresh: feed.refresh,
               child: _DashboardContent(
                 userName: userName,
                 summary: feed.summary,
-                error: feed.error,
+                error: feed.bannerMessage,
                 onRetry: feed.retry,
                 onViewAll: onViewAll,
                 onTaskTap: onTaskTap,
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -259,6 +249,7 @@ class _TaskTile extends StatelessWidget {
                     style: textTheme.labelMedium
                         ?.copyWith(color: theme.colorScheme.tertiary),
                   ),
+                SyncLabel(task: task),
               ],
             ),
             const Icon(Icons.chevron_right),

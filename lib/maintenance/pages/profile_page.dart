@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_profile.dart';
+import '../offline/maintenance_offline.dart';
 import '../services/user_service.dart';
 import '../viewmodels/profile_view_model.dart';
 import '../widgets/error_banner.dart';
@@ -14,12 +15,14 @@ class ProfilePage extends StatefulWidget {
     required this.userService,
     this.onLogout,
     this.onTestReminder,
+    this.offline,
   });
 
   final String userId;
   final UserService userService;
   final VoidCallback? onLogout;
   final VoidCallback? onTestReminder;
+  final MaintenanceOffline? offline;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -34,6 +37,7 @@ class _ProfilePageState extends State<ProfilePage> {
     _vm = ProfileViewModel(
       userId: widget.userId,
       userService: widget.userService,
+      offline: widget.offline ?? MaintenanceOffline.current,
     )..load();
   }
 

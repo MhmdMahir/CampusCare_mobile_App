@@ -54,6 +54,83 @@ class TaskService {
     return rows.map(MaintenanceTask.fromMap).toList();
   }
 
+  Stream<void> watchTaskChanges() {
+    return _db
+        .from('tasks')
+        .stream(primaryKey: ['task_id'])
+        .map((_) {});
+  }
+
+  Future<List<Map<String, dynamic>>> fetchWorkerTaskRows(String userId) {
+    return _db
+        .from('tasks')
+        .select(_taskSelect)
+        .or('assigned_to.is.null,assigned_to.eq.$userId')
+        .timeout(_timeout);
+  }
+
+  Future<Map<String, dynamic>?> fetchTaskRow(String taskId) {
+    return _db
+        .from('tasks')
+        .select(_taskSelect)
+        .eq('task_id', taskId)
+        .maybeSingle()
+        .timeout(_timeout);
+  }
+
+  Future<Map<String, Map<String, dynamic>>> fetchLatestSubmissionRows(
+    String userId,
+  ) async {
+    final rows = await _db
+        .from('task_submissions')
+        .select('task_id, $_submissionSelect')
+        .eq('submitted_by', userId)
+        .order('submitted_at', ascending: false)
+        .limit(300)
+        .timeout(_timeout);
+    final latest = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      latest.putIfAbsent(row['task_id'] as String, () => row);
+    }
+    return latest;
+  }
+
+  Future<String> uploadCompletionPhotoAt({
+    required String path,
+    required Uint8List bytes,
+    String? contentType,
+  }) async {
+    await _db.storage
+        .from(completionBucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: contentType ?? 'image/jpeg',
+            upsert: true,
+          ),
+        )
+        .timeout(_uploadTimeout);
+    return path;
+  }
+
+  Future<void> submitCompletionOnce({
+    required String submissionId,
+    required String taskId,
+    required String userId,
+    required String details,
+    required List<String> photoPaths,
+  }) async {
+    await _db.rpc('submit_task_completion_once', params: {
+      'p_submission_id': submissionId,
+      'p_task_id': taskId,
+      'p_submitted_by': userId,
+      'p_details': details,
+      'p_photo_url':
+          photoPaths.length == 1 ? photoPaths.first : jsonEncode(photoPaths),
+    }).timeout(_timeout);
+  }
+
   Future<List<String>> fetchCategoryNames() async {
     final rows = await _db
         .from('categories')

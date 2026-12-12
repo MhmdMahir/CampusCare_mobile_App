@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../shared/services/firebase_push_notification_service.dart';
 import 'models/maintenance_task.dart';
 import 'models/task_filter.dart';
+import 'offline/maintenance_offline.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/notifications_page.dart';
 import 'pages/profile_page.dart';
@@ -21,6 +22,7 @@ import 'utils/errors.dart';
 import 'viewmodels/notifications_view_model.dart';
 import 'viewmodels/task_feed_view_model.dart';
 import 'viewmodels/task_list_view_model.dart';
+import 'widgets/message_view.dart';
 
 class MaintenanceShell extends StatefulWidget {
   const MaintenanceShell({
@@ -45,9 +47,12 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
   final _draftStore = DraftStore();
   final _reminderService = ReminderService();
 
-  late final TaskFeedViewModel _feed;
-  late final TaskListViewModel _taskList;
-  late final NotificationsViewModel _notifications;
+  MaintenanceOffline? _offline;
+  late TaskFeedViewModel _feed;
+  late TaskListViewModel _taskList;
+  late NotificationsViewModel _notifications;
+  bool _ready = false;
+  String? _openError;
 
   int _index = 0;
   bool _remindersReady = false;
@@ -56,29 +61,66 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
   @override
   void initState() {
     super.initState();
-    _feed = TaskFeedViewModel(userId: widget.userId, taskService: _taskService)
-      ..start();
-    _taskList = TaskListViewModel(feed: _feed, taskService: _taskService)
-      ..loadCategories();
-    _notifications = NotificationsViewModel(
-      userId: widget.userId,
-      notificationService: _notificationService,
-    )..start();
-    _feed.addListener(_onTasksChanged);
-    unawaited(_initReminders());
-    final id = pendingTaskId;
-    pendingTaskId = null;
-    if (id != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => openTask(id));
+    unawaited(_open());
+  }
+
+  Future<void> _open() async {
+    try {
+      final offline = await MaintenanceOffline.open(
+        userId: widget.userId,
+        taskService: _taskService,
+        notificationService: _notificationService,
+        userService: _userService,
+      );
+      if (!mounted) {
+        await offline.close();
+        return;
+      }
+      _offline = offline;
+      _feed = TaskFeedViewModel(
+        userId: widget.userId,
+        taskService: _taskService,
+        offline: offline,
+      )..start();
+      _taskList = TaskListViewModel(feed: _feed, taskService: _taskService)
+        ..loadCategories();
+      _notifications = NotificationsViewModel(
+        userId: widget.userId,
+        notificationService: _notificationService,
+        offline: offline,
+      )..start();
+      _feed.addListener(_onTasksChanged);
+      setState(() => _ready = true);
+      unawaited(_initReminders());
+      final id = pendingTaskId;
+      pendingTaskId = null;
+      if (id != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => openTask(id));
+      }
+    } catch (error) {
+      logError('OpenOffline', error);
+      if (mounted) {
+        setState(() {
+          _openError = 'Could not open the tasks saved on this device.';
+        });
+      }
     }
+  }
+
+  void _retryOpen() {
+    setState(() => _openError = null);
+    unawaited(_open());
   }
 
   @override
   void dispose() {
-    _feed.removeListener(_onTasksChanged);
-    _notifications.dispose();
-    _taskList.dispose();
-    _feed.dispose();
+    if (_ready) {
+      _feed.removeListener(_onTasksChanged);
+      _notifications.dispose();
+      _taskList.dispose();
+      _feed.dispose();
+    }
+    unawaited(_offline?.close());
     super.dispose();
   }
 
@@ -177,6 +219,21 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_ready) {
+      return Scaffold(
+        body: SafeArea(
+          child: _openError == null
+              ? const Center(child: CircularProgressIndicator())
+              : MessageView(
+                  icon: Icons.storage_outlined,
+                  title: 'Could not open saved data',
+                  message: _openError!,
+                  actionLabel: 'Try again',
+                  onAction: _retryOpen,
+                ),
+        ),
+      );
+    }
     return Scaffold(
       body: IndexedStack(
         index: _index,
@@ -195,6 +252,7 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
           ProfilePage(
             userId: widget.userId,
             userService: _userService,
+            offline: _offline,
             onLogout: widget.onLogout,
             onTestReminder: kDebugMode && ReminderService.isSupported
                 ? _sendTestReminder

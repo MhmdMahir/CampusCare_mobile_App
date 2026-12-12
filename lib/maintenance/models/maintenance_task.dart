@@ -26,6 +26,8 @@ class TaskStatus {
   }
 }
 
+enum TaskSyncState { synced, waiting, failed }
+
 class MaintenanceTask {
   const MaintenanceTask({
     required this.id,
@@ -44,6 +46,8 @@ class MaintenanceTask {
     this.completedAt,
     this.latitude,
     this.longitude,
+    this.syncState = TaskSyncState.synced,
+    this.syncError,
   });
 
   final String id;
@@ -62,6 +66,8 @@ class MaintenanceTask {
   final DateTime? completedAt;
   final double? latitude;
   final double? longitude;
+  final TaskSyncState syncState;
+  final String? syncError;
 
   factory MaintenanceTask.fromMap(Map<String, dynamic> row) {
     final report = row['report'] as Map<String, dynamic>? ?? const {};
@@ -99,6 +105,35 @@ class MaintenanceTask {
     if (value is String) return DateTime.tryParse(value)?.toLocal();
     return null;
   }
+
+  MaintenanceTask withSync(TaskSyncState state, {String? error}) {
+    return MaintenanceTask(
+      id: id,
+      reportId: reportId,
+      title: title,
+      venueName: venueName,
+      categoryName: categoryName,
+      instructions: instructions,
+      priority: priority,
+      status: status,
+      description: description,
+      photoUrl: photoUrl,
+      assignedTo: assignedTo,
+      dueAt: dueAt,
+      createdAt: createdAt,
+      completedAt: completedAt,
+      latitude: latitude,
+      longitude: longitude,
+      syncState: state,
+      syncError: error,
+    );
+  }
+
+  String? get syncLabel => switch (syncState) {
+        TaskSyncState.synced => null,
+        TaskSyncState.waiting => 'Waiting to sync',
+        TaskSyncState.failed => 'Not sent',
+      };
 
   String get shortId {
     final compact = id.replaceAll('-', '').toUpperCase();

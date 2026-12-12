@@ -11,6 +11,15 @@ class UserService {
 
   static const _timeout = Duration(seconds: 15);
 
+  Future<Map<String, dynamic>> fetchProfileRow(String userId) {
+    return _db
+        .from('users')
+        .select('user_id, name, email, role, created_at')
+        .eq('user_id', userId)
+        .single()
+        .timeout(_timeout);
+  }
+
   Future<UserProfile> fetchProfile(String userId) async {
     final row = await _db
         .from('users')

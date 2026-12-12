@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/completion_draft.dart';
 import '../models/completion_form.dart';
 import '../models/maintenance_task.dart';
+import '../offline/maintenance_offline.dart';
 import '../services/draft_store.dart';
 import '../services/task_service.dart';
 import '../utils/errors.dart';
@@ -26,15 +27,18 @@ class SubmitCompletionViewModel extends BaseViewModel {
     required this.userId,
     required TaskService taskService,
     required DraftStore draftStore,
+    MaintenanceOffline? offline,
     ImagePicker? picker,
   })  : _taskService = taskService,
         _draftStore = draftStore,
+        _offline = offline ?? MaintenanceOffline.current,
         _picker = picker ?? ImagePicker();
 
   final MaintenanceTask task;
   final String userId;
   final TaskService _taskService;
   final DraftStore _draftStore;
+  final MaintenanceOffline? _offline;
   final ImagePicker _picker;
 
   final List<PickedPhoto> _photos = [];
@@ -44,12 +48,15 @@ class SubmitCompletionViewModel extends BaseViewModel {
   bool _dirty = false;
   int _uploadingIndex = 0;
   String? _errorMessage;
+  bool _savedForLater = false;
 
   List<PickedPhoto> get photos => List.unmodifiable(_photos);
   String get details => _details;
   SubmitPhase get phase => _phase;
   int get uploadingIndex => _uploadingIndex;
   String? get errorMessage => _errorMessage;
+  bool get savedForLater => _savedForLater;
+  bool get usesOutbox => _offline != null;
   bool get canAddPhoto => _photos.length < CompletionForm.maxPhotos;
 
   String? get photoError =>
@@ -141,6 +148,9 @@ class SubmitCompletionViewModel extends BaseViewModel {
   }
 
   Future<void> submit() async {
+    final offline = _offline;
+    if (offline != null) return _queue(offline);
+
     _phase = SubmitPhase.submitting;
     _uploadingIndex = 0;
     _errorMessage = null;
@@ -170,6 +180,44 @@ class SubmitCompletionViewModel extends BaseViewModel {
       _phase = SubmitPhase.done;
     } catch (error) {
       logError('Submit', error);
+      try {
+        await saveDraft();
+      } catch (draftError) {
+        logError('SaveDraft', draftError);
+      }
+      _errorMessage = friendlyError(error);
+      _phase = SubmitPhase.failed;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _queue(MaintenanceOffline offline) async {
+    _phase = SubmitPhase.submitting;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await offline.queueSubmission(
+        task: task,
+        details: _details.trim(),
+        photos: [
+          for (final photo in _photos)
+            PendingPhoto(
+              bytes: photo.bytes,
+              name: photo.file.name,
+              mimeType: photo.file.mimeType,
+            ),
+        ],
+      );
+      try {
+        await _draftStore.clear(task.id);
+      } catch (error) {
+        logError('ClearDraft', error);
+      }
+      _dirty = false;
+      _savedForLater = !offline.online;
+      _phase = SubmitPhase.done;
+    } catch (error) {
+      logError('QueueSubmission', error);
       try {
         await saveDraft();
       } catch (draftError) {

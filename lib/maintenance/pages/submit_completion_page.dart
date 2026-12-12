@@ -218,8 +218,10 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
             case SubmitPhase.submitting:
               return _StatusScreen(
                 title: 'Submitting',
-                heading: 'Uploading your work...',
-                message: _vm.uploadingIndex == 0
+                heading: _vm.usesOutbox
+                    ? 'Saving your work...'
+                    : 'Uploading your work...',
+                message: _vm.usesOutbox || _vm.uploadingIndex == 0
                     ? 'Keep the app open.'
                     : 'Photo ${_vm.uploadingIndex} of ${_vm.photos.length}. '
                         'Keep the app open.',
@@ -227,10 +229,18 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
             case SubmitPhase.done:
               return _StatusScreen(
                 title: 'Done',
-                icon: Icons.check,
-                heading: 'Sent for review',
-                message: 'The admin will check your work. You\'ll get a '
-                    'notification when it\'s approved or reopened.',
+                icon: _vm.savedForLater
+                    ? Icons.cloud_upload_outlined
+                    : Icons.check,
+                heading: _vm.savedForLater
+                    ? 'Saved on this device'
+                    : 'Sending for review',
+                message: _vm.savedForLater
+                    ? 'You\'re offline. Your work will be sent to the admin '
+                        'automatically when you\'re back online. The task '
+                        'shows "Waiting to sync" until then.'
+                    : 'Your work is being sent to the admin. You\'ll get a '
+                        'notification when it\'s approved or reopened.',
                 primaryLabel: 'Back to my tasks',
                 onPrimary: () => Navigator.pop(context, true),
               );

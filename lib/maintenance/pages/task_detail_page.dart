@@ -53,7 +53,52 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _retrySubmission() async {
+    try {
+      await _vm.retrySubmission();
+      if (mounted) _showMessage('Trying to send your submission again.');
+    } catch (error) {
+      if (mounted) _showMessage(friendlyError(error));
+    }
+  }
+
+  Future<void> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard this submission?'),
+        content: const Text(
+          'The photos and text you submitted will be deleted from this '
+          'device. You can submit the task again afterwards.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard != true || !mounted) return;
+    try {
+      await _vm.discardSubmission();
+      if (mounted) _showMessage('Submission discarded.');
+    } catch (error) {
+      if (mounted) _showMessage(friendlyError(error));
+    }
+  }
+
   Future<void> _confirmClaim(MaintenanceTask task) async {
+    if (!_vm.online) {
+      _showMessage(
+        'You\'re offline. Connect to the internet to claim this task.',
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -156,6 +201,21 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        if (!_vm.online)
+          const _Banner(
+            message: 'You\'re offline. Showing details saved on this device.',
+          ),
+        if (action == TaskAction.waitingToSync)
+          const _Banner(
+            title: 'Waiting to sync',
+            message: 'Your submission is saved on this device and will be '
+                'sent automatically when you\'re back online.',
+          ),
+        if (action == TaskAction.notSent)
+          _Banner(
+            title: 'Your submission wasn\'t sent',
+            message: task.syncError ?? 'Something went wrong. Try again.',
+          ),
         if (task.status == TaskStatus.rework)
           _Banner(
             title: 'Reopened by admin',
@@ -189,7 +249,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         InfoRow(label: 'Priority', value: task.priorityLabel),
         if (task.dueAt != null)
           InfoRow(label: 'Due date', value: formatDate(task.dueAt!)),
-        if (submission?.submittedAt != null && task.status != TaskStatus.open)
+        if (submission?.submittedAt != null &&
+            task.status != TaskStatus.open &&
+            _vm.pendingDetails == null)
           InfoRow(
             label: 'Submitted',
             value: formatDateTime(submission!.submittedAt!),
@@ -208,14 +270,26 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           ),
         ],
         const SizedBox(height: 16),
-        _PhotoBox(url: detail.reportPhotoUrl, placeholder: 'No report photo'),
+        _PhotoBox(
+          url: detail.reportPhotoUrl,
+          placeholder: task.photoUrl != null && !_vm.online
+              ? 'Photo shows when you\'re online'
+              : 'No report photo',
+        ),
         _Section(
           title: 'Description',
           body: task.description.isEmpty ? 'No description.' : task.description,
         ),
         if (task.instructions.isNotEmpty)
           _Section(title: 'Instructions from admin', body: task.instructions),
-        if (submission != null && action != TaskAction.claim)
+        if (_vm.pendingDetails != null)
+          _Section(
+            title: 'Your submission (not sent yet)',
+            body: _vm.pendingDetails!,
+          ),
+        if (submission != null &&
+            action != TaskAction.claim &&
+            _vm.pendingDetails == null)
           _SubmissionSection(
             task: task,
             submission: submission,
@@ -249,6 +323,29 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         );
       case TaskAction.pendingReview:
         button = const FilledButton(onPressed: null, child: Text('Pending review'));
+      case TaskAction.waitingToSync:
+        button = const FilledButton(
+          onPressed: null,
+          child: Text('Waiting to sync'),
+        );
+      case TaskAction.notSent:
+        button = Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _vm.isUpdatingSync ? null : _confirmDiscard,
+                child: const Text('Discard'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                onPressed: _vm.isUpdatingSync ? null : _retrySubmission,
+                child: const Text('Retry sending'),
+              ),
+            ),
+          ],
+        );
       case TaskAction.closed:
         button = const FilledButton(onPressed: null, child: Text('Task closed'));
       case TaskAction.unavailable:

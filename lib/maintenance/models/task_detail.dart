@@ -1,7 +1,15 @@
 import 'maintenance_task.dart';
 import 'task_submission.dart';
 
-enum TaskAction { claim, submit, pendingReview, closed, unavailable }
+enum TaskAction {
+  claim,
+  submit,
+  pendingReview,
+  waitingToSync,
+  notSent,
+  closed,
+  unavailable,
+}
 
 class TaskDetail {
   const TaskDetail({
@@ -17,6 +25,8 @@ class TaskDetail {
   final List<String> submissionPhotoUrls;
 
   TaskAction actionFor(String userId) {
+    if (task.syncState == TaskSyncState.waiting) return TaskAction.waitingToSync;
+    if (task.syncState == TaskSyncState.failed) return TaskAction.notSent;
     if (task.isAvailable) return TaskAction.claim;
     if (task.assignedTo != userId) return TaskAction.unavailable;
     switch (task.status) {

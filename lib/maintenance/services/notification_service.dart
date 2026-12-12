@@ -21,6 +21,25 @@ class NotificationService {
         .map((rows) => rows.map(AppNotification.fromMap).toList());
   }
 
+  Stream<void> watchChanges(String userId) {
+    return _db
+        .from('notifications')
+        .stream(primaryKey: ['notification_id'])
+        .eq('recipient_id', userId)
+        .map((_) {});
+  }
+
+  Future<List<Map<String, dynamic>>> fetchNotificationRows(String userId) {
+    return _db
+        .from('notifications')
+        .select(
+            'notification_id, recipient_id, report_id, type, message, is_read, created_at')
+        .eq('recipient_id', userId)
+        .order('created_at', ascending: false)
+        .limit(pageSize)
+        .timeout(_timeout);
+  }
+
   Future<void> markRead(String notificationId) async {
     await _db
         .from('notifications')
