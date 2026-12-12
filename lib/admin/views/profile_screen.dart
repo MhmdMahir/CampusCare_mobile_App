@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../repositories/admin_offline.dart';
 import '../repositories/repositories.dart';
+import '../view_models/admin_session_view_model.dart';
 import '../../shared/screens/login_screen.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import '../widgets/widgets.dart';
@@ -35,7 +35,7 @@ class ProfileScreen extends StatelessWidget {
         (_) => false,
       );
     }
-    await AdminOffline.stop();
+    await AdminSessionViewModel().stop();
   }
 
   @override
