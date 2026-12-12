@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../shared/services/supabase_auth_service.dart';
 import '../models/maintenance_task.dart';
 import '../models/user_profile.dart';
 
@@ -40,5 +41,5 @@ class UserService {
     return rows.length;
   }
 
-  Future<void> signOut() => _db.auth.signOut();
+  Future<void> signOut() => SupabaseAuthService.instance.signOut();
 }
