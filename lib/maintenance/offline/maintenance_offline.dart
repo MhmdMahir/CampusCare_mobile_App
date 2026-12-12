@@ -6,7 +6,7 @@ import 'package:sqflite_common/sqlite_api.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../core/offline_first/offline_first.dart';
+import '../../shared/data_management/offline_first.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import '../models/app_notification.dart';
 import '../models/maintenance_task.dart';

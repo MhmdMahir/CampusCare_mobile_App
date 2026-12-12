@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../core/offline_first/offline_first.dart';
+import '../../shared/data_management/offline_first.dart';
 import '../repositories/admin_data_operation.dart';
 import '../repositories/admin_session.dart';
 

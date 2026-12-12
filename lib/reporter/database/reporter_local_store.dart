@@ -4,8 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../core/offline_first/offline_first.dart';
-import '../../core/offline_first/local_record_codec.dart';
+import '../../shared/data_management/offline_first.dart';
+import '../../shared/data_management/local_record_codec.dart';
 import '../models/assigned_location.dart';
 import '../models/campus_reports.dart';
 import '../models/pending_operation.dart';

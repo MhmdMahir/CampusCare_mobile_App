@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/offline_first/offline_first.dart';
+import '../../shared/data_management/offline_first.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import 'admin_data_operation.dart';
 

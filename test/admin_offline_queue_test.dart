@@ -6,8 +6,8 @@ import 'package:campus_care_app/admin/models/task.dart';
 import 'package:campus_care_app/admin/repositories/admin_data_operation.dart';
 import 'package:campus_care_app/admin/repositories/admin_data_entity.dart';
 import 'package:campus_care_app/admin/repositories/admin_session.dart';
-import 'package:campus_care_app/core/offline_first/local_record_codec.dart';
-import 'package:campus_care_app/core/offline_first/offline_first.dart';
+import 'package:campus_care_app/shared/data_management/local_record_codec.dart';
+import 'package:campus_care_app/shared/data_management/offline_first.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

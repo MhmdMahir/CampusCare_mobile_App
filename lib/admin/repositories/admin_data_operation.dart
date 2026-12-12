@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:sqflite_common/sqlite_api.dart';
 import 'package:uuid/uuid.dart';
-import '../../core/offline_first/offline_first.dart';
+import '../../shared/data_management/offline_first.dart';
 import '../../shared/models/app_user.dart';
 import '../models/category.dart';
 import '../models/report.dart';

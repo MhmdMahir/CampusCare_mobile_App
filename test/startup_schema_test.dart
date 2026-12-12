@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:campus_care_app/core/offline_first/main.dart';
-import 'package:campus_care_app/core/offline_first/offline_first.dart';
+import 'package:campus_care_app/shared/data_management/main.dart';
+import 'package:campus_care_app/shared/data_management/offline_first.dart';
 import 'package:campus_care_app/reporter/database/reporter_local_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';

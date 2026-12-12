@@ -12,7 +12,7 @@ CampusCare opens one encrypted SQLite database and starts one foreground synchro
 | `sync_manager.dart` | Connectivity, foreground timers, app resume, single-flight synchronization, queue processing, backoff, and status |
 | `offline_repository.dart` | Table configuration, cached reads, atomic writes, Supabase mapping, and conflict recovery |
 
-All five files are under [lib/core/offline_first](../lib/core/offline_first). Platform-specific files open SQLite via FFI on native builds and the SQLite worker on web. `lib/main.dart` reuses Reporter's authenticated connection. `OfflineFirst.initialize` opens SQLite automatically. The existing Auth service signs in and restores, renews, and ends the active session. Register any additional collections in startup before exposing the associated screens.
+All five files are under [lib/shared/data_management](../lib/shared/data_management). Platform-specific files open SQLite via FFI on native builds and the SQLite worker on web. `lib/main.dart` reuses Reporter's authenticated connection. `OfflineFirst.initialize` opens SQLite automatically. The existing Auth service signs in and restores, renews, and ends the active session. Register any additional collections in startup before exposing the associated screens.
 
 ## SQLite and the Reporter schema
 
@@ -43,7 +43,7 @@ Start from an existing table or RPC where you have verified the authorized field
 
 ```dart
 // Previously: supabase.from('campus_reports').select()
-import 'package:campus_care_app/core/offline_first/offline_first.dart';
+import 'package:campus_care_app/shared/data_management/offline_first.dart';
 
 Future<void> registerStandaloneReportReads() async {
   await OfflineFirst.instance.registerTable(
@@ -148,11 +148,11 @@ Register an `OfflineSchema` and `SyncJob` with `OfflineFirst.registerCustom`. Th
 
 Run `flutter pub get`, `dart format lib test`, `flutter analyze`, `flutter test`, and `flutter build apk --debug` with the Android SDK present. Flutter tests use a real SQLite file and mocked Supabase responses. The SQL suites in `backend/tests` roll back their fixtures and should run on disposable PostgreSQL instances with the matching contracts.
 
-The application launcher in `lib/core/offline_first/main.dart` includes the team project URL and its public publishable key. Every authorized data request uses the signed-in user's token and Supabase RLS. Keep service-role keys and account passwords out of the app and repository. SQLite encrypts cached sensitive payloads and scopes records to the account. An offline user may see their cached snapshot until the server communicates a permission change.
+The application launcher in `../lib/shared/data_management` includes the team project URL and its public publishable key. Every authorized data request uses the signed-in user's token and Supabase RLS. Keep service-role keys and account passwords out of the app and repository. SQLite encrypts cached sensitive payloads and scopes records to the account. An offline user may see their cached snapshot until the server communicates a permission change.
 
 ```sh
 flutter pub get
 flutter run
 ```
 
-Use `flutter run -t lib/core/offline_first/main.dart` to target the launcher directly. To run against staging, override both `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. [Device acceptance test matrix](REPORTER_TEST_MATRIX.md)
+Use `flutter run -t lib/shared/data_management/main.dart` to target the launcher directly. To run against staging, override both `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. [Device acceptance test matrix](REPORTER_TEST_MATRIX.md)

@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../admin/repositories/admin_data_entity.dart';
 import '../../admin/views/admin_main_page.dart';
 import '../models/app_user.dart';
-import '../../core/offline_first/main.dart' show initializeReporter;
+import '../data_management/main.dart' show initializeReporter;
 import '../../reporter/views/reporter_home.dart';
 import '../services/supabase_auth_service.dart';
 import '../../maintenance/maintenance_shell.dart';
