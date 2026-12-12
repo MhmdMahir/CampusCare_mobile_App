@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 780" width="1500" height="780" font-family="Roboto, Helvetica, Arial, sans-serif">
+  <rect width="1500" height="780" fill="#eaeef3"/>
+
+  <g fill="#5b5bd6" font-size="20">
+    <text x="20" y="68">App entry</text>
+    <text x="20" y="168">Setup</text>
+    <text x="20" y="262">Module data</text>
+    <text x="20" y="286">(per module)</text>
+    <text x="20" y="480">Offline engine</text>
+    <text x="20" y="504">(shared)</text>
+    <text x="20" y="694">Backend</text>
+  </g>
+
+  <rect x="180" y="322" width="750" height="312" rx="14" fill="#dfe4ec"/>
+
+  <g fill="#3f4451">
+    <path id="arr" d="M290 0h8v14h6L294 28 280 14h6z" transform="translate(0 98)"/>
+    <use href="#arr" x="522"/>
+    <use href="#arr" x="0" y="100"/><use href="#arr" x="522" y="100"/>
+    <use href="#arr" x="0" y="206"/><use href="#arr" x="522" y="206"/>
+    <use href="#arr" x="261" y="418"/>
+    <use href="#arr" x="261" y="526"/>
+    <path d="M555 402l10 12h-6v12h6l-10 12-10-12h6v-12h-6z"/>
+  </g>
+
+  <g stroke-width="2.5">
+    <g fill="#f6f8fe" stroke="#5b8def">
+      <rect x="169" y="30" width="250" height="64" rx="10"/>
+      <rect x="691" y="30" width="250" height="64" rx="10"/>
+      <rect x="169" y="130" width="772" height="64" rx="10"/>
+    </g>
+    <g fill="#f1fbf4" stroke="#2f9e57">
+      <rect x="169" y="230" width="250" height="64" rx="10"/>
+      <rect x="691" y="230" width="250" height="64" rx="10"/>
+      <rect x="194" y="336" width="722" height="64" rx="10"/>
+      <rect x="194" y="440" width="722" height="72" rx="10"/>
+    </g>
+    <g fill="#fff6ee" stroke="#e0792b">
+      <rect x="194" y="548" width="722" height="72" rx="10"/>
+      <rect x="194" y="656" width="722" height="64" rx="10"/>
+    </g>
+  </g>
+
+  <g text-anchor="middle" fill="#3f4451">
+    <g font-size="19">
+      <text x="294" y="60">Reporter</text><text x="816" y="60">Admin</text>
+      <text x="555" y="160">OfflineFirst</text>
+      <text x="294" y="260">SyncJob</text><text x="816" y="260">OfflineRepository</text>
+      <text x="555" y="366">LocalDatabase</text>
+      <text x="555" y="470">SyncManager</text>
+      <text x="555" y="578">RemoteDatabase</text>
+      <text x="555" y="686">Supabase</text>
+    </g>
+    <g font-size="13" fill="#6b7280">
+      <text x="294" y="80">Entry: initializeReporter()</text><text x="816" y="80">Entry: AdminSessionViewModel.start()</text>
+      <text x="555" y="180">Used to open the local database and register collections</text>
+      <text x="294" y="280">Used for the reporter's custom sync</text><text x="816" y="280">Used for admin's read cache</text>
+      <text x="555" y="386">Used to store data on the device (SQLite, encrypted)</text>
+      <text x="555" y="494">Used to send and fetch data when online</text>
+      <text x="555" y="602">Used to talk to the online database</text>
+      <text x="555" y="706">Used for online data and login</text>
+    </g>
+  </g>
+
+  <g font-size="14" font-weight="700" text-anchor="middle" fill="#fff">
+    <g fill="#5b5bd6">
+      <circle cx="324" cy="112" r="12"/><circle cx="324" cy="318" r="12"/>
+      <circle cx="595" cy="420" r="12"/><circle cx="595" cy="530" r="12"/><circle cx="595" cy="638" r="12"/>
+    </g>
+    <text x="324" y="117">1</text><text x="324" y="323">2</text>
+    <text x="595" y="425">3</text><text x="595" y="535">4</text><text x="595" y="643">5</text>
+  </g>
+
+  <g stroke="#3f4451" stroke-width="1.5">
+    <line x1="1000" y1="40" x2="1000" y2="116"/><line x1="1000" y1="236" x2="1000" y2="312"/>
+    <line x1="1000" y1="392" x2="1000" y2="452"/><line x1="1000" y1="502" x2="1000" y2="578"/>
+    <line x1="1000" y1="612" x2="1000" y2="688"/>
+  </g>
+  <g fill="#5b5bd6">
+    <circle cx="1026" cy="52" r="12"/><circle cx="1026" cy="248" r="12"/><circle cx="1026" cy="404" r="12"/>
+    <circle cx="1026" cy="514" r="12"/><circle cx="1026" cy="624" r="12"/>
+  </g>
+  <g font-size="14" font-weight="700" text-anchor="middle" fill="#fff">
+    <text x="1026" y="57">1</text><text x="1026" y="253">2</text><text x="1026" y="409">3</text>
+    <text x="1026" y="519">4</text><text x="1026" y="629">5</text>
+  </g>
+  <g font-size="16" fill="#3f4451">
+    <text x="1050" y="50">Each module starts OfflineFirst and registers its</text>
+    <text x="1050" y="74">collections. Screens then read local data only,</text>
+    <text x="1050" y="98">never the network.</text>
+    <text x="1050" y="246">Reporter: a new report is saved locally and queued</text>
+    <text x="1050" y="270">in the outbox in one transaction. Works offline.</text>
+    <text x="1050" y="294">Admin: no queue. Reads the local cache only.</text>
+    <text x="1050" y="402">SyncManager wakes on a write, a 30 s timer, app resume</text>
+    <text x="1050" y="426">or reconnect. Offline: reporter ops wait in the outbox.</text>
+    <text x="1050" y="512">Back online: run the before hook, push the outbox in</text>
+    <text x="1050" y="536">order (reporter reads the report back to confirm),</text>
+    <text x="1050" y="560">then pull fresh server rows.</text>
+    <text x="1050" y="622">Supabase checks the user's JWT and RLS. Reporter: the</text>
+    <text x="1050" y="646">local row becomes synced and the op is removed.</text>
+    <text x="1050" y="670">Admin: writes go here directly, then trigger a pull.</text>
+  </g>
+
+  <g font-size="13" fill="#3f4451">
+    <rect x="180" y="750" width="12" height="12" rx="3" fill="#f1fbf4" stroke="#2f9e57" stroke-width="2"/>
+    <text x="198" y="761">works offline (on device)</text>
+    <rect x="380" y="750" width="12" height="12" rx="3" fill="#fff6ee" stroke="#e0792b" stroke-width="2"/>
+    <text x="398" y="761">needs network</text>
+  </g>
+</svg>
