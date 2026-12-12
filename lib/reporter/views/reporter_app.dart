@@ -5,7 +5,6 @@ import '../services/reporter_repository.dart';
 import '../view_models/reporter_session_view_model.dart';
 import '../widgets/reporter_design.dart';
 import 'reporter_home.dart';
-import 'registration_page.dart';
 
 class ReporterApp extends StatefulWidget {
   const ReporterApp({super.key, required this.repository});
@@ -113,29 +112,8 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
 
   Future<void> _signIn() => widget.model.signIn(_email.text, _password.text);
 
-  void _forgotPassword(ReporterAccountActions repository) {
-    Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _PasswordRecovery(
-          repository: repository,
-          initialEmail: _email.text.trim(),
-        ),
-      ),
-    ).then((changed) {
-      if (mounted && changed == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password changed. Sign in with your new password.'),
-          ),
-        );
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final repository = widget.repository;
     return Scaffold(
       appBar: reporterHeader(
         'Campus Facility Report',
@@ -211,51 +189,11 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
                     ],
                   ),
                 ),
-                if (repository is ReporterAccountActions)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _loading
-                          ? null
-                          : () => _forgotPassword(
-                              repository as ReporterAccountActions,
-                            ),
-                      child: const Text('Forgot password?'),
-                    ),
-                  ),
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: _loading ? null : _signIn,
                   child: Text(_loading ? 'Signing in…' : 'Sign in'),
                 ),
-                if (repository is ReporterAccountActions)
-                  TextButton(
-                    onPressed: _loading
-                        ? null
-                        : () async {
-                            final registered = await Navigator.push<bool>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => RegistrationPage(
-                                  accounts:
-                                      repository as ReporterAccountActions,
-                                  initialEmail: _email.text.trim(),
-                                ),
-                              ),
-                            );
-                            if (!context.mounted || registered != true) {
-                              return;
-                            }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Registration requested. Follow any confirmation email and ask your campus administrator to enable your profile.',
-                                ),
-                              ),
-                            );
-                          },
-                    child: const Text('Create an account'),
-                  ),
                 if (_error case final error?) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -278,139 +216,4 @@ class _ReporterSignInState extends State<_ReporterSignIn> {
       ),
     );
   }
-}
-
-class _PasswordRecovery extends StatefulWidget {
-  const _PasswordRecovery({
-    required this.repository,
-    required this.initialEmail,
-  });
-  final ReporterAccountActions repository;
-  final String initialEmail;
-
-  @override
-  State<_PasswordRecovery> createState() => _PasswordRecoveryState();
-}
-
-class _PasswordRecoveryState extends State<_PasswordRecovery> {
-  late final _email = TextEditingController(text: widget.initialEmail);
-  final _code = TextEditingController();
-  final _password = TextEditingController();
-  String? _error;
-  bool _sent = false;
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _code.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  Future<void> _run({required bool resetting}) async {
-    final email = _email.text.trim();
-    final code = _code.text.trim();
-    if (!email.contains('@') ||
-        (resetting && (code.isEmpty || _password.text.length < 6))) {
-      setState(
-        () => _error = resetting
-            ? 'Enter the emailed code and a password of at least six characters.'
-            : 'Enter your campus email.',
-      );
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      if (resetting) {
-        await widget.repository.resetPassword(email, code, _password.text);
-        if (mounted) Navigator.pop(context, true);
-      } else {
-        await widget.repository.requestPasswordReset(email);
-        if (mounted) {
-          setState(() {
-            _sent = true;
-            _code.clear();
-          });
-        }
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _error = error is ReporterException
-              ? error.message
-              : 'Could not connect. Try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: reporterHeader(
-      'Reset password',
-      'Campus account recovery',
-      onBack: () => Navigator.maybePop(context),
-    ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            enabled: !_busy && !_sent,
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Campus email'),
-          ),
-          const SizedBox(height: 12),
-          if (_sent) ...[
-            const Text(
-              'If the account is registered, check your email for a recovery code.',
-              style: reporterCaption,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              enabled: !_busy,
-              controller: _code,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Recovery code'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              enabled: !_busy,
-              controller: _password,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (_error case final error?)
-            Text(
-              error,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          FilledButton(
-            onPressed: _busy ? null : () => _run(resetting: _sent),
-            child: Text(
-              _busy
-                  ? 'Please wait…'
-                  : _sent
-                  ? 'Change password'
-                  : 'Send recovery code',
-            ),
-          ),
-          if (_sent)
-            TextButton(
-              onPressed: _busy ? null : () => _run(resetting: false),
-              child: const Text('Resend code'),
-            ),
-        ],
-      ),
-    ),
-  );
 }

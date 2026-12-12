@@ -11,8 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,60 +35,15 @@ void main() {
     },
   );
 
-  testWidgets('Registration validates credentials and returns to sign-in', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    var signups = 0;
-    final client = MockClient((request) async {
-      expect(request.url.path, '/auth/v1/signup');
-      expect(request.body, contains('reporter@example.invalid'));
-      signups++;
-      return http.Response('{}', 200);
-    });
-    addTearDown(client.close);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: reporterTheme(),
-        home: ReporterApp(
-          repository: SharedReporterRepository(
-            'https://example.invalid',
-            'sb_publishable_test',
-            client: client,
-          ),
-        ),
-      ),
-    );
-    Future<void> tap(String label) async {
-      final target = find.text(label);
-      await tester.ensureVisible(target);
-      await tester.tap(target);
-      await tester.pumpAndSettle();
-    }
-
-    await tap('Create an account');
-    expect(find.text('Create account'), findsOneWidget);
-    await tap('Register');
-    expect(find.text('Enter a valid campus email.'), findsOneWidget);
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'reporter@example.invalid');
-    await tester.enterText(fields.at(1), 'test-password');
-    await tester.enterText(fields.at(2), 'test-password');
-    await tap('Register');
-    expect(signups, 1);
-    expect(find.text('Sign in'), findsOneWidget);
-    expect(find.textContaining('Registration requested.'), findsOneWidget);
-  });
-
   testWidgets('Campus map stays in bounds and opens a venue report', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final library = campus.venues.firstWhere((venue) => venue.name == 'Library');
+    final library = campus.venues.firstWhere(
+      (venue) => venue.name == 'Library',
+    );
     final assignedMap = campus.withVenues([library]);
     final report = CampusReport(
       ReportDraft(
@@ -118,7 +71,9 @@ void main() {
         ),
       ),
     );
-    final map = tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+    final map = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
     map.move(const LatLng(3.219, 101.737), 18);
     await tester.pump();
     expect(assignedMap.contains(map.camera.center), isTrue);
@@ -247,7 +202,10 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tester.enterText(find.byType(TextField).at(0), 'reporter@example.invalid');
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        'reporter@example.invalid',
+      );
       await tester.enterText(find.byType(TextField).at(1), 'test-password');
       await tap(find.text('Sign in'));
       expect(find.text('Welcome, Campus Reporter'), findsOneWidget);
@@ -277,10 +235,7 @@ class _MemoryRepository implements ReporterRepository {
   Future<List<AssignedLocation>> assignedLocations() async => const [];
 
   @override
-  Future<Reporter> signIn({
-    String email = '',
-    String password = '',
-  }) async => (
+  Future<Reporter> signIn({String email = '', String password = ''}) async => (
     email: email,
     id: 'reporter-id',
     role: ReporterRole.student,
