@@ -151,21 +151,6 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
     }
   }
 
-  Future<void> _sendTestReminder() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await _reminderService.sendTestReminder();
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Test reminder scheduled for 10 seconds from now.'),
-      ));
-    } catch (error) {
-      logError('TestReminder', error);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not schedule a reminder.')),
-      );
-    }
-  }
-
   void _goTo(int index) {
     if (_index == index) return;
     setState(() => _index = index);
@@ -254,9 +239,6 @@ class _MaintenanceShellState extends State<MaintenanceShell> {
             userService: _userService,
             offline: _offline,
             onLogout: widget.onLogout,
-            onTestReminder: kDebugMode && ReminderService.isSupported
-                ? _sendTestReminder
-                : null,
           ),
         ],
       ),
