@@ -7,8 +7,8 @@ import '../report_detail_screen.dart';
 import '../task_detail_screen.dart';
 import '../../widgets/chat_panel.dart';
 import '../../widgets/widgets.dart';
-import '../../../maintenance/pages/notifications_page.dart';
-import '../../../maintenance/viewmodels/notifications_view_model.dart';
+import '../../../maintenance/views/notifications_page.dart';
+import '../../../maintenance/view_models/notifications_view_model.dart';
 import '../../../shared/services/firebase_push_notification_service.dart';
 import '../review/pending_report_detail_screen.dart';
 

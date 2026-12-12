@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/maintenance_task.dart';
 import '../models/task_filter.dart';
-import '../viewmodels/task_list_view_model.dart';
+import '../view_models/task_list_view_model.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/feed_gate.dart';
 import '../widgets/message_view.dart';

@@ -6,7 +6,7 @@ import '../models/task_submission.dart';
 import '../services/task_service.dart';
 import '../utils/date_format.dart';
 import '../utils/errors.dart';
-import '../viewmodels/task_detail_view_model.dart';
+import '../view_models/task_detail_view_model.dart';
 import '../widgets/info_row.dart';
 import '../widgets/message_view.dart';
 

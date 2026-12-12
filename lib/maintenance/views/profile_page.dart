@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
 import '../offline/maintenance_offline.dart';
 import '../services/user_service.dart';
-import '../viewmodels/profile_view_model.dart';
+import '../view_models/profile_view_model.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/info_row.dart';
 import '../widgets/message_view.dart';

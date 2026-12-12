@@ -1,5 +1,5 @@
 import '../../maintenance/services/notification_service.dart';
-import '../../maintenance/viewmodels/notifications_view_model.dart';
+import '../../maintenance/view_models/notifications_view_model.dart';
 import '../../shared/services/supabase_auth_service.dart';
 import '../models/report.dart';
 import '../models/task.dart';

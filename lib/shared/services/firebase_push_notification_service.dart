@@ -10,7 +10,7 @@ import '../../admin/repositories/admin_data_entity.dart';
 import '../../admin/views/review/pending_report_detail_screen.dart';
 import '../../admin/views/review/pending_task_detail_screen.dart';
 import '../../admin/views/task_detail_screen.dart';
-import '../../maintenance/pages/task_detail_page.dart';
+import '../../maintenance/views/task_detail_page.dart';
 import '../../maintenance/services/task_service.dart';
 import '../models/app_user.dart';
 import '../../admin/models/task.dart';
