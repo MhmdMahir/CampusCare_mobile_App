@@ -13,7 +13,7 @@ Run `flutter pub get` and `flutter run`. The launcher uses the team's Supabase p
 | REP-02 | Draft recovery | Enter report details and leave the form before submitting. Reopen **New report** after restarting. | The draft reappears with the saved inputs. |
 | REP-03 | Online submission | Submit a report with a unique title and one valid photo. Open **My reports**, then open the report detail. | The report appears in history, sync confirms it once, and the online attachment is viewable. |
 | REP-04 | Search and status | Find a report by title or reference. Have a staging admin update its status, then run **Sync now** and apply a status filter. | Search finds the report, the updated status arrives from the server, and the filter matches it. |
-| REP-05 | Resolved feedback | Open a resolved report. Test rating and one submission on a project with the Reporter RPC contract. | One permitted entry is accepted. The team project's direct-table mode keeps feedback unavailable. |
+| REP-05 | Resolved report | Open a resolved report from **My reports**. | The outcome, issue details, and available photos are visible. |
 | MAP-01 | Campus map | Open **Campus Issue Map**, search for a venue with coordinates, tap its marker, and open the reports for that venue. | The expected venue and authorized reports are shown. |
 | MAP-02 | Report from a map location | Select a venue marker and tap **New report** from its details. Review the location before submitting. | The selected venue carries into the report form and remains subject to the project's location rules. |
 | OFS-01 | Offline submission | Sync online first, then go offline. Submit a new report with a unique title and restart offline. | The report appears in **My reports** and remains queued across the restart. |

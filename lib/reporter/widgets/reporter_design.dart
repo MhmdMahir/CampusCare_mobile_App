@@ -5,77 +5,12 @@ import 'package:flutter/material.dart';
 import '../models/campus_reports.dart';
 
 const reporterPrimary = Color(0xff4c5fc1);
-const reporterSurface = Color(0xfff8f9ff);
 const reporterInk = Color(0xff1b1b21);
 const reporterMuted = Color(0xff686b78);
 const reporterTint = Color(0xffe5e9ff);
 const reporterOutline = Color(0xffdee1ed);
 const reporterSuccess = Color(0xffdcefe2);
 const reporterSuccessInk = Color(0xff236d46);
-
-ThemeData reporterTheme() {
-  final colors =
-      ColorScheme.fromSeed(
-        seedColor: reporterPrimary,
-        surface: reporterSurface,
-      ).copyWith(
-        primary: reporterPrimary,
-        onPrimary: Colors.white,
-        primaryContainer: reporterTint,
-        onPrimaryContainer: reporterPrimary,
-        secondaryContainer: reporterTint,
-        onSecondaryContainer: reporterPrimary,
-        onSurface: reporterInk,
-        onSurfaceVariant: reporterMuted,
-        outlineVariant: reporterOutline,
-      );
-
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: colors,
-    fontFamily: 'Inter',
-    scaffoldBackgroundColor: reporterSurface,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
-      foregroundColor: reporterInk,
-      surfaceTintColor: Colors.transparent,
-      titleTextStyle: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 22,
-        fontWeight: FontWeight.w600,
-        color: reporterInk,
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      isDense: true,
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    ),
-    chipTheme: const ChipThemeData(shape: StadiumBorder()),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      height: 74,
-      indicatorColor: reporterTint,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => TextStyle(
-          fontSize: 10,
-          color: states.contains(WidgetState.selected)
-              ? reporterPrimary
-              : reporterMuted,
-        ),
-      ),
-    ),
-    dividerColor: reporterOutline,
-  );
-}
 
 PreferredSizeWidget reporterHeader(
   String title,

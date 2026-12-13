@@ -314,9 +314,7 @@ class _ReporterHomeState extends State<ReporterHome> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            operation.kind == SyncOperationKind.report
-                                ? operation.draft.title
-                                : 'Feedback · ${reportReference(operation.reportId)}',
+                            operation.draft.title,
                           ),
                           Text(
                             operation.error ?? 'Waiting to sync',
@@ -886,7 +884,7 @@ class _ReporterHomeState extends State<ReporterHome> {
   Widget _dashboard() {
     final (title, subtitle) = switch (_model.tab) {
       1 => ('My reports', 'Track all the issues you reported'),
-      3 => ('My profile', 'Account and notification preferences'),
+      3 => ('My profile', 'Account and notifications'),
       _ => ('CampusCare', 'Welcome, $_displayName'),
     };
     return Scaffold(

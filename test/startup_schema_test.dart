@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:campus_care_app/shared/data_management/main.dart';
+import 'package:campus_care_app/shared/data_management/reporter_startup.dart';
 import 'package:campus_care_app/shared/data_management/offline_first.dart';
 import 'package:campus_care_app/reporter/database/reporter_local_store.dart';
 import 'package:flutter/services.dart';

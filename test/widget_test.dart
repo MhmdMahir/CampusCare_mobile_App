@@ -1,13 +1,11 @@
 import 'package:campus_care_app/reporter/models/assigned_location.dart';
 import 'package:campus_care_app/reporter/models/campus_reports.dart';
-import 'package:campus_care_app/reporter/views/reporter_app.dart';
-import 'package:campus_care_app/reporter/widgets/reporter_design.dart';
+import 'package:campus_care_app/reporter/views/reporter_home.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:campus_care_app/reporter/views/campus_issue_map.dart';
 import 'package:campus_care_app/reporter/views/report_form.dart';
 import 'package:campus_care_app/reporter/models/tarumt_campus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -16,9 +14,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late TarumtCampus campus;
   setUpAll(() async {
-    await (FontLoader(
-      'Inter',
-    )..addFont(rootBundle.load('assets/fonts/Inter.ttf'))).load();
     campus = await TarumtCampus.load();
   });
 
@@ -60,7 +55,6 @@ void main() {
     CampusReport? opened;
     await tester.pumpWidget(
       MaterialApp(
-        theme: reporterTheme(),
         home: Scaffold(
           body: CampusIssueMap(
             campus: assignedMap,
@@ -102,7 +96,6 @@ void main() {
     final repository = _AssignedLocationRepository();
     await tester.pumpWidget(
       MaterialApp(
-        theme: reporterTheme(),
         home: ReportForm(repository: repository),
       ),
     );
@@ -157,7 +150,7 @@ void main() {
   });
 
   testWidgets(
-    'Resolved feedback and rejected reasons are reachable from reports',
+    'Resolved and rejected outcomes are reachable from reports',
     (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
@@ -192,8 +185,16 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: reporterTheme(),
-          home: ReporterApp(repository: repository),
+          home: ReporterHome(
+            repository: repository,
+            reporter: const (
+              email: 'reporter@example.invalid',
+              id: 'reporter-id',
+              role: ReporterRole.student,
+              name: 'Campus Reporter',
+            ),
+            onSignOut: () {},
+          ),
         ),
       );
       Future<void> tap(Finder control) async {
@@ -202,24 +203,17 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tester.enterText(
-        find.byType(TextField).at(0),
-        'reporter@example.invalid',
-      );
-      await tester.enterText(find.byType(TextField).at(1), 'test-password');
-      await tap(find.text('Sign in'));
       expect(find.text('Welcome, Campus Reporter'), findsOneWidget);
       await tap(find.text('Reports'));
       await tap(find.text('Fan fixed'));
       expect(find.text('Issue resolved'), findsOneWidget);
-      await tap(find.text('Give feedback'));
-      await tap(find.byTooltip('Rate 4 of 5'));
-      await tester.enterText(find.byType(TextField), 'Repair is working.');
-      await tap(find.text('Submit feedback'));
-      expect(find.text('Your feedback'), findsOneWidget);
-      expect(find.text('4 of 5'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      expect(find.text('Fan replaced'), findsOneWidget);
+      expect(find.text('Give feedback'), findsNothing);
+      expect(
+        find.text('Feedback is unavailable for this database.'),
+        findsNothing,
+      );
+      await tap(find.text('Back to my reports'));
       await tap(find.text('Duplicate chair report'));
       expect(find.text('Admin response'), findsOneWidget);
       expect(find.text('Already being repaired'), findsOneWidget);
@@ -257,20 +251,6 @@ class _MemoryRepository implements ReporterRepository {
   @override
   Future<List<String>> photosFor(CampusReport report) async =>
       report.draft.photos;
-
-  @override
-  Future<void> giveFeedback(
-    String reportId,
-    ResolutionFeedback feedback,
-  ) async {
-    final index = _reports.indexWhere((report) => report.draft.id == reportId);
-    final report = _reports[index];
-    _reports[index] = CampusReport(
-      report.draft,
-      report.updates,
-      feedback: feedback,
-    );
-  }
 
   @override
   void signOut() {}

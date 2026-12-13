@@ -59,7 +59,7 @@ flutter devices   # confirm a device is listed
 flutter run
 ```
 
-To launch the offline-first entry point directly, use `flutter run -t lib/shared/data_management/main.dart`. Both entry points create or upgrade the same SQLite database at startup. [Reporter and offline sync test matrix](docs/REPORTER_TEST_MATRIX.md)
+Run `lib/main.dart` to sign in through the shared CampusCare screen. [Reporter and offline sync test matrix](docs/REPORTER_TEST_MATRIX.md)
 
 Hot reload: press `r` in the terminal. Hot restart: `R`. Quit: `q`.
 

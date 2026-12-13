@@ -302,37 +302,6 @@ class OfflineReporterRepository
   }
 
   @override
-  Future<void> giveFeedback(
-    String reportId,
-    ResolutionFeedback feedback,
-  ) async {
-    if (directTables) {
-      throw const ReporterException(
-        'Feedback is unavailable for this database.',
-      );
-    }
-    if (feedback.rating < 1 ||
-        feedback.rating > 5 ||
-        feedback.comment.runes.length > 1000) {
-      throw const ReporterException(
-        'Choose a rating from one to five and keep your comment under 1000 characters.',
-      );
-    }
-    final active = _active;
-    final report = (await active.local.reports())
-        .where((item) => item.draft.id == reportId)
-        .firstOrNull;
-    if (!_current(active.generation)) throw const ReporterSessionExpired();
-    if (report?.status != ReportStatus.resolved || report?.feedback != null) {
-      throw const ReporterException(
-        'Feedback is available once per resolved report.',
-      );
-    }
-    await active.local.enqueue(PendingOperation.feedback(reportId, feedback));
-    if (_current(active.generation)) _offline.sync.changed();
-  }
-
-  @override
   Future<List<String>> photosFor(CampusReport report) async {
     final active = _active;
     if (report.draft.photos.isNotEmpty) return report.draft.photos;
@@ -436,12 +405,7 @@ class OfflineReporterRepository
     QueuedWrite change,
   ) async {
     final operation = ReporterLocalAccount.fromQueue(change);
-    switch (operation.kind) {
-      case SyncOperationKind.report:
-        await _cloud.submit(operation.draft);
-      case SyncOperationKind.feedback:
-        await _cloud.giveFeedback(operation.reportId, operation.feedback);
-    }
+    await _cloud.submit(operation.draft);
     if (!context.isCurrent()) throw const ReporterSessionExpired();
     final canonical = await _cloud.findReport(operation.reportId);
     if (canonical == null) {
@@ -450,25 +414,11 @@ class OfflineReporterRepository
         'The server has not returned the report yet.',
       );
     }
-    if (operation.kind == SyncOperationKind.report &&
-        (canonical.draft.title.trim() != operation.draft.title.trim() ||
-            canonical.draft.details.trim() != operation.draft.details.trim())) {
+    if (canonical.draft.title.trim() != operation.draft.title.trim() ||
+        canonical.draft.details.trim() != operation.draft.details.trim()) {
       throw const SyncFailure(
         SyncFailureKind.conflict,
         'A different report already uses this reference.',
-      );
-    }
-    if (operation.kind == SyncOperationKind.feedback &&
-        canonical.feedback != operation.feedback) {
-      if (canonical.feedback == null) {
-        throw const SyncFailure(
-          SyncFailureKind.temporary,
-          'The server has not returned the feedback yet.',
-        );
-      }
-      throw const SyncFailure(
-        SyncFailureKind.conflict,
-        'Feedback was already submitted for this report.',
       );
     }
     return (txn) =>
@@ -510,7 +460,9 @@ class OfflineReporterRepository
       pending: List.unmodifiable(
         status.pending
             .where(
-              (change) => change.table == ReporterLocalStore.reportSchema.name,
+              (change) =>
+                  change.table == ReporterLocalStore.reportSchema.name &&
+                  change.kind == SyncOperationKind.report.name,
             )
             .map(ReporterLocalAccount.fromQueue),
       ),

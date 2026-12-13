@@ -1,16 +1,8 @@
-import 'dart:async';
-
-import 'package:flutter/material.dart';
-
 import '../../reporter/database/reporter_local_store.dart';
 import '../../reporter/database/reporter_session_store.dart';
 import '../../reporter/repositories/offline_reporter_repository.dart';
 import '../../reporter/services/reporter_repository.dart';
-import '../../reporter/views/reporter_app.dart';
-import '../../reporter/widgets/reporter_design.dart';
 import 'offline_first.dart';
-
-export '../../reporter/views/reporter_app.dart' show ReporterApp;
 
 const _teamProjectUrl = 'https://gxuddxxqlkqkujnatpqi.supabase.co';
 const _teamPublishableKey = 'sb_publishable_4Y0ysiNXHCqLlHxnEfWZiA_zwm7pWgs';
@@ -25,8 +17,6 @@ bool useDirectSharedSchema(
         project.scheme == 'https' &&
         project.host.isNotEmpty &&
         project.origin == _teamProjectUrl);
-
-void main() => runApp(const MyApp());
 
 Future<OfflineReporterRepository> initializeReporter() async {
   const project = String.fromEnvironment(
@@ -98,78 +88,4 @@ Future<OfflineReporterRepository> initializeReporter() async {
     rethrow;
   }
   return repository;
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'CampusCare',
-    debugShowCheckedModeBanner: false,
-    theme: reporterTheme(),
-    home: const _CampusStartup(),
-  );
-}
-
-class _CampusStartup extends StatefulWidget {
-  const _CampusStartup();
-
-  @override
-  State<_CampusStartup> createState() => _CampusStartupState();
-}
-
-class _CampusStartupState extends State<_CampusStartup> {
-  late Future<OfflineReporterRepository> _startup = _load();
-
-  Future<OfflineReporterRepository> _load() async {
-    final repository = await initializeReporter();
-    if (mounted) {
-      _offline = repository;
-    } else {
-      await repository.close();
-    }
-    return repository;
-  }
-
-  OfflineReporterRepository? _offline;
-
-  @override
-  void dispose() {
-    if (_offline case final repository?) unawaited(repository.close());
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder(
-    future: _startup,
-    builder: (context, snapshot) {
-      if (snapshot.data case final repository?) {
-        return ReporterApp(repository: repository);
-      }
-      return Scaffold(
-        body: Center(
-          child: snapshot.hasError
-              ? Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(switch (snapshot.error) {
-                        ReporterException(:final message) => message,
-                        _ =>
-                          'Could not open CampusCare’s local storage. Try again.',
-                      }),
-                      TextButton(
-                        onPressed: () => setState(() => _startup = _load()),
-                        child: const Text('Try again'),
-                      ),
-                    ],
-                  ),
-                )
-              : const CircularProgressIndicator(),
-        ),
-      );
-    },
-  );
 }

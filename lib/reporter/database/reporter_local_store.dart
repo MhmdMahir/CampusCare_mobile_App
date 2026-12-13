@@ -32,7 +32,6 @@ class ReporterLocalStore {
       'status',
       'created_at',
       'report_updates',
-      'report_feedback',
       'photo_url',
       'photos',
     },
@@ -97,14 +96,33 @@ class ReporterLocalAccount {
       await _db.deleteLegacy(txn, 'photos-$owner', row.id);
     }
     final oldQueue = await _db.legacyRows(txn, _legacyQueue);
-    final operations =
-        oldQueue
-            .map((row) => PendingOperation.fromJson(row.value as OfflineData))
-            .toList()
-          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final operations = <PendingOperation>[];
+    for (final row in oldQueue) {
+      final data = row.value as OfflineData;
+      if (data['kind'] == 'feedback') {
+        await _db.deleteLegacy(txn, _legacyQueue, row.id);
+      } else {
+        operations.add(PendingOperation.fromJson(data));
+      }
+    }
+    operations.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     for (final operation in operations) {
       await _enqueue(txn, operation);
       await _db.deleteLegacy(txn, _legacyQueue, operation.key);
+    }
+
+    final queue = await _queue(txn: txn);
+    final pendingReports = {
+      for (final op in queue)
+        if (op.kind == SyncOperationKind.report.name) op.record,
+    };
+    for (final op in queue.where((item) => item.kind == 'feedback')) {
+      await _db.markOperationSynced(txn, op);
+      if (pendingReports.contains(op.record)) continue;
+      final row = await _cached(txn, op.record);
+      if (row != null && row.lastSyncedAt != null) {
+        await _state(txn, row, OfflineState.synced);
+      }
     }
   });
 
@@ -135,36 +153,26 @@ class ReporterLocalAccount {
     final queue = await _queue(txn: txn, report: id);
     if (queue.any((op) => op.slot == operation.key)) return;
     final current = await _cached(txn, id);
-    if (operation.kind == SyncOperationKind.report) {
-      if (current == null) {
-        await _putReport(
-          txn,
-          CampusReport(operation.draft, [
-            (
-              status: ReportStatus.pending,
-              date: operation.createdAt,
-              note: null,
-            ),
-          ]),
-          fromServer: false,
-          state: operation.error == null
-              ? OfflineState.pendingCreate
-              : OfflineState.failed,
-        );
-      }
-      final draft =
-          await _db.readLegacy(_catalog, 'draft', inTransaction: txn)
-              as OfflineData?;
-      if (draft?['id'] == id) await _db.deleteLegacy(txn, _catalog, 'draft');
-    } else if (current != null) {
-      await _state(
+    if (current == null) {
+      await _putReport(
         txn,
-        current,
-        operation.error == null
-            ? OfflineState.pendingUpdate
+        CampusReport(operation.draft, [
+          (
+            status: ReportStatus.pending,
+            date: operation.createdAt,
+            note: null,
+          ),
+        ]),
+        fromServer: false,
+        state: operation.error == null
+            ? OfflineState.pendingCreate
             : OfflineState.failed,
       );
     }
+    final draft =
+        await _db.readLegacy(_catalog, 'draft', inTransaction: txn)
+            as OfflineData?;
+    if (draft?['id'] == id) await _db.deleteLegacy(txn, _catalog, 'draft');
     await _db.enqueueOperation(
       txn,
       QueuedWrite(
@@ -206,8 +214,7 @@ class ReporterLocalAccount {
     await _db.markOperationSynced(txn, operation);
     final row = await _cached(txn, operation.record);
     if (row == null) return;
-    if (row.lastSyncedAt == null &&
-        operation.kind == SyncOperationKind.report.name) {
+    if (row.lastSyncedAt == null) {
       await _db.delete(txn, owner, _reports, row.id);
     } else {
       await _state(txn, row, OfflineState.synced);
@@ -247,9 +254,7 @@ class ReporterLocalAccount {
       report,
       state: newer == null ? OfflineState.synced : OfflineState.pendingUpdate,
     );
-    if (op.kind == SyncOperationKind.report.name) {
-      await _savePhotos(txn, id, fromQueue(op).draft.photos);
-    }
+    await _savePhotos(txn, id, fromQueue(op).draft.photos);
   }
 
   Future<void> _putReport(
@@ -280,7 +285,7 @@ class ReporterLocalAccount {
         _reports,
         OfflineRecord(
           id: row.id,
-          data: row.data,
+          data: {...row.data}..remove('report_feedback'),
           updatedAt: row.updatedAt,
           lastSyncedAt: row.lastSyncedAt,
           state: state,
@@ -317,25 +322,9 @@ class ReporterLocalAccount {
       });
 
   Future<List<CampusReport>> reports() => _db.transaction((txn) async {
-    final byId = {
-      for (final row in await _db.getAll(owner, _reports, inTransaction: txn))
-        row.id: CampusReport.fromJson(row.data),
-    };
-    for (final change in await _queue(txn: txn)) {
-      if (change.kind != SyncOperationKind.feedback.name ||
-          change.error != null) {
-        continue;
-      }
-      final report = byId[change.record];
-      if (report == null || report.feedback != null) continue;
-      byId[change.record] = CampusReport(
-        report.draft,
-        report.updates,
-        feedback: fromQueue(change).feedback,
-        feedbackAt: change.createdAt,
-      );
-    }
-    return byId.values.toList()
+    return (await _db.getAll(owner, _reports, inTransaction: txn))
+        .map((row) => CampusReport.fromJson(row.data))
+        .toList()
       ..sort((a, b) => b.updates.first.date.compareTo(a.updates.first.date));
   });
 

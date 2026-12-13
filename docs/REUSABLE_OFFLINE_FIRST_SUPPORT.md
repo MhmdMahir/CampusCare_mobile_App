@@ -1,6 +1,6 @@
 # Reusable Offline-First Support
 
-CampusCare opens one encrypted SQLite database and starts one foreground synchronization manager. Feature services register the collections they need and use local-first repositories. Reporter uses the same database and queue with a custom handler for its existing Supabase RPCs, history, feedback, and private photos.
+CampusCare opens one encrypted SQLite database and starts one foreground synchronization manager. Feature services register the collections they need and use local-first repositories. Reporter uses the same database and queue with a custom handler for its existing Supabase RPCs, history, and private photos.
 
 ## Where the code lives
 
@@ -22,7 +22,6 @@ The mapping comes from [standalone SQL and migrations](../backend) and the [shar
 | --- | --- |
 | Standalone `campus_reports.id` or shared `reports.report_id` | `ofs_data_reporter_reports` uses `(account_id, record_id)` as its primary key. The encrypted report snapshot holds the normalized ID, title, details, category, venue, optional coordinates and location ID, and ordered status history. |
 | `report_updates`, `cc_reporter_report_details.updates`, or direct report revision fields | Ordered encrypted history in the owning report. Direct mode supplies its existing latest known state. Status stays server-authoritative. |
-| `report_feedback` or shared `feedback` | A single encrypted feedback object per report, including integer rating, comment, and timestamp. Shared and standalone modes retain the server's resolved-report and ownership checks. The direct-table mode has no feedback contract. |
 | `report_photos`, shared RPC photo data, or private `report-photos` Storage | `ofs_data_reporter_photos` holds the encrypted ordered photo cache, with a composite foreign key to the same account's cached report and cascade on removal. Pending attachments travel with the queued report. |
 | Standalone assigned-location and campus RPCs, shared Reporter RPCs, or permitted direct venue/category reads | Account-scoped encrypted catalog snapshots in `local_records`. The report retains its historical location/category identifiers when a venue assignment changes. Direct mode retains its bundled reference map. |
 | Supabase Auth and role/profile lookups | Session and tokens stay in the existing secure session store. The app does not mirror the Auth users table. |
@@ -144,15 +143,15 @@ Register an `OfflineSchema` and `SyncJob` with `OfflineFirst.registerCustom`. Th
 - A transient queued write is retried after 2, 4, 8, 16, 32, and 60 seconds while active, then marked failed for owner action. A temporary transport failure also leaves cached records visible. Manual sync can attempt a deferred write sooner. Reporter exposes the queue, retry, and confirmed discard in its existing Home synchronization sheet.
 - Generic updates are version-checked. Generic creates use the stable ID and verify the returned row or a matching replay. A matching stored mutation ID proves an interrupted update. A missing delete response with no durable receipt can be ambiguous and is kept as a conflict. Use an authorized idempotent RPC with server receipts if the module must replay deletes automatically. Review a conflict, then use `keepServer(id)` to discard the rejected local edits and pull the canonical row. `retry(operationId)` retries non-conflict failures using the original base version.
 - Newly added modules must configure their own server constraints, conflict rules, and supported actions. The core's default pull uses authorized paginated snapshots, including deletion and visibility reconciliation. A module with a verified incremental endpoint and removal feed can implement a custom pull. Reporter retains its existing authorized snapshots. Query predicates over encrypted business fields run on the cached projection after decryption, so register only data needed on-device.
-- For local testing, sync an approved development account, turn off connectivity, create a report and pending feedback on a resolved report, then restart using the same installation. Confirm the records and queue survive. Reconnect and open **Synchronization**. Check the last sync time, canonical workflow status, and one remote row per report ID. Verify account switching, revoked venue handling, and private photo access on a staging project. For web, generate the SQLite WASM binary and worker using `dart run sqflite_common_ffi_web:setup`. Offline startup also needs a cached app shell and available origin storage.
+- For local testing, sync an approved development account, turn off connectivity, create a report, then restart using the same installation. Confirm the records and queue survive. Reconnect and open **Synchronization**. Check the last sync time, canonical workflow status, and one remote row per report ID. Verify account switching, revoked venue handling, and private photo access on a staging project. For web, generate the SQLite WASM binary and worker using `dart run sqflite_common_ffi_web:setup`. Offline startup also needs a cached app shell and available origin storage.
 
 Run `flutter pub get`, `dart format lib test`, `flutter analyze`, `flutter test`, and `flutter build apk --debug` with the Android SDK present. Flutter tests use a real SQLite file and mocked Supabase responses. The SQL suites in `backend/tests` roll back their fixtures and should run on disposable PostgreSQL instances with the matching contracts.
 
-The application launcher in `../lib/shared/data_management` includes the team project URL and its public publishable key. Every authorized data request uses the signed-in user's token and Supabase RLS. Keep service-role keys and account passwords out of the app and repository. SQLite encrypts cached sensitive payloads and scopes records to the account. An offline user may see their cached snapshot until the server communicates a permission change.
+The reporter initializer in `../lib/shared/data_management/reporter_startup.dart` includes the team project URL and its public publishable key. Every authorized data request uses the signed-in user's token and Supabase RLS. Keep service-role keys and account passwords out of the app and repository. SQLite encrypts cached sensitive payloads and scopes records to the account. An offline user may see their cached snapshot until the server communicates a permission change.
 
 ```sh
 flutter pub get
 flutter run
 ```
 
-Use `flutter run -t lib/shared/data_management/main.dart` to target the launcher directly. To run against staging, override both `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. [Device acceptance test matrix](REPORTER_TEST_MATRIX.md)
+Use `flutter run` to open the shared CampusCare sign-in. To run against staging, override both `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. [Device acceptance test matrix](REPORTER_TEST_MATRIX.md)

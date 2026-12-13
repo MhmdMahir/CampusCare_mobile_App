@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../models/campus_reports.dart';
 import '../services/reporter_repository.dart';
 import '../view_models/report_detail_view_model.dart';
-import '../repositories/offline_reporter_repository.dart';
-import '../models/pending_operation.dart';
 import '../widgets/reporter_design.dart';
 
 enum ReportDetailAction { reports, map }
@@ -49,27 +47,6 @@ class _ReportDetailState extends State<ReportDetail> {
   void dispose() {
     _model.dispose();
     super.dispose();
-  }
-
-  Future<void> _feedback() async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _FeedbackPage(onSave: _model.saveFeedback),
-      ),
-    );
-    if (!mounted || saved != true) return;
-    final queued = widget.repository is OfflineReporterRepository;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          queued
-              ? 'Feedback saved. It will sync when connected.'
-              : 'Feedback submitted.',
-        ),
-      ),
-    );
-    await _model.feedbackSaved();
   }
 
   @override
@@ -136,9 +113,7 @@ class _ReportDetailState extends State<ReportDetail> {
                     color: reporterTint,
                     child: Text(
                       operation.error == null
-                          ? (operation.kind == SyncOperationKind.report
-                                ? 'Report saved on this device · Waiting to sync'
-                                : 'Feedback saved on this device · Waiting to sync')
+                          ? 'Report saved on this device · Waiting to sync'
                           : '${operation.error} Open Synchronization from Home to retry or discard.',
                       style: reporterCaption,
                     ),
@@ -348,34 +323,10 @@ class _ReportDetailState extends State<ReportDetail> {
     const SizedBox(height: 30),
     _summary(),
     const SizedBox(height: 28),
-    if (_report.feedback case final feedback?)
-      ReporterCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [
-            const Text('Your feedback', style: reporterTitle),
-            Text('${feedback.rating} of 5'),
-            if (_report.feedbackAt case final submitted?)
-              Text(reportDate(context, submitted), style: reporterCaption),
-            if (feedback.comment.isNotEmpty) Text(feedback.comment),
-          ],
-        ),
-      )
-    else if (widget.repository case OfflineReporterRepository(
-      directTables: true,
-    ))
-      const Text(
-        'Feedback is unavailable for this database.',
-        style: reporterCaption,
-      )
-    else ...[
-      FilledButton(onPressed: _feedback, child: const Text('Give feedback')),
-      TextButton(
-        onPressed: () => Navigator.pop(context, ReportDetailAction.reports),
-        child: const Text('Not now'),
-      ),
-    ],
+    TextButton(
+      onPressed: () => Navigator.pop(context, ReportDetailAction.reports),
+      child: const Text('Back to my reports'),
+    ),
   ];
 
   Widget _reportInformation() => ReporterCard(
@@ -503,126 +454,6 @@ class _TimelineRow extends StatelessWidget {
           ),
         ),
       ],
-    ),
-  );
-}
-
-class _FeedbackPage extends StatefulWidget {
-  const _FeedbackPage({required this.onSave});
-  final Future<void> Function(ResolutionFeedback) onSave;
-
-  @override
-  State<_FeedbackPage> createState() => _FeedbackPageState();
-}
-
-class _FeedbackPageState extends State<_FeedbackPage> {
-  final _comment = TextEditingController();
-  late final _model = FeedbackViewModel(widget.onSave);
-  @override
-  void dispose() {
-    _comment.dispose();
-    _model.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _model,
-    builder: (context, _) => _form(context, _model),
-  );
-
-  Widget _form(BuildContext context, FeedbackViewModel model) => PopScope(
-    canPop: !model.saving,
-    child: Scaffold(
-      appBar: reporterHeader(
-        'Report feedback',
-        'Optional · Help us improve',
-        onBack: model.saving ? null : () => Navigator.maybePop(context),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const SizedBox(height: 14),
-            const Text('How was the resolution?', style: reporterTitle),
-            const SizedBox(height: 24),
-            ReporterCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 10,
-                children: [
-                  const Text(
-                    'Rate your experience',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  Row(
-                    children: [
-                      for (var star = 1; star <= 5; star++)
-                        Expanded(
-                          child: IconButton(
-                            tooltip: 'Rate $star of 5',
-                            onPressed: model.saving
-                                ? null
-                                : () => model.selectRating(star),
-                            color: reporterPrimary,
-                            icon: Icon(
-                              star <= model.rating
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              size: 28,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 30),
-            const Text(
-              'Any comments? (optional)',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _comment,
-              enabled: !model.saving,
-              minLines: 5,
-              maxLines: 7,
-              maxLength: 1000,
-              decoration: const InputDecoration(
-                hintText: 'Share anything we could improve…',
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Your feedback helps improve campus facilities and maintenance services.',
-              style: reporterCaption,
-            ),
-            if (model.error case final error?)
-              Text(
-                error,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: model.rating == 0 || model.saving
-                  ? null
-                  : () async {
-                      final saved = await model.submit(_comment.text);
-                      if (context.mounted && saved) {
-                        Navigator.pop(context, true);
-                      }
-                    },
-              child: Text(model.saving ? 'Saving…' : 'Submit feedback'),
-            ),
-            TextButton(
-              onPressed: model.saving ? null : () => Navigator.pop(context),
-              child: const Text('Skip feedback'),
-            ),
-          ],
-        ),
-      ),
     ),
   );
 }

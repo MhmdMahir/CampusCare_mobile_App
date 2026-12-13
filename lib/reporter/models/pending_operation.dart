@@ -1,6 +1,6 @@
 import 'campus_reports.dart';
 
-enum SyncOperationKind { report, feedback }
+enum SyncOperationKind { report }
 
 class PendingOperation {
   const PendingOperation({
@@ -16,16 +16,6 @@ class PendingOperation {
     reportId: draft.id,
     createdAt: DateTime.now().toUtc(),
     payload: draft.toJson(),
-  );
-
-  factory PendingOperation.feedback(
-    String reportId,
-    ResolutionFeedback feedback,
-  ) => PendingOperation(
-    kind: SyncOperationKind.feedback,
-    reportId: reportId,
-    createdAt: DateTime.now().toUtc(),
-    payload: {'rating': feedback.rating, 'comment': feedback.comment},
   );
 
   factory PendingOperation.fromJson(Map<String, dynamic> json) =>
@@ -45,9 +35,6 @@ class PendingOperation {
 
   String get key => '${kind.name}:$reportId';
   ReportDraft get draft => ReportDraft.fromJson(payload);
-  ResolutionFeedback get feedback =>
-      (rating: payload['rating'] as int, comment: payload['comment'] as String);
-
   Map<String, Object> toJson() => {
     'kind': kind.name,
     'report_id': reportId,

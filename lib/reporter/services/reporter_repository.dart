@@ -24,7 +24,6 @@ abstract interface class ReporterRepository {
   Future<List<AssignedLocation>> assignedLocations();
   Future<void> submit(ReportDraft draft);
   Future<List<String>> photosFor(CampusReport report);
-  Future<void> giveFeedback(String reportId, ResolutionFeedback feedback);
   void signOut();
 }
 
@@ -128,9 +127,10 @@ class SharedReporterRepository
         }
       : {for (final category in reportCategories) category: category};
 
-  static const _reportSelect =
-      'id,location_id,category,venue,latitude,longitude,title,details,status,created_at,'
-      'report_updates(status,created_at,note),report_feedback(rating,comment,created_at)';
+  static const _reportColumns =
+      'id,location_id,category,venue,latitude,longitude,title,details,status,created_at';
+  static const _reportSelect = '$_reportColumns,report_updates(status,created_at,note)';
+  static const _rpcReportSelect = '$_reportColumns,category_id,report_updates';
 
   @override
   Future<List<CampusReport>> reports() async {
@@ -140,7 +140,7 @@ class SharedReporterRepository
           ? '/rest/v1/rpc/cc_reporter_reports'
           : '/rest/v1/campus_reports',
       query: normalized
-          ? const {}
+          ? const {'select': _rpcReportSelect}
           : {'select': _reportSelect, 'order': 'created_at.desc,id.desc'},
     )).map(CampusReport.fromJson).toList();
   }
@@ -158,7 +158,7 @@ class SharedReporterRepository
           ? '/rest/v1/rpc/cc_reporter_reports'
           : '/rest/v1/campus_reports',
       query: normalized
-          ? {'target': id}
+          ? {'select': _rpcReportSelect, 'target': id}
           : {'select': _reportSelect, 'id': 'eq.$id'},
     );
     return rows.isEmpty ? null : CampusReport.fromJson(rows.single);
@@ -357,38 +357,4 @@ class SharedReporterRepository
   @override
   Future<void> resetPassword(String email, String code, String password) =>
       auth.resetPassword(email, code, password);
-
-  @override
-  Future<void> giveFeedback(
-    String reportId,
-    ResolutionFeedback feedback,
-  ) async {
-    if (directTables) {
-      throw const ReporterException(
-        'Feedback is unavailable for this database.',
-      );
-    }
-    await _api.request(
-      normalized
-          ? '/rest/v1/rpc/cc_submit_feedback'
-          : '/rest/v1/report_feedback',
-      token: _token,
-      query: normalized ? null : {'on_conflict': 'report_id'},
-      prefer: normalized ? null : 'resolution=ignore-duplicates,return=minimal',
-      body: normalized
-          ? {
-              'target': reportId,
-              'stars': feedback.rating,
-              'message': feedback.comment,
-            }
-          : {
-              'report_id': reportId,
-              'reporter_id': session!.reporter.id,
-              'rating': feedback.rating,
-              'comment': feedback.comment,
-            },
-      fallback:
-          'Could not send feedback. Only the owner of a resolved report can submit it.',
-    );
-  }
 }

@@ -28,7 +28,6 @@ typedef Reporter = ({
   ReporterRole role,
   String? name,
 });
-typedef ResolutionFeedback = ({int rating, String comment});
 typedef ReportUpdate = ({ReportStatus status, DateTime date, String? note});
 
 class ReportDraft {
@@ -99,17 +98,10 @@ LatLng? reportCoordinates(Map<String, dynamic> json) {
 }
 
 class CampusReport {
-  const CampusReport(
-    this.draft,
-    this.updates, {
-    this.feedback,
-    this.feedbackAt,
-  });
+  const CampusReport(this.draft, this.updates);
 
   final ReportDraft draft;
   final List<ReportUpdate> updates;
-  final ResolutionFeedback? feedback;
-  final DateTime? feedbackAt;
 
   ReportStatus get status => updates.last.status;
 
@@ -131,21 +123,7 @@ class CampusReport {
       ));
     }
     entries.sort((a, b) => a.date.compareTo(b.date));
-    final feedbackRow = json['report_feedback'];
-    final feedback = feedbackRow is List
-        ? feedbackRow.firstOrNull
-        : feedbackRow;
-    return CampusReport(
-      ReportDraft.fromJson(json),
-      entries,
-      feedbackAt: DateTime.tryParse(feedback?['created_at'] as String? ?? ''),
-      feedback: feedback == null
-          ? null
-          : (
-              rating: feedback['rating'] as int,
-              comment: feedback['comment'] as String,
-            ),
-    );
+    return CampusReport(ReportDraft.fromJson(json), entries);
   }
 
   Map<String, Object> toJson() => {
@@ -156,14 +134,6 @@ class CampusReport {
           'status': update.status.name,
           'created_at': update.date.toIso8601String(),
           'note': update.note,
-        },
-    ],
-    'report_feedback': [
-      if (feedback case final feedback?)
-        {
-          'rating': feedback.rating,
-          'comment': feedback.comment,
-          'created_at': ?feedbackAt?.toUtc().toIso8601String(),
         },
     ],
   };

@@ -10,7 +10,7 @@ import 'package:campus_care_app/reporter/models/campus_reports.dart';
 import 'package:campus_care_app/reporter/models/pending_operation.dart';
 import 'package:campus_care_app/reporter/models/reporter_campus_map.dart';
 import 'package:campus_care_app/reporter/views/reporter_home.dart';
-import 'package:campus_care_app/reporter/widgets/reporter_design.dart';
+import 'package:campus_care_app/shared/data_management/local_database.dart';
 import 'package:campus_care_app/reporter/repositories/offline_reporter_repository.dart';
 import 'package:campus_care_app/reporter/services/reporter_repository.dart';
 import 'package:campus_care_app/reporter/services/supabase_reporter_auth.dart';
@@ -98,7 +98,7 @@ void main() {
   }
 
   test(
-    'v1 encrypted rows migrate transactionally without replaying failed work',
+    'upgrades preserve reports and retire old queued feedback',
     () async {
       final old = await databaseFactoryFfi.openDatabase(
         '${directory.path}/campuscare-test.sqlite',
@@ -114,10 +114,6 @@ void main() {
       final pending = PendingOperation.report(
         _draft('pending', photos: [_photo]),
       );
-      final feedback = PendingOperation.feedback('resolved', (
-        rating: 4,
-        comment: 'Legacy feedback',
-      ));
       final report = _remoteReport(saved, status: ReportStatus.resolved);
       for (final (store, id, data) in <(String, String, Object)>[
         ('reports-A', 'resolved', report),
@@ -126,8 +122,14 @@ void main() {
         ('queue-A', pending.key, pending.toJson()),
         (
           'queue-A',
-          feedback.key,
-          {...feedback.toJson(), 'error': 'Requires review'},
+          'feedback:resolved',
+          {
+            'kind': 'feedback',
+            'report_id': 'resolved',
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+            'payload': {'rating': 4, 'comment': 'Legacy feedback'},
+            'error': 'Requires review',
+          },
         ),
       ]) {
         await old.insert('local_records', {
@@ -145,11 +147,11 @@ void main() {
         );
         await whenReady(
           first.repository,
-          (status) => status.pending.length == 2,
+          (status) => status.pending.length == 1,
         );
         expect(
-          first.repository.syncStatus.value.pending.last.error,
-          'Requires review',
+          first.repository.syncStatus.value.pending.single.reportId,
+          'pending',
         );
         final reports = await first.repository.reports();
         expect(
@@ -167,12 +169,37 @@ void main() {
         await first.repository.close();
         await first.network.close();
       }
+      final existing = LocalDatabase(
+        await openReporterDatabase('test', directoryPath: directory.path),
+        codec,
+      );
+      try {
+        await existing.register(ReporterLocalStore.reportSchema);
+        await existing.transaction(
+          (txn) => existing.enqueueOperation(
+            txn,
+            QueuedWrite(
+              id: 'retired-write',
+              account: 'A',
+              table: ReporterLocalStore.reportSchema.name,
+              record: 'resolved',
+              kind: 'feedback',
+              slot: 'feedback:resolved',
+              payload: {'rating': 4, 'comment': 'Previously queued'},
+              createdAt: DateTime.now().toUtc(),
+            ),
+          ),
+        );
+      } finally {
+        await existing.close();
+      }
+
       final second = await open(online: false);
       try {
         expect((await second.repository.restore())?.id, 'A');
         await whenReady(
           second.repository,
-          (status) => status.pending.length == 2,
+          (status) => status.pending.length == 1,
         );
         expect(server.reportPostCount, 0);
       } finally {
@@ -193,7 +220,7 @@ void main() {
         isEmpty,
       );
       final rows = await upgraded.query('ofs_queue');
-      expect(rows, hasLength(2));
+      expect(rows, hasLength(1));
       expect(rows.first['payload'], isNot(contains(_photo)));
       await upgraded.close();
     },
@@ -205,7 +232,6 @@ void main() {
       final repo = _SyncScreenRepository();
       await tester.pumpWidget(
         MaterialApp(
-          theme: reporterTheme(),
           home: ReporterHome(
             repository: repo,
             reporter: repo.account.value!,
@@ -355,7 +381,7 @@ void main() {
   );
 
   test(
-    'drafts, feedback and photos survive restarts; lost acknowledgments are idempotent',
+    'drafts and photos survive restarts; lost acknowledgments are idempotent',
     () async {
       server.rows['resolved'] = _remoteReport(
         _draft('resolved'),
@@ -388,10 +414,6 @@ void main() {
         expect((await offline.restore())?.id, 'A');
         expect((await offline.draft())?['details'], 'Unsaved-to-cloud draft');
         await offline.submit(_draft('offline', photos: [_photo]));
-        await offline.giveFeedback('resolved', (
-          rating: 4,
-          comment: 'Thank you.',
-        ));
         expect(await offline.draft(), isNull);
         expect(
           (await offline.reports()).map((value) => value.draft.id),
@@ -399,19 +421,12 @@ void main() {
         );
         expect((await offline.assignedLocations()).single.id, 'venue-A');
         expect((await offline.campusMaps()).single.name, 'Main Campus');
-        expect(
-          (await offline.reports())
-              .singleWhere((row) => row.draft.id == 'resolved')
-              .feedback
-              ?.rating,
-          4,
-        );
         expect(server.rows.containsKey('offline'), isFalse);
         server.loseNextReportResponse = true;
         second.network.add(true);
         await whenReady(offline, (status) => status.error != null);
         expect(server.rows.containsKey('offline'), isTrue);
-        expect(offline.syncStatus.value.pending, hasLength(2));
+        expect(offline.syncStatus.value.pending, hasLength(1));
       } finally {
         await offline.close();
         await second.network.close();
@@ -429,17 +444,9 @@ void main() {
         );
         expect(server.reportPostCount, 2);
         expect(server.rows.length, 2);
-        expect(
-          server.rows['resolved']!['report_feedback'],
-          containsPair('rating', 4),
-        );
         final reports = await third.repository.reports();
         final synced = reports.singleWhere((r) => r.draft.id == 'offline');
         expect(await third.repository.photosFor(synced), [_photo]);
-        expect(
-          reports.singleWhere((r) => r.draft.id == 'resolved').feedbackAt,
-          isNotNull,
-        );
       } finally {
         await third.repository.close();
         await third.network.close();
@@ -450,7 +457,6 @@ void main() {
       expect(ascii.decode(bytes.take(16).toList()), 'SQLite format 3\u0000');
       final persisted = latin1.decode(bytes);
       expect(persisted, isNot(contains('Broken lamp')));
-      expect(persisted, isNot(contains('Thank you.')));
       expect(persisted, isNot(contains(_photo)));
     },
   );
@@ -594,8 +600,7 @@ Map<String, dynamic> _remoteReport(
     'report_updates': [
       {'status': status.name, 'created_at': date, 'note': null},
     ],
-    'report_feedback': null,
-  };
+    };
 }
 
 class _TestSupabase {
@@ -727,16 +732,6 @@ class _TestSupabase {
           loseNextReportResponse = false;
           return _json({}, 503);
         }
-        return http.Response('', 204);
-      case '/rest/v1/report_feedback':
-        expect(id, 'A');
-        expect(body['reporter_id'], 'A');
-        final row = rows[body['report_id']]!;
-        row['report_feedback'] ??= {
-          'rating': body['rating'],
-          'comment': body['comment'],
-          'created_at': DateTime.utc(2026, 12, 8).toIso8601String(),
-        };
         return http.Response('', 204);
       case '/rest/v1/report_photos':
         final reportId = (request.url.queryParameters['report_id'] ?? '')

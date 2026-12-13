@@ -32,7 +32,7 @@ Sign in with an approved student or staff account and synchronize to load your r
 2. Enter a category and short title. Select an assigned campus, block, floor and room or area. Enter a description and optionally select up to three JPG or PNG photos of up to 1 MiB each.
 3. **Review report** lets you check and edit the details. **Submit report** creates a pending report and opens the confirmation screen with its reference. Choose **View report** to track it or **Back to home**.
 4. **My reports** supports text search and status filters. Map pins show a venue summary, a searchable list of reports at that location, and report details. **Show on campus map** in a report’s progress screen returns to the report’s location.
-5. Pending and in-progress reports have a progress timeline. Rejected reports show the administrator’s reason. Resolved reports show the outcome and offer one optional star rating and comment.
+5. Pending and in-progress reports have a progress timeline. Rejected reports show the administrator’s reason. Resolved reports show the outcome.
 6. Open **Notifications** from the Home or Reports toolbar, or from **Profile**, to see the in-app inbox. In shared mode the dashboard checks for updates every 30 seconds while active. Pull down to refresh for an immediate check.
 
 The [Material 3 Reporter Figma canvas](https://www.figma.com/design/TRfyhBgQhBf2XbBYvwZSKz/MAD-app?node-id=1-417) provides the visual reference. Map screenshots in Figma show illustrative geography. The app uses the real campus boundary, venues, and report data.
@@ -138,4 +138,4 @@ flutter analyze
 flutter test
 ```
 
-The tests exercise campus camera bounds, the report wizard and review step, report selection from the campus map, SQLite photo persistence, account separation, report outcomes, feedback and shared password-recovery requests.
+The tests exercise campus camera bounds, the report wizard and review step, report selection from the campus map, SQLite photo persistence, account separation, report outcomes and shared password-recovery requests.

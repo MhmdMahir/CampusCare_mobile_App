@@ -243,7 +243,6 @@ void main() {
                   'note': null,
                 },
               ],
-              'report_feedback': {'rating': 5, 'comment': 'Thanks'},
             },
           ]),
           200,
@@ -270,7 +269,6 @@ void main() {
     final report = (await repository.reports()).single;
     expect(report.status, ReportStatus.resolved);
     expect(report.updates.last.note, 'Repaired');
-    expect(report.feedback?.rating, 5);
     expect(requests, [
       '/auth/v1/token',
       '/rest/v1/reporter_profiles',

@@ -71,54 +71,10 @@ class ReportDetailViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveFeedback(ResolutionFeedback feedback) =>
-      _repository.giveFeedback(report.draft.id, feedback);
-
-  Future<void> feedbackSaved() => _read();
-
   @override
   void dispose() {
     _disposed = true;
     _offline?.syncStatus.removeListener(_reload);
-    super.dispose();
-  }
-}
-
-class FeedbackViewModel extends ChangeNotifier {
-  FeedbackViewModel(this._save);
-  final Future<void> Function(ResolutionFeedback) _save;
-  int rating = 0;
-  bool saving = false;
-  String? error;
-  bool _disposed = false;
-
-  void selectRating(int value) {
-    rating = value;
-    notifyListeners();
-  }
-
-  Future<bool> submit(String comment) async {
-    if (saving || rating < 1 || rating > 5) return false;
-    saving = true;
-    error = null;
-    notifyListeners();
-    try {
-      await _save((rating: rating, comment: comment.trim()));
-      return true;
-    } catch (failure) {
-      error = failure is ReporterException
-          ? failure.message
-          : 'Could not save feedback. Try again.';
-      return false;
-    } finally {
-      saving = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
     super.dispose();
   }
 }
