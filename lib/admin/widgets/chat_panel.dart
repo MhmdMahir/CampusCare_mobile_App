@@ -81,7 +81,7 @@ class _ChatPanelState extends State<ChatPanel> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Text(
-                              'You’re offline. The assistant needs internet.',
+                              'You’re repositories. The assistant needs internet.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: scheme.onErrorContainer),
                             ),

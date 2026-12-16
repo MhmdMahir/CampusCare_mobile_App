@@ -162,7 +162,7 @@ class _OfflineBanner extends StatelessWidget {
         final text = failed != null
             ? 'A change couldn’t be saved: ${failed.error}'
             : !value.online
-            ? 'You’re offline. Showing saved data.'
+            ? 'You’re repositories. Showing saved data.'
             : null;
         if (text == null) return const SizedBox.shrink();
         final scheme = Theme.of(context).colorScheme;

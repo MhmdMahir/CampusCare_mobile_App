@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/maintenance_task.dart';
 import '../models/task_detail.dart';
-import '../offline/maintenance_offline.dart';
+import '../repositories/maintenance_offline.dart';
 import '../services/task_service.dart';
 import '../utils/errors.dart';
 import 'base_view_model.dart';
@@ -147,7 +147,7 @@ class TaskDetailViewModel extends BaseViewModel {
     final offline = _offline;
     if (offline != null && !offline.online) {
       throw const AppException(
-        'You\'re offline. Connect to the internet to claim this task, '
+        'You\'re repositories. Connect to the internet to claim this task, '
         'so it isn\'t given to two workers.',
       );
     }

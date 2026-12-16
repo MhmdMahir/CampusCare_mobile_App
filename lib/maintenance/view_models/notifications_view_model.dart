@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../models/app_notification.dart';
-import '../offline/maintenance_offline.dart';
+import '../repositories/maintenance_offline.dart';
 import '../services/notification_service.dart';
 import '../utils/errors.dart';
 import 'base_view_model.dart';
@@ -86,7 +86,7 @@ class NotificationsViewModel extends BaseViewModel {
       _error = offline.online
           ? offline.status.value.error
           : (_hasLoaded
-              ? 'You\'re offline. Showing saved notifications.'
+              ? 'You\'re repositories. Showing saved notifications.'
               : noInternetMessage);
     } catch (error) {
       if (isDisposed || request != _request) return;

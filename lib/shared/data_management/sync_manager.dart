@@ -232,7 +232,7 @@ class SyncManager with WidgetsBindingObserver {
     if (_closed || session == null) return Future.value();
     if (!_online) {
       if (manual) {
-        _error = 'You are offline. Your changes are saved on this device.';
+        _error = 'You are repositories. Your changes are saved on this device.';
         _publish();
       }
       return Future.value();

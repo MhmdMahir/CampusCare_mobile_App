@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/completion_draft.dart';
 import '../models/completion_form.dart';
 import '../models/maintenance_task.dart';
-import '../offline/maintenance_offline.dart';
+import '../repositories/maintenance_offline.dart';
 import '../services/draft_store.dart';
 import '../services/task_service.dart';
 import '../utils/errors.dart';

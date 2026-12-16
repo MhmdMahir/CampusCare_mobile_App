@@ -236,7 +236,7 @@ class _SubmitCompletionPageState extends State<SubmitCompletionPage> {
                     ? 'Saved on this device'
                     : 'Sending for review',
                 message: _vm.savedForLater
-                    ? 'You\'re offline. Your work will be sent to the admin '
+                    ? 'You\'re repositories. Your work will be sent to the admin '
                         'automatically when you\'re back online. The task '
                         'shows "Waiting to sync" until then.'
                     : 'Your work is being sent to the admin. You\'ll get a '

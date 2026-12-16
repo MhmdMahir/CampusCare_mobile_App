@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_profile.dart';
-import '../offline/maintenance_offline.dart';
+import '../repositories/maintenance_offline.dart';
 import '../services/user_service.dart';
 import '../view_models/profile_view_model.dart';
 import '../widgets/error_banner.dart';

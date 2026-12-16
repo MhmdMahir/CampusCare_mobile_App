@@ -239,7 +239,7 @@ class BottomActions extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            if (!online) const Text('You’re offline. Connect to continue.'),
+            if (!online) const Text('You’re repositories. Connect to continue.'),
             Row(
               spacing: 12,
               children: [

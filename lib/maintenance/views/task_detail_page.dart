@@ -95,7 +95,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   Future<void> _confirmClaim(MaintenanceTask task) async {
     if (!_vm.online) {
       _showMessage(
-        'You\'re offline. Connect to the internet to claim this task.',
+        'You\'re repositories. Connect to the internet to claim this task.',
       );
       return;
     }
@@ -203,7 +203,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       children: [
         if (!_vm.online)
           const _Banner(
-            message: 'You\'re offline. Showing details saved on this device.',
+            message: 'You\'re repositories. Showing details saved on this device.',
           ),
         if (action == TaskAction.waitingToSync)
           const _Banner(

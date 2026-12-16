@@ -1,5 +1,5 @@
 import '../models/user_profile.dart';
-import '../offline/maintenance_offline.dart';
+import '../repositories/maintenance_offline.dart';
 import '../services/user_service.dart';
 import '../utils/errors.dart';
 import 'base_view_model.dart';
@@ -67,7 +67,7 @@ class ProfileViewModel extends BaseViewModel {
           ? (offline.status.value.error ?? 'Could not load your profile.')
           : noInternetMessage;
     } else if (!offline.online) {
-      _error = 'You\'re offline. Showing your saved profile.';
+      _error = 'You\'re repositories. Showing your saved profile.';
     }
   }
 

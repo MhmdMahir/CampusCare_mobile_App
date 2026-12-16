@@ -158,7 +158,7 @@ void main() {
   );
 
   test(
-    'offline create and update survive restart, then replay in order on reconnect',
+    'repositories create and update survive restart, then replay in order on reconnect',
     () async {
       final first = await open(
         table: const OfflineTable(
@@ -217,7 +217,7 @@ void main() {
   );
 
   test(
-    'offline delete uses the server version and persists a hidden tombstone',
+    'repositories delete uses the server version and persists a hidden tombstone',
     () async {
       server.rows['a'] = _row('a', 'A');
       final offline = await open();

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '../models/dashboard_summary.dart';
 import '../models/maintenance_task.dart';
-import '../offline/maintenance_offline.dart';
+import '../repositories/maintenance_offline.dart';
 import '../services/task_service.dart';
 import '../utils/date_format.dart';
 import '../utils/errors.dart';
@@ -49,7 +49,7 @@ class TaskFeedViewModel extends BaseViewModel {
       final phrase = ago == 'Just now'
           ? 'just now'
           : (ago.endsWith('ago') ? ago : 'on $ago');
-      return 'You\'re offline. Showing tasks saved $phrase.';
+      return 'You\'re repositories. Showing tasks saved $phrase.';
     }
     return _offline.status.value.error;
   }

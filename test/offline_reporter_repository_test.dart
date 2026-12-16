@@ -227,7 +227,7 @@ void main() {
   );
 
   testWidgets(
-    'Reporter synchronization sheet shows offline, progress and last sync',
+    'Reporter synchronization sheet shows repositories, progress and last sync',
     (tester) async {
       final repo = _SyncScreenRepository();
       await tester.pumpWidget(
@@ -245,7 +245,7 @@ void main() {
       await tester.tap(find.text('Sync now'));
       await tester.pump();
       expect(
-        find.text('You are offline. Your changes are saved on this device.'),
+        find.text('You are repositories. Your changes are saved on this device.'),
         findsOneWidget,
       );
 
@@ -399,10 +399,10 @@ void main() {
         first.network.add(false);
         await whenReady(repo, (status) => !status.online);
         await repo.saveDraft({
-          'id': 'offline',
+          'id': 'repositories',
           'details': 'Unsaved-to-cloud draft',
         });
-        expect((await repo.draft())?['id'], 'offline');
+        expect((await repo.draft())?['id'], 'repositories');
       } finally {
         await repo.close();
         await first.network.close();
@@ -413,19 +413,19 @@ void main() {
       try {
         expect((await offline.restore())?.id, 'A');
         expect((await offline.draft())?['details'], 'Unsaved-to-cloud draft');
-        await offline.submit(_draft('offline', photos: [_photo]));
+        await offline.submit(_draft('repositories', photos: [_photo]));
         expect(await offline.draft(), isNull);
         expect(
           (await offline.reports()).map((value) => value.draft.id),
-          containsAll(['offline', 'resolved']),
+          containsAll(['repositories', 'resolved']),
         );
         expect((await offline.assignedLocations()).single.id, 'venue-A');
         expect((await offline.campusMaps()).single.name, 'Main Campus');
-        expect(server.rows.containsKey('offline'), isFalse);
+        expect(server.rows.containsKey('repositories'), isFalse);
         server.loseNextReportResponse = true;
         second.network.add(true);
         await whenReady(offline, (status) => status.error != null);
-        expect(server.rows.containsKey('offline'), isTrue);
+        expect(server.rows.containsKey('repositories'), isTrue);
         expect(offline.syncStatus.value.pending, hasLength(1));
       } finally {
         await offline.close();
@@ -445,7 +445,7 @@ void main() {
         expect(server.reportPostCount, 2);
         expect(server.rows.length, 2);
         final reports = await third.repository.reports();
-        final synced = reports.singleWhere((r) => r.draft.id == 'offline');
+        final synced = reports.singleWhere((r) => r.draft.id == 'repositories');
         expect(await third.repository.photosFor(synced), [_photo]);
       } finally {
         await third.repository.close();
@@ -553,7 +553,7 @@ class _SyncScreenRepository implements OfflineReporterRepository {
     if (!syncStatus.value.online) {
       setStatus(
         online: false,
-        error: 'You are offline. Your changes are saved on this device.',
+        error: 'You are repositories. Your changes are saved on this device.',
       );
       return;
     }

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../shared/services/firebase_push_notification_service.dart';
 import 'models/maintenance_task.dart';
 import 'models/task_filter.dart';
-import 'offline/maintenance_offline.dart';
+import 'repositories/maintenance_offline.dart';
 import 'views/dashboard_page.dart';
 import 'views/notifications_page.dart';
 import 'views/profile_page.dart';

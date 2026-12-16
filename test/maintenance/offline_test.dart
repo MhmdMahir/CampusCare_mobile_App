@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:campus_care_app/shared/data_management/offline_first.dart';
 import 'package:campus_care_app/maintenance/models/maintenance_task.dart';
 import 'package:campus_care_app/maintenance/models/task_detail.dart';
-import 'package:campus_care_app/maintenance/offline/maintenance_offline.dart';
+import 'package:campus_care_app/maintenance/repositories/maintenance_offline.dart';
 
 MaintenanceTask _task(String status, {String? assignedTo = 'me'}) {
   return MaintenanceTask(
