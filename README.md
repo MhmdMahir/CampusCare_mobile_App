@@ -132,3 +132,9 @@ Use the [reporter test matrix](docs/REPORTER_TEST_MATRIX.md) for device checks c
 1. Branch from `main` using `feature/<short-name>` or `fix/<short-name>`.
 2. Keep changes scoped to the relevant workspace or shared module, and update the corresponding docs for behavior changes.
 3. Run `flutter analyze` and `flutter test`, then open a pull request into `main` with a summary and verification steps.
+
+## Beginner documentation
+
+- [Project overview and architecture](docs/01-project-overview.md)
+- [Windows installation and configuration](docs/02-installation-guide.md)
+- [Usage, testing, troubleshooting and recovery](docs/03-usage-testing-recovery.md)
